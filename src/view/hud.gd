@@ -32,6 +32,19 @@ const DEFAULT_TRAVEL_MESSAGE_DURATION_S: float = 2.5
 const DEFAULT_TRAVEL_MESSAGE_FONT_SIZE: int = 20
 const DEFAULT_TRAVEL_MESSAGE_COLOR := Color(1.0, 0.82, 0.4, 1.0)
 
+## Experience bar (sits under the HP bar) and level readout.
+const DEFAULT_XP_BAR_HEIGHT: float = 12.0
+const DEFAULT_XP_BG_COLOR := Color(0.12, 0.12, 0.15, 0.85)
+const DEFAULT_XP_FILL_COLOR := Color(0.35, 0.55, 0.95, 1.0)
+const DEFAULT_XP_MAXED_COLOR := Color(0.95, 0.78, 0.25, 1.0)
+const DEFAULT_XP_BORDER_COLOR := Color(0.05, 0.05, 0.08, 0.95)
+const DEFAULT_LEVEL_LABEL_FONT_SIZE: int = 14
+
+## Transient banner shown when the player levels up.
+const DEFAULT_LEVEL_UP_DURATION_S: float = 2.5
+const DEFAULT_LEVEL_UP_FONT_SIZE: int = 28
+const DEFAULT_LEVEL_UP_COLOR := Color(1.0, 0.92, 0.35, 1.0)
+
 const EQUIPPED_MARKER: String = "[E]"
 
 
@@ -85,6 +98,59 @@ class HPBarComponent extends Control:
 		var fill_w := bar_width * ratio
 		if fill_w > 0.0:
 			draw_rect(Rect2(0.0, 0.0, fill_w, bar_height), fill_color)
+		draw_rect(r, border_color, false, 2.0)
+
+
+class XPBarComponent extends Control:
+	var bar_width: float = DEFAULT_HP_BAR_WIDTH
+	var bar_height: float = DEFAULT_XP_BAR_HEIGHT
+	var bg_color: Color = DEFAULT_XP_BG_COLOR
+	var fill_color: Color = DEFAULT_XP_FILL_COLOR
+	var maxed_color: Color = DEFAULT_XP_MAXED_COLOR
+	var border_color: Color = DEFAULT_XP_BORDER_COLOR
+	var ratio: float = 0.0
+	var maxed: bool = false
+	var label: Label = null
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(bar_width, bar_height)
+		size = custom_minimum_size
+
+		label = Label.new()
+		label.name = "XPLabel"
+		label.position = Vector2.ZERO
+		label.size = custom_minimum_size
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.add_theme_font_size_override("font_size", 9)
+		label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+		label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.9))
+		label.add_theme_constant_override("shadow_offset_x", 1)
+		label.add_theme_constant_override("shadow_offset_y", 1)
+		add_child(label)
+
+	func update_dimensions(p_w: float, p_h: float) -> void:
+		bar_width = p_w
+		bar_height = p_h
+		custom_minimum_size = Vector2(bar_width, bar_height)
+		size = custom_minimum_size
+		if label != null:
+			label.size = custom_minimum_size
+		queue_redraw()
+
+	func set_progress(p_ratio: float, p_maxed: bool, text: String) -> void:
+		ratio = clampf(p_ratio, 0.0, 1.0)
+		maxed = p_maxed
+		if label != null:
+			label.text = text
+		queue_redraw()
+
+	func _draw() -> void:
+		var r := Rect2(0.0, 0.0, bar_width, bar_height)
+		draw_rect(r, bg_color)
+		var fill_w := bar_width * ratio
+		if fill_w > 0.0:
+			draw_rect(Rect2(0.0, 0.0, fill_w, bar_height), maxed_color if maxed else fill_color)
 		draw_rect(r, border_color, false, 2.0)
 
 
@@ -295,6 +361,10 @@ var inventory_items_vbox: VBoxContainer = null
 var inventory_empty_label: Label = null
 
 var boss_bar: BossBar = null
+var level_label: Label = null
+var xp_bar_comp: XPBarComponent = null
+var level_up_label: Label = null
+var level_up_time_left: float = 0.0
 var floor_cleared_panel: FloorClearedPanel = null
 var merchant_panel: MerchantPanel = null
 var travel_message_label: Label = null
@@ -359,6 +429,7 @@ func _ensure_ui_tree() -> void:
 	_build_floor_cleared_panel()
 	_build_merchant_panel()
 	_build_travel_message()
+	_build_level_up_banner()
 
 
 func _build_bottom_hud() -> void:
@@ -415,6 +486,27 @@ func _build_bottom_hud() -> void:
 	hp_bar_container.add_child(hp_bar_comp)
 	bottom_hud.add_child(hp_bar_container)
 
+	level_label = Label.new()
+	level_label.name = "LevelLabel"
+	level_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	level_label.add_theme_font_size_override("font_size", DEFAULT_LEVEL_LABEL_FONT_SIZE)
+	level_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+	level_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.9))
+	level_label.add_theme_constant_override("shadow_offset_x", 1)
+	level_label.add_theme_constant_override("shadow_offset_y", 1)
+	bottom_hud.add_child(level_label)
+	bottom_hud.move_child(level_label, 0)
+
+	xp_bar_comp = XPBarComponent.new()
+	xp_bar_comp.name = "XPBar"
+	xp_bar_comp.update_dimensions(hp_w, DEFAULT_XP_BAR_HEIGHT)
+	var xp_container := CenterContainer.new()
+	xp_container.name = "XPCenter"
+	xp_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	xp_container.add_child(xp_bar_comp)
+	bottom_hud.add_child(xp_container)
+
 	slots_container = HBoxContainer.new()
 	slots_container.name = "SkillSlots"
 	slots_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -441,7 +533,7 @@ func _build_bottom_hud() -> void:
 	bottom_hud.add_child(slots_container)
 
 	var total_w := maxf(hp_w, float(slot_keys.size()) * slot_sz + float(slot_keys.size() - 1) * slot_g)
-	var total_h := hp_h + 6.0 + slot_sz
+	var total_h := hp_h + 6.0 + slot_sz + 2.0 * (6.0 + 18.0)
 	bottom_hud.position = Vector2((vp_width - total_w) / 2.0, vp_height - total_h - 16.0)
 	bottom_hud.size = Vector2(total_w, total_h)
 
@@ -588,6 +680,45 @@ func _build_travel_message() -> void:
 
 
 ## Shows `text` centered for a few seconds, replacing any previous message.
+func _build_level_up_banner() -> void:
+	level_up_label = Label.new()
+	level_up_label.name = "LevelUpBanner"
+	level_up_label.visible = false
+	level_up_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	level_up_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	level_up_label.add_theme_font_size_override("font_size", DEFAULT_LEVEL_UP_FONT_SIZE)
+	level_up_label.add_theme_color_override("font_color", DEFAULT_LEVEL_UP_COLOR)
+	level_up_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
+	level_up_label.add_theme_constant_override("outline_size", 6)
+	var vp := _viewport_size()
+	level_up_label.position = Vector2(0.0, vp.y * 0.5 - 180.0)
+	level_up_label.size = Vector2(vp.x, 40.0)
+	root_control.add_child(level_up_label)
+
+
+## Shows the level-up banner for the level the event reports (view only reads it).
+func show_level_up(event: Dictionary) -> void:
+	if level_up_label == null:
+		return
+	if player != null and int(event.get("entity", player.id)) != player.id:
+		return
+	level_up_label.text = "LEVEL UP!  Level %d" % int(event.get("level", 0))
+	level_up_label.modulate.a = 1.0
+	level_up_label.visible = true
+	level_up_time_left = DEFAULT_LEVEL_UP_DURATION_S
+	update_view()
+
+
+func _advance_level_up(delta: float) -> void:
+	if level_up_time_left <= 0.0 or level_up_label == null:
+		return
+	level_up_time_left -= maxf(delta, 0.0)
+	if level_up_time_left <= 0.0:
+		level_up_label.visible = false
+	else:
+		level_up_label.modulate.a = clampf(level_up_time_left / (DEFAULT_LEVEL_UP_DURATION_S * 0.4), 0.0, 1.0)
+
+
 func show_travel_message(text: String) -> void:
 	if travel_message_label == null or text.is_empty():
 		return
@@ -682,6 +813,7 @@ func _try_pickup_at_world_pos(world_pos: Vector2) -> bool:
 
 func _process(delta: float) -> void:
 	_advance_travel_message(delta)
+	_advance_level_up(delta)
 	update_view()
 
 
@@ -695,6 +827,7 @@ func _advance_travel_message(delta: float) -> void:
 
 func update_view() -> void:
 	_update_hp_bar()
+	_update_xp_bar()
 	_update_skill_slots()
 	_update_boss_bar()
 	_check_loot_proximity()
@@ -712,6 +845,34 @@ func _check_merchant_range() -> void:
 func _update_boss_bar() -> void:
 	if boss_bar != null:
 		boss_bar.update_from_world(world, registry)
+
+
+## Reads level and XP from the simulation's Experience (no view-side counters).
+## The bar fills within the current level: (xp - this level's threshold) over
+## (next level's threshold - this level's threshold). At the cap it is full.
+func _update_xp_bar() -> void:
+	if level_label == null or xp_bar_comp == null:
+		return
+	var exp_state: Experience = world.experience if world != null else null
+	if exp_state == null:
+		level_label.text = ""
+		xp_bar_comp.set_progress(0.0, false, "")
+		return
+	level_label.text = "Lv %d" % exp_state.level
+	if exp_state.level >= exp_state.max_level():
+		xp_bar_comp.set_progress(1.0, true, "MAX")
+		return
+	var base := maxi(exp_state.xp_required(exp_state.level), 0)
+	var next_req := exp_state.xp_required(exp_state.level + 1)
+	if next_req <= base:
+		xp_bar_comp.set_progress(1.0, true, "MAX")
+		return
+	var into := maxi(exp_state.xp - base, 0)
+	xp_bar_comp.set_progress(
+		HUD.xp_fraction(exp_state.xp, base, next_req),
+		false,
+		"%d / %d" % [mini(into, next_req - base), next_req - base]
+	)
 
 
 func _update_hp_bar() -> void:
@@ -813,6 +974,8 @@ func handle_event(event: Dictionary) -> void:
 		show_cast_fail(str(event.get("slot", "")), event)
 	elif event_type == "dash_failed":
 		show_cast_fail(DASH_SLOT_KEY, event)
+	elif event_type == "level_up":
+		show_level_up(event)
 	elif event_type == "world_travel_locked":
 		show_travel_locked(event)
 
@@ -1038,6 +1201,18 @@ func get_inventory_panel() -> Control:
 	return inventory_panel
 
 
+func get_level_label() -> Label:
+	return level_label
+
+
+func get_xp_bar() -> XPBarComponent:
+	return xp_bar_comp
+
+
+func get_level_up_label() -> Label:
+	return level_up_label
+
+
 func get_boss_bar() -> BossBar:
 	return boss_bar
 
@@ -1051,6 +1226,14 @@ func get_merchant_panel() -> MerchantPanel:
 
 
 # --- Pure Static Helper Functions ---
+
+## Progress inside a level: 0 at `base_xp`, 1 at `next_xp`. A missing/invalid
+## next threshold (level cap) yields a full bar rather than a division by zero.
+static func xp_fraction(xp: int, base_xp: int, next_xp: int) -> float:
+	if next_xp <= base_xp:
+		return 1.0
+	return clampf(float(xp - base_xp) / float(next_xp - base_xp), 0.0, 1.0)
+
 
 static func cooldown_fraction(ready_tick: float, now_tick: float, total_ticks: float) -> float:
 	if total_ticks <= 0.0:
