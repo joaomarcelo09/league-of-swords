@@ -40,6 +40,9 @@ var phase2_transition_done: bool = false
 # Zone spawn bookkeeping: id of the zone spawn this entity came from (empty if none)
 var spawn_id: String = ""
 var is_boss: bool = false
+## Stable key of the zone spawn ("<chunk or zone id>:<spawn id>"), used to keep
+## its respawn timer across unloads and saves (empty if not from a zone spawn).
+var spawn_key: String = ""
 ## Respawn delay from the zone spawn entry, in seconds (0.0 = never respawn).
 ## Bosses never respawn regardless of this value.
 var respawn_s: float = 0.0
