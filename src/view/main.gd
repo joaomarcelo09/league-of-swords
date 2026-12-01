@@ -274,8 +274,8 @@ func _init_game() -> void:
 		# center for the walkability check). A character created just now keeps
 		# the tile-center spawn, as before.
 		player.pos = resume_spawn
-	if character_state != null and character_state.stats != null:
-		player.stats = character_state.stats.duplicate()
+	if character_state != null:
+		session.restore_character(character_state)
 	session.spawn_enemies()
 	_sync_items_to_entity()
 
@@ -548,6 +548,10 @@ func _persist_player_death(death_event: Dictionary) -> Dictionary:
 	# Record the chunk the player died in before the character is written, so
 	# the cemetery entry keeps it.
 	_capture_character_position()
+	if character_state != null and character_state.status != "dead" and world != null:
+		# Level only: the dead player's HP and stats are not progress to keep.
+		character_state.level = world.experience.level
+		character_state.xp = world.experience.xp
 	_sync_items_to_character()
 	_sync_kill_count_to_save()
 
@@ -988,8 +992,7 @@ func save_now() -> Dictionary:
 
 	if character_state != null and character_state.status != "dead" and player != null:
 		_capture_character_position()
-		if player.stats != null:
-			character_state.stats = player.stats.duplicate()
+		character_state.capture_progress(world.experience if world != null else null, player)
 		if character_state.zone.is_empty():
 			character_state.zone = "floor1"
 

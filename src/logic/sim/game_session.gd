@@ -271,6 +271,14 @@ func _spawn_in_zone(new_zone: Zone, spawn_tile: Vector2i, new_zone_id: String) -
 	return player
 
 
+## Restores a loaded character's level, XP, stats and current HP into this
+## session (call after spawn_player). No-op without a player or state.
+func restore_character(character: CharacterState) -> void:
+	if character == null or player == null or world == null:
+		return
+	character.restore_progress(world.experience, player)
+
+
 ## Streams the chunked floor around the player's world tile; no-op for classic zones.
 func update_chunks(player_world_tile: Vector2i) -> Dictionary:
 	if world != null:
