@@ -252,6 +252,9 @@ func _init_game() -> void:
 	session = GameSession.new(zone, registry, inventory, item_db)
 	session.zone_loader = Callable(self, "_load_travel_zone")
 	world = session.world
+	# The sim counts kills from 0; carry the saved world's history into it.
+	if world_state != null:
+		world.killed_enemies = world_state.killed_enemies
 	var player_speed: float = float(registry.get_balance("player.move_speed_tiles_per_s", 4.0))
 	var spawn_pos: Variant = zone.entry
 	var saved_pos: Variant = null
@@ -678,6 +681,9 @@ func _respawn_new_character() -> void:
 	session = GameSession.new(zone, registry, inventory, item_db)
 	session.zone_loader = Callable(self, "_load_travel_zone")
 	world = session.world
+	# The sim counts kills from 0; carry the saved world's history into it.
+	if world_state != null:
+		world.killed_enemies = world_state.killed_enemies
 
 	var player_speed: float = float(registry.get_balance("player.move_speed_tiles_per_s", 4.0))
 	player = session.spawn_player(zone.entry, player_speed)

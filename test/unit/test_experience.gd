@@ -349,6 +349,14 @@ func test_experience_without_registry_data_is_inert() -> void:
 	assert_eq(null_exp.award_xp(100).size(), 0)
 
 
+func test_level_entry_missing_xp_required_is_undefined_not_free() -> void:
+	var reg := DataRegistry.new()
+	reg._tables["experience"] = {"progression": {"max_level": 3, "levels": {"2": {"stat_gains": {"atk": 1}}}}}
+	var exp_missing := Experience.new(reg)
+	assert_eq(exp_missing.xp_required(2), -1, "a missing xp_required is undefined")
+	assert_eq(exp_missing.award_xp(10).size(), 0, "a missing threshold never grants an instant level-up")
+
+
 # --- progression carries across a door zone -----------------------------------------
 
 func _floor_zone() -> Zone:

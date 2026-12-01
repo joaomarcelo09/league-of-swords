@@ -269,3 +269,43 @@ func test_milestone1_slice_end_to_end_flow() -> void:
 	# Assert merchant still retains items from dead character
 	assert_eq(reloaded_view.inventory.owner_of(loot_uid), merchant_owner, "Reloaded inventory must preserve merchant stock")
 	assert_true(reloaded_view.inventory.items_of(merchant_owner).has(loot_uid), "Reloaded merchant inventory must have loot item")
+
+
+func test_saved_kill_count_survives_continue_and_grows_by_one_kill() -> void:
+	const SAVED_KILLS := 7
+	LaunchRequest.mode = "new"
+	var first := MainView.new()
+	first.save_root = TEST_ROOT
+	first.save_slot = TEST_SLOT
+	first._ready()
+	first.world_state.killed_enemies = SAVED_KILLS
+	first.world.killed_enemies = SAVED_KILLS
+	assert_true(first.save_now().get("ok", false), "first save must succeed")
+	var char_id: String = first.character_state.id
+	first.free()
+
+	# Continue: the sim counter is seeded from the save, not reset to 0.
+	LaunchRequest.mode = "continue"
+	LaunchRequest.character_id = char_id
+	var second := MainView.new()
+	second.save_root = TEST_ROOT
+	second.save_slot = TEST_SLOT
+	second._ready()
+	assert_eq(second.world.killed_enemies, SAVED_KILLS, "the sim starts from the saved kill count")
+
+	var enemy := second.world.spawn_enemy("ash_stalker", Vector2i(second.zone.entry) + Vector2i(2, 0))
+	assert_not_null(enemy, "a test enemy must spawn")
+	second.world.apply_damage(second.player.id, enemy, 9999.0)
+	_step_ticks(second, 1)
+	assert_true(enemy.dead, "the enemy must be dead")
+	assert_true(second.save_now().get("ok", false), "second save must succeed")
+	second.free()
+
+	LaunchRequest.mode = "continue"
+	LaunchRequest.character_id = char_id
+	var third := MainView.new()
+	third.save_root = TEST_ROOT
+	third.save_slot = TEST_SLOT
+	autofree(third)
+	third._ready()
+	assert_eq(third.world_state.killed_enemies, SAVED_KILLS + 1, "the reloaded save holds N+1 kills")
