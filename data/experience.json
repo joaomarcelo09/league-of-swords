@@ -1,0 +1,49 @@
+{
+  "progression": {
+    "max_level": 5,
+    "levels": {
+      "1": {
+        "xp_required": 0,
+        "stat_gains": {}
+      },
+      "2": {
+        "xp_required": 30,
+        "stat_gains": {
+          "max_hp": 15.0,
+          "atk": 2.0,
+          "defense": 1.0
+        }
+      },
+      "3": {
+        "xp_required": 80,
+        "stat_gains": {
+          "max_hp": 15.0,
+          "atk": 2.0,
+          "defense": 1.0
+        }
+      },
+      "4": {
+        "xp_required": 160,
+        "stat_gains": {
+          "max_hp": 15.0,
+          "atk": 2.0,
+          "defense": 1.0
+        }
+      },
+      "5": {
+        "xp_required": 280,
+        "stat_gains": {
+          "max_hp": 15.0,
+          "atk": 2.0,
+          "defense": 1.0
+        }
+      }
+    },
+    "enemy_xp": {
+      "ash_stalker": 8,
+      "bog_slime": 12,
+      "cinder_bat": 6,
+      "thornback_warden": 120
+    }
+  }
+}
