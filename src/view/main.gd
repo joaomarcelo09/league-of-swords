@@ -541,8 +541,6 @@ func _on_event_emitted(ev: Dictionary) -> void:
 		var target_id := int(ev.get("target", -1))
 		if player != null and target_id == player.id:
 			_handle_player_death(ev)
-		elif world_state != null:
-			world_state.killed_enemies += 1
 
 
 func _persist_player_death(death_event: Dictionary) -> Dictionary:
@@ -550,6 +548,7 @@ func _persist_player_death(death_event: Dictionary) -> Dictionary:
 	# the cemetery entry keeps it.
 	_capture_character_position()
 	_sync_items_to_character()
+	_sync_kill_count_to_save()
 
 	var date_str := SaveDate.get_date_string()
 	var merch := merchant_id
@@ -991,6 +990,7 @@ func save_now() -> Dictionary:
 			character_state.zone = "floor1"
 
 	_sync_items_to_character()
+	_sync_kill_count_to_save()
 
 	var save_c: Dictionary = {"ok": true}
 	if character_state != null:
@@ -1006,6 +1006,13 @@ func save_now() -> Dictionary:
 		_sync_items_to_entity()
 
 	return {"ok": true, "error": "", "value": null}
+
+
+## The simulation owns the kill count (WorldSim.killed_enemies); the save
+## mirrors it at write time. The view no longer counts kills from events.
+func _sync_kill_count_to_save() -> void:
+	if world_state != null and world != null:
+		world_state.killed_enemies = world.killed_enemies
 
 
 func _sync_items_to_entity() -> void:
