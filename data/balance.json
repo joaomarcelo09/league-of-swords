@@ -29,6 +29,7 @@
     "arrival_epsilon_tiles": 0.001
   },
   "npc_interact_range": 2.0,
+  "respawn_sight_radius": 8.0,
   "player": {
     "move_speed_tiles_per_s": 4.0,
     "max_hp": 100.0,

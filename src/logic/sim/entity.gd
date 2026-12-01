@@ -40,6 +40,9 @@ var phase2_transition_done: bool = false
 # Zone spawn bookkeeping: id of the zone spawn this entity came from (empty if none)
 var spawn_id: String = ""
 var is_boss: bool = false
+## Respawn delay from the zone spawn entry, in seconds (0.0 = never respawn).
+## Bosses never respawn regardless of this value.
+var respawn_s: float = 0.0
 
 
 func _init(

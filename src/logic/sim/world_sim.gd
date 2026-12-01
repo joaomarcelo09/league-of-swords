@@ -21,9 +21,13 @@ var tick_length: float:
 var tick_count: int = 0
 var entities: Dictionary = {}
 var _events: Array[Dictionary] = []
-## Boss spawn ids already defeated. Callers may assign WorldState.bosses_defeated
-## (shared by reference) so kills are recorded straight into the save state.
+## Boss spawn ids already defeated. GameSession shares WorldState.bosses_defeated
+## here by reference, so kills are recorded straight into the save state; bosses
+## never respawn and a defeated boss spawn is skipped on (re)spawn.
 var bosses_defeated: Array[String] = []
+## Dead normal enemies waiting to respawn (entity id -> due tick). A due respawn
+## whose spawn point is watched by the player stays queued until they leave.
+var _respawn_queue: Dictionary = {}
 ## Last exit tile each entity stood on (entity id -> Vector2i); cleared when it leaves.
 var _exit_tiles: Dictionary = {}
 ## Last world tile checked for a gate/door transition (entity id -> Vector2i).
@@ -363,6 +367,9 @@ func _spawn_entries(source_zone: Zone, offset: Vector2i, chunk_id: String) -> Ar
 		if entity != null:
 			entity.spawn_id = spawn_id
 			entity.is_boss = is_boss
+			var respawn_val: Variant = s.get("respawn_s", 0.0)
+			if (respawn_val is int or respawn_val is float) and float(respawn_val) > 0.0:
+				entity.respawn_s = float(respawn_val)
 			if not chunk_id.is_empty():
 				_entity_chunks[entity.id] = chunk_id
 			spawned.append(entity)
@@ -378,6 +385,7 @@ func _drop_chunk_entities(chunk_id: String) -> void:
 	for entity_id: int in to_drop:
 		entities.erase(entity_id)
 		_entity_chunks.erase(entity_id)
+		_respawn_queue.erase(entity_id)
 	_spawned_chunks.erase(chunk_id)
 
 
@@ -555,7 +563,102 @@ func _tick() -> void:
 			continue
 		_apply_command(entity, cmd)
 	_update_entities()
+	_process_respawns()
 	_check_player_exits()
+
+
+## Revives the normal enemies whose respawn timer has run out, unless the player
+## is watching their spawn point (see _player_watching_spawn). Bosses are never
+## queued. A pending entry whose entity left the world (chunk unloaded) is dropped.
+func _process_respawns() -> void:
+	for id_val: Variant in _respawn_queue.keys():
+		var entity_id := int(id_val)
+		if float(tick_count) < float(_respawn_queue[id_val]) - 1e-9:
+			continue
+		var entity: Entity = entities.get(entity_id, null)
+		if entity == null:
+			_respawn_queue.erase(entity_id)
+			continue
+		if _player_watching_spawn(entity):
+			continue
+		_respawn_queue.erase(entity_id)
+		_respawn_entity(entity)
+
+
+## True while a live player stands within the data-driven no-respawn radius
+## (balance "respawn_sight_radius", in tiles) of the entity's spawn point.
+## False when the key is missing (no sight rule configured).
+func _player_watching_spawn(entity: Entity) -> bool:
+	var radius := respawn_sight_radius()
+	if radius < 0.0:
+		return false
+	for other_val: Variant in entities.values():
+		var other: Entity = other_val
+		if other.dead or other.kind != "player":
+			continue
+		if other.pos.distance_to(entity.spawn_pos) <= radius + 1e-6:
+			return true
+	return false
+
+
+## No-respawn sight radius in tiles from balance key `respawn_sight_radius`
+## (-1 when missing or not a number).
+func respawn_sight_radius() -> float:
+	if registry == null:
+		return -1.0
+	var val: Variant = registry.get_balance("respawn_sight_radius")
+	if val == null or not (val is float or val is int):
+		return -1.0
+	return float(val)
+
+
+## Brings a queued enemy back at its spawn point with full HP and fresh AI state.
+func _respawn_entity(entity: Entity) -> void:
+	var max_hp := _enemy_max_hp(entity)
+	if max_hp <= 0.0:
+		push_error("Entity %d (kind '%s') cannot respawn without a usable max HP source" % [entity.id, entity.enemy_type_id])
+		return
+	entity.dead = false
+	entity.hp = max_hp
+	entity.pos = entity.spawn_pos
+	entity.command = null
+	entity.path.clear()
+	entity.path_index = 0
+	entity.path_goal = Vector2.INF
+	entity.state = "idle"
+	entity.state_end_tick = tick_count
+	entity.target_id = 0
+	entity.locked_origin = Vector2.ZERO
+	entity.locked_dir = Vector2.ZERO
+	entity.attack_pattern = {}
+	entity.attack_ready_tick = 0.0
+	entity.buffs.clear()
+	entity.facing_dir = Vector2.ZERO
+	entity.phase2_transition_done = false
+	_events.append({
+		"type": "enemy_respawned",
+		"tick": tick_count,
+		"entity": entity.id,
+		"spawn_id": entity.spawn_id,
+		"enemy_type": entity.enemy_type_id,
+		"tile": entity.tile(),
+	})
+
+
+## Full HP for a respawning enemy: its Stats, else the enemy type's data, else
+## balance "enemy.max_hp". Returns 0.0 when no source resolves.
+func _enemy_max_hp(entity: Entity) -> float:
+	if entity.stats != null and entity.stats.max_hp > 0.0:
+		return entity.stats.max_hp
+	if registry != null and not entity.enemy_type_id.is_empty():
+		var cfg: Dictionary = registry.get_entry("enemies", entity.enemy_type_id)
+		var hp_val: Variant = cfg.get("max_hp", null)
+		if (hp_val is float or hp_val is int) and float(hp_val) > 0.0:
+			return float(hp_val)
+		var balance_val: Variant = registry.get_balance("enemy.max_hp")
+		if balance_val != null and float(balance_val) > 0.0:
+			return float(balance_val)
+	return 0.0
 
 
 func _check_player_exits() -> void:
@@ -1304,6 +1407,14 @@ func _handle_entity_death(dead_entity: Entity) -> void:
 			"entity": dead_entity.id,
 			"enemy_type": dead_entity.enemy_type_id,
 		})
+
+	# Normal enemies come back at their spawn point after their data respawn
+	# delay; bosses (any entity flagged as boss) never respawn.
+	if dead_entity.kind == "enemy" and not dead_entity.is_boss and dead_entity.respawn_s > 0.0:
+		var delay_ticks: int = int(round(dead_entity.respawn_s / _tick_len))
+		if delay_ticks < 1:
+			delay_ticks = 1
+		_respawn_queue[dead_entity.id] = tick_count + delay_ticks
 
 	# Roll loot for enemy death
 	if dead_entity.kind == "enemy" and inventory != null and rng != null and item_db != null:
