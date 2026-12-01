@@ -233,8 +233,8 @@ func _leave_door_zone() -> Dictionary:
 
 
 ## Replaces the simulation world with one in new_zone, carrying the player's
-## stats, HP and skills across (transient per-world state such as cooldowns and
-## buffs restarts with the new world).
+## stats, HP, skills, XP/level and kill count across (transient per-world state
+## such as cooldowns and buffs restarts with the new world).
 func _spawn_in_zone(new_zone: Zone, spawn_tile: Vector2i, new_zone_id: String) -> Entity:
 	var old_world := world
 	var old_player := player
@@ -251,13 +251,20 @@ func _spawn_in_zone(new_zone: Zone, spawn_tile: Vector2i, new_zone_id: String) -
 	if speed <= 0.0:
 		speed = default_player_speed()
 	var bosses: Array[String] = []
+	var carried_experience: Experience = null
+	var carried_kills := 0
 	if old_world != null:
 		bosses = old_world.bosses_defeated
+		carried_experience = old_world.experience
+		carried_kills = old_world.killed_enemies
 
 	zone = new_zone
 	zone_id = new_zone_id
 	world = WorldSim.new(new_zone, registry, inventory, item_db, rng, new_zone_id)
 	world.set_bosses_defeated(bosses)
+	if carried_experience != null:
+		world.experience = carried_experience
+	world.killed_enemies = carried_kills
 	player = world.spawn("player", spawn_tile, speed, hp, stats)
 	if player != null:
 		player.skills = skills

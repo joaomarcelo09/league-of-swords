@@ -28,6 +28,15 @@ var bosses_defeated: Array[String] = []
 ## Dead normal enemies waiting to respawn (entity id -> due tick). A due respawn
 ## whose spawn point is watched by the player stays queued until they leave.
 var _respawn_queue: Dictionary = {}
+
+## Character progression (level and XP) driven by data/experience.json.
+## Kills award XP through this object; level-ups raise the stats listed in the
+## data on the killer's live Stats and emit "level_up" events.
+var experience: Experience = null
+## Enemy kills recorded by the simulation itself. The view reads this counter
+## (mirroring it into the save at write time) instead of counting by hand.
+var killed_enemies: int = 0
+
 ## Last exit tile each entity stood on (entity id -> Vector2i); cleared when it leaves.
 var _exit_tiles: Dictionary = {}
 ## Last world tile checked for a gate/door transition (entity id -> Vector2i).
@@ -74,6 +83,7 @@ func _init(
 		if hz_val != null and float(hz_val) > 0.0:
 			tick_hz = float(hz_val)
 	_tick_len = 1.0 / tick_hz
+	experience = Experience.new(registry)
 	if registry != null:
 		var smoothing_val: Variant = registry.get_balance("movement.path_smoothing")
 		if typeof(smoothing_val) == TYPE_BOOL:
@@ -995,7 +1005,7 @@ func apply_damage(source_id: int, target: Entity, amount: float) -> void:
 			"target": target.id,
 			"source": source_id,
 		})
-		_handle_entity_death(target)
+		_handle_entity_death(target, source_id)
 
 
 func effective_stats(entity: Entity) -> Stats:
@@ -1388,7 +1398,7 @@ func _resolve_cast_skill(entity: Entity, cmd: Commands.CastSkill, skill: Diction
 					})
 
 
-func _handle_entity_death(dead_entity: Entity) -> void:
+func _handle_entity_death(dead_entity: Entity, source_id: int) -> void:
 	dead_entity.command = null
 	dead_entity.path.clear()
 	dead_entity.path_index = 0
@@ -1416,6 +1426,12 @@ func _handle_entity_death(dead_entity: Entity) -> void:
 			delay_ticks = 1
 		_respawn_queue[dead_entity.id] = tick_count + delay_ticks
 
+	# Every dead enemy is one kill, and a player kill awards its XP from
+	# data/experience.json (with level-ups when a threshold is crossed).
+	if dead_entity.kind == "enemy":
+		killed_enemies += 1
+		_award_kill_xp(dead_entity, source_id)
+
 	# Roll loot for enemy death
 	if dead_entity.kind == "enemy" and inventory != null and rng != null and item_db != null:
 		if not dead_entity.enemy_type_id.is_empty() and item_db.has_loot_table(dead_entity.enemy_type_id):
@@ -1430,3 +1446,32 @@ func _handle_entity_death(dead_entity: Entity) -> void:
 					"items": drops,
 					"tile": tile,
 				})
+
+
+## A killed enemy awards its XP (data/experience.json "enemy_xp") to the player
+## who struck it down. Each reached level raises the stats listed in the data on
+## the killer's live Stats and emits one "level_up" event per level.
+func _award_kill_xp(dead_entity: Entity, source_id: int) -> void:
+	if experience == null:
+		return
+	var killer: Entity = get_entity(source_id)
+	if killer == null or killer.kind != "player":
+		return
+	var gained: Array[int] = experience.award_xp(experience.enemy_xp(dead_entity.enemy_type_id))
+	for reached: int in gained:
+		var applied: Dictionary = {}
+		if killer.stats != null:
+			applied = experience.apply_level_gains(killer.stats, reached)
+		else:
+			push_error(
+				"WorldSim: player entity %d reached level %d without stats; gains not applied"
+				% [killer.id, reached]
+			)
+		_events.append({
+			"type": "level_up",
+			"tick": tick_count,
+			"entity": killer.id,
+			"level": reached,
+			"xp": experience.xp,
+			"gains": applied,
+		})

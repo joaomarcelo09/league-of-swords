@@ -1,0 +1,27 @@
+name: tests
+
+on:
+  pull_request:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # PNG/audio assets are tracked with Git LFS; the Godot import needs the real files.
+          lfs: true
+
+      # Pinned version and checksum come from tools/godot-version.txt.
+      - name: Install Godot
+        run: ./tools/install_godot.sh
+
+      # Headless import + GUT suite; fails on parse errors or zero tests.
+      - name: Run GUT suite
+        run: ./tools/test.sh
