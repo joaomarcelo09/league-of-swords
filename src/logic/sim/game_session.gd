@@ -19,6 +19,9 @@ var chunked_world: ChunkedWorld = null
 var chunked_zone_id: String = "floor1"
 ## Door the session took to leave the chunked floor (empty until a door is used).
 var active_door: Dictionary = {}
+## WorldState whose bosses_defeated list is shared with every WorldSim this
+## session builds, so boss kills persist without callers wiring it by hand.
+var world_state: WorldState = null
 ## Last zone tile checked for the active door's return link.
 var _door_tile: Vector2i = Vector2i(-1, -1)
 ## Travel resolved by the last step (gate or zone switch); read with take_travel().
@@ -31,7 +34,8 @@ func _init(
 	p_inventory: Inventory = null,
 	p_item_db: ItemDB = null,
 	p_rng: RandomNumberGenerator = null,
-	p_zone_id: String = ""
+	p_zone_id: String = "",
+	p_world_state: WorldState = null
 ) -> void:
 	zone = p_zone
 	registry = p_registry
@@ -65,7 +69,10 @@ func _init(
 	else:
 		zone_id = "floor1"
 
+	world_state = p_world_state
 	world = WorldSim.new(zone, registry, inventory, item_db, rng, zone_id)
+	if world_state != null:
+		world.set_bosses_defeated(world_state.bosses_defeated)
 	var chunked_zone := zone as ChunkedZone
 	if chunked_zone != null:
 		chunked_world = chunked_zone.world

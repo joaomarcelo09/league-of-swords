@@ -249,7 +249,7 @@ func _init_game() -> void:
 		_sync_chunk_views()
 
 	# 6. Create GameSession, spawn player and zone enemies
-	session = GameSession.new(zone, registry, inventory, item_db)
+	session = GameSession.new(zone, registry, inventory, item_db, null, "", world_state)
 	session.zone_loader = Callable(self, "_load_travel_zone")
 	world = session.world
 	var player_speed: float = float(registry.get_balance("player.move_speed_tiles_per_s", 4.0))
@@ -273,8 +273,6 @@ func _init_game() -> void:
 		player.pos = resume_spawn
 	if character_state != null and character_state.stats != null:
 		player.stats = character_state.stats.duplicate()
-	if world_state != null:
-		world.set_bosses_defeated(world_state.bosses_defeated)
 	session.spawn_enemies()
 	_sync_items_to_entity()
 
@@ -676,7 +674,7 @@ func _stream_chunks_to_start() -> void:
 
 func _respawn_new_character() -> void:
 	_stream_chunks_to_start()
-	session = GameSession.new(zone, registry, inventory, item_db)
+	session = GameSession.new(zone, registry, inventory, item_db, null, "", world_state)
 	session.zone_loader = Callable(self, "_load_travel_zone")
 	world = session.world
 
