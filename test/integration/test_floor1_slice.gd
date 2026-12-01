@@ -93,9 +93,10 @@ func _load_zone() -> Zone:
 ## (or the zone entry), saved stats, shared defeated-boss list, zone enemies.
 func _boot() -> void:
 	_zone = _load_zone()
-	_session = GameSession.new(_zone, _registry, _world_state.inventory, _item_db, null, ZONE_ID)
+	_session = GameSession.new(_zone, _registry, _world_state.inventory, _item_db, null, ZONE_ID, _world_state)
 	_sim = _session.world
 	_sim.set_bosses_defeated(_world_state.bosses_defeated)
+	_sim.set_respawn_timers(_world_state.respawn_timers)
 	var spawn_at: Variant = _zone.entry
 	var saved := Vector2(float(_character.position[0]), float(_character.position[1]))
 	if _zone.is_walkable(Vector2i(floori(saved.x), floori(saved.y))):
@@ -106,12 +107,14 @@ func _boot() -> void:
 		_player.pos = spawn_at
 	if _character.stats != null:
 		_player.stats = _character.stats.duplicate()
+	_session.restore_character(_character)
 	_session.spawn_zone_enemies()
 
 
 func _save() -> void:
 	_character.position = [_player.pos.x, _player.pos.y]
 	_character.stats = _player.stats.duplicate()
+	_character.capture_progress(_sim.experience, _player)
 	_character.zone = ZONE_ID
 	var rc := _store.save_character(TEST_SLOT, _character)
 	assert_true(rc.get("ok", false), "save_character: %s" % str(rc.get("error")))
@@ -376,3 +379,157 @@ func test_floor1_slice_town_to_floor_cleared_with_save_load() -> void:
 		assert_eq(cleared[0].get("to_zone"), str(exit.get("to_zone")))
 		assert_eq(cleared[0].get("tile"), exit_tile)
 	assert_true(_events_of("exit_locked").is_empty(), "exit must not report locked")
+
+
+# ---------------------------------------------------------------------------
+# Milestone 3: respawn, XP and saved HP on the real floor 1 data
+# ---------------------------------------------------------------------------
+
+## Living and dead normal (non-boss) enemies of the real floor 1 zone, by id.
+func _normal_enemies() -> Array[Entity]:
+	var out: Array[Entity] = []
+	for e: Entity in _sim.entities.values():
+		if e.kind == "enemy" and not e.is_boss:
+			out.append(e)
+	out.sort_custom(func(a: Entity, b: Entity) -> bool: return a.id < b.id)
+	return out
+
+
+## Strikes the enemy down as the player would (full damage through the sim).
+func _kill(enemy: Entity) -> void:
+	_sim.apply_damage(_player.id, enemy, 100000.0)
+	_events.append_array(_sim.drain_events())
+
+
+func _run_seconds(seconds: float) -> void:
+	for _i in range(int(ceil(seconds / _sim.tick_length))):
+		_tick()
+
+
+## A spot `dist` tiles from the enemy's spawn that no other living enemy can
+## aggro on, so a parked player stays untouched while it "watches" the spawn.
+func _quiet_watch_pos(target: Entity, dist: float) -> Vector2:
+	for deg: int in range(0, 360, 30):
+		var pos := target.spawn_pos + Vector2.RIGHT.rotated(deg_to_rad(float(deg))) * dist
+		var quiet := true
+		for other: Entity in _sim.entities.values():
+			if other.kind != "enemy" or other.dead or other == target:
+				continue
+			var aggro := float(_registry.get_entry("enemies", other.enemy_type_id).get("aggro_radius", 0.0))
+			if pos.distance_to(other.pos) <= aggro + 1.0:
+				quiet = false
+				break
+		if quiet:
+			return pos
+	assert_true(false, "no quiet watch position around %s" % str(target.spawn_pos))
+	return target.spawn_pos + Vector2.RIGHT * dist
+
+
+func test_floor1_killed_enemy_respawns_at_spawn_after_respawn_s() -> void:
+	_new_world()
+	_boot()
+	var foe := _normal_enemies()[0]
+	var respawn_s := foe.respawn_s
+	assert_gt(respawn_s, 0.0, "floor 1 spawn carries respawn_s from the chunk data")
+	assert_gt(_player.pos.distance_to(foe.spawn_pos), _sim.respawn_sight_radius(), "player starts outside the sight radius")
+	var full_hp := foe.stats.max_hp if foe.stats != null else foe.hp
+	foe.pos = foe.spawn_pos + Vector2(1.0, 0.0)
+	_kill(foe)
+	assert_true(foe.dead, "enemy dies")
+	assert_true(_world_state.respawn_timers.has(foe.spawn_key), "timer lands in WorldState")
+	_run_seconds(respawn_s - 2.0)
+	assert_true(foe.dead, "still dead before respawn_s")
+	_run_seconds(3.0)
+	assert_false(foe.dead, "back after respawn_s")
+	assert_eq(foe.pos, foe.spawn_pos, "back at its spawn point")
+	assert_almost_eq(foe.hp, full_hp, 0.001, "back at full HP")
+	assert_false(_world_state.respawn_timers.has(foe.spawn_key), "timer consumed")
+	assert_eq(_events_of("enemy_respawned").size(), 1, "one enemy_respawned event")
+
+
+func test_floor1_respawn_waits_while_player_watches_the_spawn() -> void:
+	_new_world()
+	_boot()
+	var foe := _normal_enemies()[0]
+	var radius := _sim.respawn_sight_radius()
+	assert_gt(radius, 0.0, "sight radius comes from balance data")
+	_player.pos = _quiet_watch_pos(foe, radius - 1.0)
+	_kill(foe)
+	_run_seconds(foe.respawn_s + 5.0)
+	assert_true(foe.dead, "no respawn while the player stands inside the sight radius")
+	_player.pos = Vector2(_zone.entry) + Vector2(0.5, 0.5)
+	_run_seconds(0.5)
+	assert_false(foe.dead, "respawns once the player is out of sight")
+	assert_eq(foe.pos, foe.spawn_pos)
+
+
+func test_floor1_kills_award_xp_and_level_ups_raise_data_stats() -> void:
+	_new_world()
+	_boot()
+	var exp_data := Experience.new(_registry)
+	var before := _player.stats.duplicate()
+	var expected_xp := 0
+	var kills := 0
+	for foe in _normal_enemies():
+		expected_xp += exp_data.enemy_xp(foe.enemy_type_id)
+		kills += 1
+		_kill(foe)
+	assert_eq(_sim.killed_enemies, kills, "simulation counts the kills")
+	assert_eq(_sim.experience.xp, expected_xp, "XP is the sum of the data values of the kills")
+	var expected_level := 1
+	var gain_hp := 0.0
+	var gain_atk := 0.0
+	var gain_def := 0.0
+	var top := exp_data.max_level()
+	for lvl in range(2, top + 1):
+		if expected_xp >= exp_data.xp_required(lvl):
+			expected_level = lvl
+			var g := exp_data.stat_gains(lvl)
+			gain_hp += float(g.get("max_hp", 0.0))
+			gain_atk += float(g.get("atk", 0.0))
+			gain_def += float(g.get("defense", 0.0))
+	assert_gt(expected_level, 1, "floor 1 kills reach at least level 2")
+	assert_eq(_sim.experience.level, expected_level, "level follows the data curve")
+	var level_ups := _events_of("level_up")
+	assert_eq(level_ups.size(), expected_level - 1, "one level_up event per level reached")
+	for i in range(level_ups.size()):
+		assert_eq(int(level_ups[i].get("level")), i + 2, "level_up events ascend one level at a time")
+		assert_eq(level_ups[i].get("gains"), exp_data.stat_gains(i + 2), "event lists the data gains")
+	assert_almost_eq(_player.stats.max_hp, before.max_hp + gain_hp, 0.001, "max_hp raised by data")
+	assert_almost_eq(_player.stats.atk, before.atk + gain_atk, 0.001, "atk raised by data")
+	assert_almost_eq(_player.stats.defense, before.defense + gain_def, 0.001, "defense raised by data")
+
+
+func test_floor1_progress_and_current_hp_survive_save_and_reload() -> void:
+	_new_world()
+	_boot()
+	var exp_data := Experience.new(_registry)
+	# Kill enemies until the first level-up threshold is crossed.
+	var killed: Array[String] = []
+	var expected_xp := 0
+	for foe in _normal_enemies():
+		if expected_xp >= exp_data.xp_required(2):
+			break
+		expected_xp += exp_data.enemy_xp(foe.enemy_type_id)
+		_kill(foe)
+		killed.append(foe.spawn_key)
+	assert_eq(_sim.experience.level, 2, "first level-up reached")
+	var max_hp := _player.stats.max_hp
+	var hurt_hp := floorf(max_hp * 0.4)
+	_player.hp = hurt_hp
+	var saved_atk := _player.stats.atk
+	_save_and_reload()
+	assert_almost_eq(_player.hp, hurt_hp, 0.001, "reload keeps current HP (no full heal)")
+	assert_lt(_player.hp, _player.stats.max_hp, "player is still hurt after reload")
+	assert_eq(_sim.experience.level, 2, "level restored")
+	assert_eq(_sim.experience.xp, expected_xp, "XP restored")
+	assert_almost_eq(_player.stats.max_hp, max_hp, 0.001, "level-up max_hp kept, not applied twice")
+	assert_almost_eq(_player.stats.atk, saved_atk, 0.001, "level-up atk kept, not applied twice")
+	for key in killed:
+		assert_true(_world_state.respawn_timers.has(key), "respawn timer saved for %s" % key)
+	var dead_after := 0
+	for e in _normal_enemies():
+		if killed.has(e.spawn_key):
+			assert_true(e.dead, "%s stays dead across the reload" % e.spawn_key)
+			dead_after += 1
+	assert_eq(dead_after, killed.size(), "every killed spawn was found again")

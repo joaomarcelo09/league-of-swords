@@ -50,7 +50,7 @@ Logic:
 - **Current HP is not saved.** `CharacterState` stores stats and position, not HP. Saving and reloading fully heals the player. The test showed this: the player had 75.5/100 HP after the warden and 100/100 after reload.
 - **Normal enemies come back on reload, and never respawn in play.** Only `bosses_defeated` is saved. Every non-boss spawn is rebuilt on load, so a save/load clears a room's kills. `respawn_s` in `floor1.json` is never read, so dead enemies stay dead until the next load.
 - **`floor_cleared` goes nowhere.** The exit names `to_zone: "floor2"`, but there is no floor 2 zone and no zone transition. `WorldState.floors_unlocked` is not raised when the floor is cleared.
-- **`killed_enemies` is counted in the view, not in logic.** `MainView._on_event_emitted` increments it. A logic-only session such as this test never updates it.
+- **`killed_enemies` was counted in the view, not in logic.** Fixed in milestone 3: `WorldSim.killed_enemies` is now owned by the simulation.
 - **Boss persistence needs manual wiring.** `GameSession` does not link `WorldSim.bosses_defeated` to `WorldState.bosses_defeated`. Every caller has to call `set_bosses_defeated(world_state.bosses_defeated)`, as `MainView` and this test do.
 - **No XP or levels.** `CharacterState.level` and `xp` exist, but kills (including the boss) give nothing.
 - **`permadeath.default_player_name` is not in `balance.json`.** `MainView` falls back to a hard-coded constant name.
