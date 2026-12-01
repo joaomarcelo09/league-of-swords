@@ -22,6 +22,8 @@ var appearance: Dictionary = {}
 var level: int = 1
 var xp: int = 0
 var stats: Stats = null
+# Current HP. Negative means "not recorded" (older saves) and loads as full HP.
+var hp: float = -1.0
 var zone: String = ""
 var position: Array = [0.0, 0.0]
 # Chunk id the character is in, or "" for a classic single-zone save.
@@ -39,7 +41,7 @@ func to_dict() -> Dictionary:
 	if position.size() >= 2:
 		pos_arr = [float(position[0]), float(position[1])]
 
-	return {
+	var out := {
 		"version": version,
 		"id": id,
 		"status": status,
@@ -52,6 +54,45 @@ func to_dict() -> Dictionary:
 		"position": pos_arr,
 		"chunk": chunk,
 	}
+	# Optional: only written once an HP value is known, so older readers and
+	# fixtures without it keep working.
+	if hp >= 0.0:
+		out["hp"] = hp
+	return out
+
+
+## Copies the live progress (level, XP, stats, current HP) into this state.
+## Called wherever the character is written, so the save and the cemetery
+## never show a stale level.
+func capture_progress(experience: Experience, player: Entity) -> void:
+	if experience != null:
+		level = experience.level
+		xp = experience.xp
+	if player != null:
+		if player.stats != null:
+			stats = player.stats.duplicate()
+		if not player.dead and player.hp > 0.0:
+			hp = player.hp
+
+
+## Restores the saved progress into a freshly spawned session player: stats
+## (which already include every level-up gain up to the saved level), the
+## experience counters (so the gains are not applied a second time) and the
+## current HP (full when the save has none).
+func restore_progress(experience: Experience, player: Entity) -> void:
+	if experience != null:
+		experience.level = maxi(1, level)
+		experience.xp = maxi(0, xp)
+	if player == null:
+		return
+	if stats != null:
+		player.stats = stats.duplicate()
+	var max_hp := player.stats.max_hp if player.stats != null else player.hp
+	if hp > 0.0:
+		player.hp = minf(hp, max_hp)
+	else:
+		player.hp = max_hp
+	player.dead = player.hp <= 0.0
 
 
 static func from_dict(dict: Dictionary, arg1: Variant = null, arg2: Variant = null) -> CharacterState:
@@ -153,6 +194,17 @@ static func from_dict(dict: Dictionary, arg1: Variant = null, arg2: Variant = nu
 	if not (((px is int or px is float) and not (px is bool)) and is_finite(float(px)) and ((py is int or py is float) and not (py is bool)) and is_finite(float(py))):
 		return _fail("Invalid 'position' coordinates (must be finite numbers)", out_error)
 
+	# Optional for backward compatibility: saves written before HP was recorded
+	# have no 'hp' field and load as full HP (hp stays negative).
+	var hp_value := -1.0
+	if dict.has("hp"):
+		var hp_val: Variant = dict["hp"]
+		if not ((hp_val is int or hp_val is float) and not (hp_val is bool)) or not is_finite(float(hp_val)):
+			return _fail("Invalid 'hp' field (expected finite number)", out_error)
+		if float(hp_val) < 0.0:
+			return _fail("Invalid 'hp' value %s (must be >= 0)" % str(hp_val), out_error)
+		hp_value = float(hp_val)
+
 	var cs := CharacterState.new()
 	cs.version = int(ver_val)
 	cs.id = str(dict["id"])
@@ -162,6 +214,7 @@ static func from_dict(dict: Dictionary, arg1: Variant = null, arg2: Variant = nu
 	cs.level = int(lvl_val)
 	cs.xp = int(xp_val)
 	cs.stats = Stats.from_dict(stats_dict)
+	cs.hp = hp_value
 	cs.zone = str(dict["zone"])
 	cs.position = [float(px), float(py)]
 	cs.chunk = chunk_value
@@ -174,7 +227,7 @@ func equals(other: CharacterState) -> bool:
 		return false
 	if version != other.version or id != other.id or status != other.status or name != other.name:
 		return false
-	if appearance != other.appearance or level != other.level or xp != other.xp or zone != other.zone or chunk != other.chunk:
+	if appearance != other.appearance or level != other.level or xp != other.xp or not is_equal_approx(hp, other.hp) or zone != other.zone or chunk != other.chunk:
 		return false
 	if position != other.position:
 		return false
