@@ -47,7 +47,7 @@ func xp_required(p_level: int) -> int:
 	var entry_val: Variant = (levels_val as Dictionary).get(str(p_level))
 	if not (entry_val is Dictionary):
 		return -1
-	var req_val: Variant = (entry_val as Dictionary).get("xp_required", 0)
+	var req_val: Variant = (entry_val as Dictionary).get("xp_required")
 	if req_val is int or req_val is float:
 		return int(req_val)
 	return -1

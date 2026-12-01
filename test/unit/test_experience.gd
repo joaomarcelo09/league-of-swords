@@ -172,7 +172,7 @@ func test_experience_data_defines_curve_and_every_floor1_enemy() -> void:
 func test_kill_awards_the_enemy_xp_value_and_counts_the_kill() -> void:
 	var sim := WorldSim.new(_zone, _registry)
 	var base := Stats.new(100.0, 10.0, 2.0, 1.5, 1.0, 5.0)
-	var player := sim.spawn("player", Vector2i(1, 1), 4.0, -1.0, base)
+	var player := sim.spawn("player", Vector2i(1, 1), 4.0, -1.0, base.duplicate())
 	var enemy := sim.spawn_enemy("ash_stalker", Vector2i(2, 1))
 
 	var expected: int = int(((_raw_experience().get("progression", {}) as Dictionary).get("enemy_xp", {}) as Dictionary).get("ash_stalker", 0))
@@ -190,7 +190,7 @@ func test_kill_awards_the_enemy_xp_value_and_counts_the_kill() -> void:
 func test_only_player_kills_award_xp_and_only_enemies_count() -> void:
 	var sim := WorldSim.new(_zone, _registry)
 	var base := Stats.new(100.0, 10.0, 2.0, 1.5, 1.0, 5.0)
-	var player := sim.spawn("player", Vector2i(1, 1), 4.0, -1.0, base)
+	var player := sim.spawn("player", Vector2i(1, 1), 4.0, -1.0, base.duplicate())
 	var enemy_a := sim.spawn_enemy("ash_stalker", Vector2i(2, 1))
 	var enemy_b := sim.spawn_enemy("ash_stalker", Vector2i(3, 1))
 
@@ -217,7 +217,7 @@ func test_only_player_kills_award_xp_and_only_enemies_count() -> void:
 func test_crossing_a_threshold_raises_level_and_exactly_the_listed_stats() -> void:
 	var sim := WorldSim.new(_zone, _registry)
 	var base := Stats.new(100.0, 10.0, 2.0, 1.5, 1.0, 5.0)
-	var player := sim.spawn("player", Vector2i(1, 1), 4.0, -1.0, base)
+	var player := sim.spawn("player", Vector2i(1, 1), 4.0, -1.0, base.duplicate())
 
 	var progression := _raw_experience().get("progression", {}) as Dictionary
 	var xp_each: int = int((progression.get("enemy_xp", {}) as Dictionary).get("ash_stalker", 0))
@@ -264,7 +264,7 @@ func test_crossing_a_threshold_raises_level_and_exactly_the_listed_stats() -> vo
 func test_boss_kill_can_raise_several_levels_with_one_event_each() -> void:
 	var sim := WorldSim.new(_zone, _registry)
 	var base := Stats.new(100.0, 10.0, 2.0, 1.5, 1.0, 5.0)
-	var player := sim.spawn("player", Vector2i(1, 1), 4.0, -1.0, base)
+	var player := sim.spawn("player", Vector2i(1, 1), 4.0, -1.0, base.duplicate())
 
 	var progression := _raw_experience().get("progression", {}) as Dictionary
 	var boss_xp: int = int((progression.get("enemy_xp", {}) as Dictionary).get("thornback_warden", 0))
@@ -297,7 +297,7 @@ func test_boss_kill_can_raise_several_levels_with_one_event_each() -> void:
 func test_level_5_caps_xp_and_level_up_events_stop() -> void:
 	var sim := WorldSim.new(_zone, _registry)
 	var base := Stats.new(100.0, 10.0, 2.0, 1.5, 1.0, 5.0)
-	var player := sim.spawn("player", Vector2i(1, 1), 4.0, -1.0, base)
+	var player := sim.spawn("player", Vector2i(1, 1), 4.0, -1.0, base.duplicate())
 
 	var progression := _raw_experience().get("progression", {}) as Dictionary
 	var boss_xp: int = int((progression.get("enemy_xp", {}) as Dictionary).get("thornback_warden", 0))
