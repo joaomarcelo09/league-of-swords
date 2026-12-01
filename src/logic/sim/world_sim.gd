@@ -25,9 +25,13 @@ var _events: Array[Dictionary] = []
 ## here by reference, so kills are recorded straight into the save state; bosses
 ## never respawn and a defeated boss spawn is skipped on (re)spawn.
 var bosses_defeated: Array[String] = []
-## Dead normal enemies waiting to respawn (entity id -> due tick). A due respawn
-## whose spawn point is watched by the player stays queued until they leave.
-var _respawn_queue: Dictionary = {}
+## Pending respawn timers of dead normal enemies (spawn key -> remaining seconds).
+## Keyed by spawn, not entity id, so a timer outlives chunk unloads, door-zone
+## switches and save/reload. GameSession shares WorldState.respawn_timers here by
+## reference. Every timer counts down each tick, loaded or not; a due respawn
+## whose spawn point is watched by the player stays at 0 until they leave.
+var respawn_timers: Dictionary = {}
+const RESPAWN_EPSILON: float = 1e-6
 
 ## Character progression (level and XP) driven by data/experience.json.
 ## Kills award XP through this object; level-ups raise the stats listed in the
@@ -360,7 +364,9 @@ func _spawn_entries(source_zone: Zone, offset: Vector2i, chunk_id: String) -> Ar
 	var spawned: Array[Entity] = []
 	if source_zone == null:
 		return spawned
-	for s: Dictionary in source_zone.spawns:
+	var key_prefix: String = chunk_id if not chunk_id.is_empty() else zone_id
+	for spawn_index: int in source_zone.spawns.size():
+		var s: Dictionary = source_zone.spawns[spawn_index]
 		var enemy_type: String = str(s.get("enemy", s.get("enemy_type_id", s.get("type", ""))))
 		var tile_val: Variant = s.get("tile")
 		if enemy_type.is_empty() or tile_val == null:
@@ -377,9 +383,14 @@ func _spawn_entries(source_zone: Zone, offset: Vector2i, chunk_id: String) -> Ar
 		if entity != null:
 			entity.spawn_id = spawn_id
 			entity.is_boss = is_boss
+			entity.spawn_key = "%s:%s" % [key_prefix, spawn_id if not spawn_id.is_empty() else "#%d" % spawn_index]
 			var respawn_val: Variant = s.get("respawn_s", 0.0)
 			if (respawn_val is int or respawn_val is float) and float(respawn_val) > 0.0:
 				entity.respawn_s = float(respawn_val)
+			if not is_boss and entity.respawn_s > 0.0 and respawn_timers.has(entity.spawn_key):
+				# Killed before an unload or a save: it stays dead for the rest of its timer.
+				entity.dead = true
+				entity.hp = 0.0
 			if not chunk_id.is_empty():
 				_entity_chunks[entity.id] = chunk_id
 			spawned.append(entity)
@@ -395,7 +406,6 @@ func _drop_chunk_entities(chunk_id: String) -> void:
 	for entity_id: int in to_drop:
 		entities.erase(entity_id)
 		_entity_chunks.erase(entity_id)
-		_respawn_queue.erase(entity_id)
 	_spawned_chunks.erase(chunk_id)
 
 
@@ -406,6 +416,11 @@ func spawn_enemies() -> Array[Entity]:
 ## Shares the caller's defeated-boss list (e.g. WorldState.bosses_defeated) by reference.
 func set_bosses_defeated(list: Array[String]) -> void:
 	bosses_defeated = list
+
+
+## Shares the caller's respawn timers (e.g. WorldState.respawn_timers) by reference.
+func set_respawn_timers(timers: Dictionary) -> void:
+	respawn_timers = timers
 
 
 func is_boss_defeated(boss_id: String) -> bool:
@@ -563,6 +578,7 @@ func step(dt: float) -> void:
 
 func _tick() -> void:
 	tick_count += 1
+	_count_down_respawn_timers()
 	var pending: Array[Commands.Command] = _command_queue.duplicate()
 	_command_queue.clear()
 	for cmd: Commands.Command in pending:
@@ -577,21 +593,27 @@ func _tick() -> void:
 	_check_player_exits()
 
 
-## Revives the normal enemies whose respawn timer has run out, unless the player
-## is watching their spawn point (see _player_watching_spawn). Bosses are never
-## queued. A pending entry whose entity left the world (chunk unloaded) is dropped.
+## Counts every pending respawn timer down by one tick (never below zero).
+func _count_down_respawn_timers() -> void:
+	for key_val: Variant in respawn_timers.keys():
+		respawn_timers[key_val] = maxf(0.0, float(respawn_timers[key_val]) - _tick_len)
+
+
+## Revives the dead normal enemies whose respawn timer has run out, unless the
+## player is watching their spawn point (see _player_watching_spawn). Bosses are
+## never given a timer. A timer whose chunk is unloaded waits at 0 for its spawn.
 func _process_respawns() -> void:
-	for id_val: Variant in _respawn_queue.keys():
-		var entity_id := int(id_val)
-		if float(tick_count) < float(_respawn_queue[id_val]) - 1e-9:
+	if respawn_timers.is_empty():
+		return
+	for entity_val: Variant in entities.values():
+		var entity: Entity = entity_val
+		if not entity.dead or entity.spawn_key.is_empty() or not respawn_timers.has(entity.spawn_key):
 			continue
-		var entity: Entity = entities.get(entity_id, null)
-		if entity == null:
-			_respawn_queue.erase(entity_id)
+		if float(respawn_timers[entity.spawn_key]) > RESPAWN_EPSILON:
 			continue
 		if _player_watching_spawn(entity):
 			continue
-		_respawn_queue.erase(entity_id)
+		respawn_timers.erase(entity.spawn_key)
 		_respawn_entity(entity)
 
 
@@ -1421,10 +1443,8 @@ func _handle_entity_death(dead_entity: Entity, source_id: int) -> void:
 	# Normal enemies come back at their spawn point after their data respawn
 	# delay; bosses (any entity flagged as boss) never respawn.
 	if dead_entity.kind == "enemy" and not dead_entity.is_boss and dead_entity.respawn_s > 0.0:
-		var delay_ticks: int = int(round(dead_entity.respawn_s / _tick_len))
-		if delay_ticks < 1:
-			delay_ticks = 1
-		_respawn_queue[dead_entity.id] = tick_count + delay_ticks
+		if not dead_entity.spawn_key.is_empty():
+			respawn_timers[dead_entity.spawn_key] = dead_entity.respawn_s
 
 	# Every dead enemy is one kill, and a player kill awards its XP from
 	# data/experience.json (with level-ups when a threshold is crossed).

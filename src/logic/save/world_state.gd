@@ -12,6 +12,9 @@ var bosses_defeated: Array[String] = []
 var cemetery: Array[Dictionary] = []
 var killed_enemies: int = 0
 var flags: Dictionary = {}
+## Pending respawn timers of dead normal enemies (spawn key -> remaining seconds).
+## Optional in the save: old saves without it load as no pending timers.
+var respawn_timers: Dictionary = {}
 var inventory: Inventory = null
 
 
@@ -38,6 +41,7 @@ func to_dict() -> Dictionary:
 		"cemetery": cemetery_copy,
 		"killed_enemies": killed_enemies,
 		"flags": flags.duplicate(true),
+		"respawn_timers": respawn_timers.duplicate(),
 		"inventory": inv_dict,
 	}
 
@@ -144,8 +148,23 @@ static func from_dict(dict: Dictionary, item_db: ItemDB = null, out_error: Array
 	ws.killed_enemies = int(killed_val)
 	ws.flags = (dict["flags"] as Dictionary).duplicate(true)
 	ws.inventory = inv
+	ws.respawn_timers = _parse_respawn_timers(dict.get("respawn_timers", {}))
 
 	return ws
+
+
+## Keeps only usable timers (String key, finite number); negatives clamp to 0.
+## Anything else (missing, wrong type) yields no timers, so old saves still load.
+static func _parse_respawn_timers(raw: Variant) -> Dictionary:
+	var timers: Dictionary = {}
+	if not (raw is Dictionary):
+		return timers
+	for key: Variant in (raw as Dictionary).keys():
+		var val: Variant = (raw as Dictionary)[key]
+		if not (key is String) or not (val is int or val is float) or not is_finite(float(val)):
+			continue
+		timers[key] = maxf(0.0, float(val))
+	return timers
 
 
 func get_character_items(char_id: String) -> Array[int]:

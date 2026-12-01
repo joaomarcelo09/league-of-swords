@@ -73,6 +73,7 @@ func _init(
 	world = WorldSim.new(zone, registry, inventory, item_db, rng, zone_id)
 	if world_state != null:
 		world.set_bosses_defeated(world_state.bosses_defeated)
+		world.set_respawn_timers(world_state.respawn_timers)
 	var chunked_zone := zone as ChunkedZone
 	if chunked_zone != null:
 		chunked_world = chunked_zone.world
@@ -253,8 +254,10 @@ func _spawn_in_zone(new_zone: Zone, spawn_tile: Vector2i, new_zone_id: String) -
 	var bosses: Array[String] = []
 	var carried_experience: Experience = null
 	var carried_kills := 0
+	var carried_timers: Dictionary = {}
 	if old_world != null:
 		bosses = old_world.bosses_defeated
+		carried_timers = old_world.respawn_timers
 		carried_experience = old_world.experience
 		carried_kills = old_world.killed_enemies
 
@@ -262,6 +265,7 @@ func _spawn_in_zone(new_zone: Zone, spawn_tile: Vector2i, new_zone_id: String) -
 	zone_id = new_zone_id
 	world = WorldSim.new(new_zone, registry, inventory, item_db, rng, new_zone_id)
 	world.set_bosses_defeated(bosses)
+	world.set_respawn_timers(carried_timers)
 	if carried_experience != null:
 		world.experience = carried_experience
 	world.killed_enemies = carried_kills
