@@ -260,6 +260,14 @@ func _spawn_in_zone(new_zone: Zone, spawn_tile: Vector2i, new_zone_id: String) -
 		if old_player != null:
 			player.level = old_player.level
 			player.xp = old_player.xp
+			if inventory != null and old_player.id != player.id:
+				var old_owner := "character:%d" % old_player.id
+				var new_owner := "character:%d" % player.id
+				var equipped := inventory.get_all_equipped(old_owner)
+				for uid: int in inventory.items_of(old_owner):
+					inventory.transfer(uid, new_owner)
+				for slot: Variant in equipped.keys():
+					inventory.equip(new_owner, int(equipped[slot]))
 	return player
 
 
