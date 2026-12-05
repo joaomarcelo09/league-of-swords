@@ -122,11 +122,13 @@ func test_turning_keeps_walk_cycle() -> void:
 	anim.update(sprite, P + Vector2(0.1, 0), false, null, 1)
 	sprite.advance(0.3)
 	var frame := sprite.current_frame
+	var timer := sprite.frame_timer
 	assert_gt(frame, 0)
 	anim.update(sprite, P + Vector2(0.1, 0.2), false, null, 2)
 	assert_eq(sprite.current_dir, "down")
 	assert_eq(sprite.current_anim, "walk")
 	assert_eq(sprite.current_frame, frame, "turning does not restart the cycle")
+	assert_eq(sprite.frame_timer, timer, "turning keeps the frame timer")
 
 
 func test_facing_follows_eight_directions() -> void:
@@ -141,6 +143,87 @@ func test_facing_follows_eight_directions() -> void:
 		anim.update(s[0], P + (c[0] as Vector2) * 0.1, false, null, 1)
 		assert_eq(anim.facing, c[1], "move %s" % c[0])
 		assert_eq((s[0] as LayeredSprite).current_dir, c[1])
+
+
+func test_move_commands_drive_facing_and_return_to_idle() -> void:
+	var map := "#########\n#.......#\n#.......#\n#.......#\n#.......#\n#.......#\n#.......#\n#.......#\n#########"
+	var legend := {"entry": [4, 4], "legend": {"#": {"walkable": false}, ".": {"walkable": true}}}
+	var cases := [
+		[Vector2i(6, 4), "right"], [Vector2i(6, 6), "right"],
+		[Vector2i(4, 6), "down"], [Vector2i(2, 6), "left"],
+		[Vector2i(2, 4), "left"], [Vector2i(2, 2), "left"],
+		[Vector2i(4, 2), "up"], [Vector2i(6, 2), "right"],
+	]
+	for c: Array in cases:
+		var sim := WorldSim.new(Zone.load_from_strings(map, legend), null)
+		var entity := sim.spawn("player", Vector2i(4, 4), 4.0)
+		var sprite: LayeredSprite = autofree(LayeredSprite.new(LAYOUT_PATH))
+		var anim := CharacterAnimator.new()
+		anim.reset(entity.pos)
+		sim.submit(Commands.move_to(entity.id, c[0]))
+		sim.step(sim.tick_length)
+		anim.update(sprite, entity.pos, false, null, sim.tick_count)
+		assert_eq(sprite.current_anim, "walk")
+		assert_eq(sprite.current_dir, c[1])
+		for tick in range(100):
+			if entity.command == null:
+				break
+			sim.step(sim.tick_length)
+			anim.update(sprite, entity.pos, false, null, sim.tick_count)
+		assert_null(entity.command, "movement reaches its destination")
+		sim.step(sim.tick_length)
+		anim.update(sprite, entity.pos, false, null, sim.tick_count)
+		assert_eq(sprite.current_anim, "idle")
+		assert_eq(sprite.current_dir, c[1])
+		anim.reset(Vector2(3.5, 3.5), true)
+		anim.update(sprite, Vector2(3.5, 3.5), false, null, 0)
+		assert_eq(sprite.current_anim, "idle")
+		assert_eq(sprite.current_dir, c[1])
+		anim.update(sprite, Vector2(3.5, 3.4), false, null, 1)
+		assert_eq(sprite.current_anim, "walk")
+		assert_eq(sprite.current_dir, "up")
+
+
+func test_obstructed_movement_returns_to_idle() -> void:
+	var map := "#####\n#...#\n#...#\n#...#\n#####"
+	var legend := {"entry": [2, 2], "legend": {"#": {"walkable": false}, ".": {"walkable": true}}}
+	var sim := WorldSim.new(Zone.load_from_strings(map, legend), null)
+	var entity := sim.spawn("player", Vector2i(2, 2), 4.0)
+	var sprite: LayeredSprite = autofree(LayeredSprite.new(LAYOUT_PATH))
+	var anim := CharacterAnimator.new()
+	anim.reset(entity.pos)
+	sim.submit(Commands.move_to(entity.id, Vector2i(3, 2)))
+	sim.step(sim.tick_length)
+	anim.update(sprite, entity.pos, false, null, sim.tick_count)
+	assert_eq(sprite.current_anim, "walk")
+	entity.path.clear()
+	entity.path.append(Vector2i(4, 2))
+	entity.path_index = 0
+	entity.path_goal = Vector2.INF
+	sim.step(sim.tick_length)
+	anim.update(sprite, entity.pos, false, null, sim.tick_count)
+	assert_null(entity.command)
+	assert_eq(sprite.current_anim, "idle")
+	assert_eq(sprite.current_dir, "right")
+
+
+func test_default_outfit_has_distinct_walk_frames() -> void:
+	var sprite: LayeredSprite = autofree(LayeredSprite.new(LAYOUT_PATH))
+	var appearances := CharacterAppearance.load_json("res://data/appearances.json")
+	var entry := CharacterAppearance.get_appearance(appearances, "player_default")
+	var layers: Dictionary = CharacterAppearance.build_images(entry, sprite.layout)["layers"]
+	for armored in [false, true]:
+		var frames: Array[PackedByteArray] = []
+		for dir in ["up", "left", "down", "right"]:
+			var rect := Rect2i(LayeredSprite.region_for(sprite.layout, "walk", dir, 0))
+			var image := Image.create_empty(rect.size.x, rect.size.y, false, Image.FORMAT_RGBA8)
+			for layer in ["body", "clothes", "armor", "hair", "weapon"]:
+				if layer == "armor" and not armored:
+					continue
+				image.blend_rect(layers[layer], rect, Vector2i.ZERO)
+			var pixels := image.get_data()
+			assert_false(frames.has(pixels), "distinct %s frame, armor=%s" % [dir, armored])
+			frames.append(pixels)
 
 
 # --- slash timing from data --------------------------------------------------------------

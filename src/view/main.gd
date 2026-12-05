@@ -451,7 +451,7 @@ func _rebuild_after_zone_change() -> void:
 	_update_camera_bounds()
 	_create_npc_views(true)
 
-	player_animator.reset(player.pos)
+	player_animator.reset(player.pos, true)
 	if player_input != null:
 		player_input.process_mode = Node.PROCESS_MODE_INHERIT
 		player_input.setup(player.id, world, zone_view, registry)

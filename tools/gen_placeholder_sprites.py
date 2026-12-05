@@ -189,6 +189,14 @@ def draw_hair_frame(canvas: Canvas, fx: int, fy: int, anim: str, direction: str,
         canvas.fill_rect(cx - 5, cy - 3, 3, 2, *hair_col)
         canvas.fill_rect(cx + 2, cy - 3, 3, 2, *hair_col)
 
+    if anim in ("walk", "idle"):
+        if direction == "down":
+            canvas.fill_rect(cx - 5, cy - 1, 10, 7, 0, 0, 0, 0)
+        elif direction == "left":
+            canvas.fill_rect(cx - 6, cy - 1, 5, 7, 0, 0, 0, 0)
+        elif direction == "right":
+            canvas.fill_rect(cx + 1, cy - 1, 5, 7, 0, 0, 0, 0)
+
 
 def draw_clothes_frame(canvas: Canvas, fx: int, fy: int, anim: str, direction: str, frame: int) -> None:
     """Original dark outfit: long black coat (tails to the knees) over a dark shirt and pants."""
@@ -272,6 +280,18 @@ def draw_armor_frame(canvas: Canvas, fx: int, fy: int, anim: str, direction: str
     # Pauldrons (shoulder guards)
     canvas.fill_rect(cx - 8, torso_top, 4, 4, *plate_col)
     canvas.fill_rect(cx + 4, torso_top, 4, 4, *plate_col)
+
+    if anim in ("walk", "idle"):
+        if direction == "down":
+            canvas.fill_rect(cx - 1, torso_top + 1, 2, 7, *dark_trim)
+            canvas.fill_rect(cx - 3, torso_top + 3, 6, 2, *dark_trim)
+        elif direction == "up":
+            canvas.fill_rect(cx - 4, torso_top + 2, 8, 5, *dark_trim)
+            canvas.fill_rect(cx - 1, torso_top + 2, 2, 5, *highlight)
+        else:
+            front = -1 if direction == "left" else 1
+            canvas.fill_rect(cx - 4, torso_top + 2, 8, 5, *dark_trim)
+            canvas.fill_rect(cx + front * 3 - 1, torso_top + 1, 2, 7, *highlight)
 
     # Knee/greaves guards
     legs_top = torso_top + 14
