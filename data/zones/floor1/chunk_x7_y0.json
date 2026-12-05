@@ -16,21 +16,15 @@
   },
   "entry": [16, 16],
   "npcs": [],
-  "spawns": [
+  "spawns": [],
+  "spawn_areas": [
     {
-      "enemy": "cinder_bat",
-      "tile": [24, 17],
-      "respawn_s": 30
-    },
-    {
-      "enemy": "cinder_bat",
-      "tile": [5, 25],
-      "respawn_s": 30
-    },
-    {
-      "enemy": "ash_stalker",
-      "tile": [25, 28],
-      "respawn_s": 30
+      "id": "edge_fields",
+      "enemies": ["ash_stalker", "cinder_bat", "bog_slime", "cinder_bat"],
+      "tiles": [[6, 6], [15, 6], [24, 6], [6, 24], [15, 24], [24, 24]],
+      "max_population": 4,
+      "respawn_s": 30,
+      "player_exclusion_tiles": 8
     }
   ],
   "exits": []
