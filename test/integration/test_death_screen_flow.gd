@@ -175,6 +175,64 @@ func test_respawn_after_death_far_from_town_starts_in_town() -> void:
 	assert_eq(view.character_state.position, [29.0, 26.0], "the new character is saved at the town entry, chunk-local")
 
 
+func test_replacement_guardian_defeat_persists_and_recovers_after_diamond_loss() -> void:
+	var view := MainView.new()
+	view.save_root = TEST_ROOT
+	view.save_slot = TEST_SLOT
+	view._ready()
+	view.world_state.bosses_defeated.append("floor1_warden")
+	view.world.apply_damage(99, view.player, 9999.0)
+	view._process(0.016)
+	view.death_screen.name_input.text = "Wanderer"
+	view.death_screen.start_button.pressed.emit()
+	assert_false(view.death_screen.is_open())
+	assert_has(view.world.bosses_defeated, "floor1_warden")
+	var guardian: Entity = null
+	for entity: Entity in view.world.entities.values():
+		if entity.spawn_id == "floor1_ruin_guardian" and not entity.dead:
+			guardian = entity
+	assert_not_null(guardian)
+	if guardian == null:
+		view.free()
+		return
+	view.world.apply_damage(view.player.id, guardian, guardian.hp + 1.0)
+	assert_has(view.world_state.bosses_defeated, "floor1_ruin_guardian")
+	var items := view.inventory.items_of("character:%d" % view.player.id)
+	assert_eq(items.size(), 1)
+	if items.is_empty():
+		view.free()
+		return
+	var diamond: int = items[0]
+	assert_eq(view.inventory.def_id_of(diamond), "quest_diamond")
+	var character_id := view.character_state.id
+	assert_true(view.save_now().get("ok", false))
+	view.free()
+
+	LaunchRequest.mode = "continue"
+	LaunchRequest.character_id = character_id
+	var restored := MainView.new()
+	restored.save_root = TEST_ROOT
+	restored.save_slot = TEST_SLOT
+	autofree(restored)
+	restored._ready()
+	assert_eq(restored.character_state.id, character_id)
+	assert_has(restored.world_state.bosses_defeated, "floor1_warden")
+	assert_has(restored.world_state.bosses_defeated, "floor1_ruin_guardian")
+	assert_has(restored.inventory.items_of("character:%d" % restored.player.id), diamond)
+	restored.world.step(restored.world.tick_length)
+	for entity: Entity in restored.world.entities.values():
+		assert_ne(entity.spawn_id, "floor1_ruin_guardian")
+	assert_true(restored.inventory.transfer(diamond, "consumed"))
+	restored.world.step(restored.world.tick_length)
+	var returned := false
+	for entity: Entity in restored.world.entities.values():
+		if entity.spawn_id == "floor1_ruin_guardian" and not entity.dead:
+			returned = true
+	assert_true(returned)
+	assert_false(restored.world_state.bosses_defeated.has("floor1_ruin_guardian"))
+	assert_has(restored.world_state.bosses_defeated, "floor1_warden")
+
+
 func test_death_save_failure_blocks_new_character() -> void:
 	var temp_root := TEST_ROOT.path_join("fail_store")
 	_clean_dir(temp_root)
