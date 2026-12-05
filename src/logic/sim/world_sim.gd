@@ -39,6 +39,10 @@ var _travel_tiles: Dictionary = {}
 var _chunk_travel: ChunkTravel = null
 
 var _next_entity_id: int = 1
+var _next_swing_id: int = 1
+var _swing_strike_s: float = 0.15
+var _swing_attack_s: float = 0.45
+var _swing_recovery_s: float = 0.2
 var _command_queue: Array[Commands.Command] = []
 var _accumulator: float = 0.0
 
@@ -82,6 +86,11 @@ func _init(
 		var eps_val: Variant = registry.get_balance("movement.arrival_epsilon_tiles")
 		if (eps_val is float or eps_val is int) and float(eps_val) >= 0.0:
 			arrival_epsilon = float(eps_val)
+		var swing: Variant = registry.get_balance("combat.player_swing")
+		if swing is Dictionary:
+			_swing_strike_s = float(swing.get("strike_s", _swing_strike_s))
+			_swing_attack_s = float(swing.get("attack_s", _swing_attack_s))
+			_swing_recovery_s = float(swing.get("recovery_s", _swing_recovery_s))
 
 	_begin_handlers = {
 		Commands.MoveTo: _begin_move_to,
@@ -287,6 +296,7 @@ func check_world_transition(entity_id: int) -> Dictionary:
 	if bool(result.get("ok", false)):
 		var is_zone_door := str(result.get("kind", "")) == "door" and not str(result.get("to_zone", "")).is_empty()
 		if is_zone_door:
+			_clear_swing(entity)
 			_travel_tiles[entity_id] = world_tile
 			return result
 		# Gates and doors that target a chunk both move within the chunked floor.
@@ -313,6 +323,7 @@ func check_world_transition(entity_id: int) -> Dictionary:
 
 ## Teleports entity to the gate's destination world tile and streams chunks around it.
 func _travel_through_gate(entity: Entity, result: Dictionary) -> Dictionary:
+	_clear_swing(entity)
 	var to_world: Vector2i = result.get("to_world", entity.tile())
 	_travel_tiles[entity.id] = to_world
 	entity.command = null
@@ -550,6 +561,7 @@ func check_exit(entity_id: int) -> Dictionary:
 	var label: String = str(exit.get("label", ""))
 	var ev: Dictionary
 	if is_exit_unlocked(exit):
+		_clear_swing(entity)
 		ev = {
 			"type": "floor_cleared",
 			"tick": tick_count,
@@ -698,9 +710,17 @@ func _check_player_exits() -> void:
 func _apply_command(entity: Entity, cmd: Commands.Command) -> void:
 	if entity.command is Commands.Dash:
 		return
+	if not entity.swing_phase.is_empty() and cmd is Commands.AttackTarget and cmd.target_id == entity.swing_target_id:
+		return
+	var old_command := entity.command
+	var old_path := entity.path.duplicate()
+	var old_path_index := entity.path_index
+	var old_path_goal := entity.path_goal
 
 	var handler: Callable = _begin_handlers.get(cmd.get_script(), Callable())
 	if not handler.is_valid():
+		if not entity.swing_phase.is_empty():
+			return
 		entity.command = null
 		entity.path.clear()
 		entity.path_index = 0
@@ -708,9 +728,16 @@ func _apply_command(entity: Entity, cmd: Commands.Command) -> void:
 
 	var accepted: bool = handler.call(entity, cmd)
 	if accepted:
+		if not entity.swing_phase.is_empty():
+			_clear_swing(entity)
 		if not entity.enemy_type_id.is_empty():
 			entity.state = "idle"
 			entity.target_id = 0
+	elif not entity.swing_phase.is_empty():
+		entity.command = old_command
+		entity.path.assign(old_path)
+		entity.path_index = old_path_index
+		entity.path_goal = old_path_goal
 
 
 func _update_entities() -> void:
@@ -719,6 +746,7 @@ func _update_entities() -> void:
 	for id: Variant in ids:
 		var entity: Entity = entities[id]
 		if entity.dead:
+			_clear_swing(entity)
 			continue
 		if not entity.buffs.is_empty():
 			var active_buffs: Array[Dictionary] = []
@@ -727,6 +755,10 @@ func _update_entities() -> void:
 				if float(tick_count) < expires - 1e-9:
 					active_buffs.append(buff)
 			entity.buffs = active_buffs
+		if not entity.swing_phase.is_empty():
+			_update_swing(entity)
+			if not entity.swing_phase.is_empty():
+				continue
 		# Active command takes priority over AI; when no command is active, EnemyAI drives the entity.
 		if entity.command != null:
 			var handler: Callable = _update_handlers.get(entity.command.get_script(), Callable())
@@ -966,12 +998,67 @@ func _update_attack_target(entity: Entity, cmd: Commands.AttackTarget) -> void:
 		entity.path_index = 0
 		cmd.last_target_tile = Vector2i(-1, -1)
 		if tick_count >= entity.attack_ready_tick - 1e-9:
-			_perform_attack(entity, target)
+			if entity.kind == "player":
+				if float(tick_count) < entity.swing_next_start_tick - 1e-9:
+					return
+				_start_swing(entity, target)
+			else:
+				_perform_attack(entity, target)
 			var interval_ticks: float = attack_interval / _tick_len
 			if entity.attack_ready_tick <= float(tick_count - 1) + 1e-9:
 				entity.attack_ready_tick = float(tick_count) + interval_ticks
 			else:
 				entity.attack_ready_tick += interval_ticks
+
+
+func _swing_facing(direction: Vector2, fallback: String = "down") -> String:
+	var octant := Facing.octant(direction)
+	if octant == Facing.NONE:
+		return fallback
+	return ["right", "right", "down", "left", "left", "left", "up", "right"][octant]
+
+
+func _start_swing(entity: Entity, target: Entity) -> void:
+	var aim := target.pos - entity.pos
+	var fallback := _swing_facing(entity.facing_dir)
+	entity.swing_facing = _swing_facing(aim, fallback)
+	if aim.is_zero_approx():
+		aim = entity.facing_dir
+	if aim.is_zero_approx():
+		aim = Vector2.DOWN
+	entity.swing_aim = aim.normalized()
+	entity.facing_dir = entity.swing_aim
+	entity.swing_id = _next_swing_id
+	_next_swing_id += 1
+	entity.swing_start_tick = tick_count
+	entity.swing_target_id = target.id
+	entity.swing_phase = "attacking"
+	entity.swing_struck = false
+	entity.swing_next_start_tick = float(tick_count) + (_swing_attack_s + _swing_recovery_s) / _tick_len
+	_events.append({"type": "swing_start", "tick": tick_count, "entity": entity.id, "swing_id": entity.swing_id, "target": target.id, "aim": entity.swing_aim, "facing": entity.swing_facing, "attack_s": _swing_attack_s, "recovery_s": _swing_recovery_s, "strike_s": _swing_strike_s})
+
+
+func _update_swing(entity: Entity) -> void:
+	var elapsed := float(tick_count - entity.swing_start_tick) * _tick_len
+	if not entity.swing_struck and elapsed >= _swing_strike_s - 1e-9:
+		entity.swing_struck = true
+		var target := get_entity(entity.swing_target_id)
+		var hit := false
+		if target != null and not target.dead:
+			var offset := target.pos - entity.pos
+			var facing := _swing_facing(offset, entity.swing_facing)
+			hit = offset.length() <= _get_attack_range(entity) + 1e-9 and facing == entity.swing_facing
+		_events.append({"type": "swing_strike", "tick": tick_count, "entity": entity.id, "swing_id": entity.swing_id, "target": entity.swing_target_id, "aim": entity.swing_aim, "facing": entity.swing_facing, "hit": hit})
+		if hit:
+			_perform_attack(entity, target)
+	if elapsed >= _swing_attack_s + _swing_recovery_s - 1e-9:
+		_clear_swing(entity)
+	elif elapsed >= _swing_attack_s - 1e-9:
+		entity.swing_phase = "recovering"
+
+
+func _clear_swing(entity: Entity) -> void:
+	entity.swing_phase = ""
 
 
 func _get_attack_range(entity: Entity) -> float:
@@ -1451,6 +1538,7 @@ func _resolve_cast_skill(entity: Entity, cmd: Commands.CastSkill, skill: Diction
 
 
 func _handle_entity_death(dead_entity: Entity) -> void:
+	_clear_swing(dead_entity)
 	if _area_entities.has(dead_entity.id):
 		var slot: Dictionary = _area_entities[dead_entity.id]
 		var timers: Array = spawn_timers[slot["key"]]
