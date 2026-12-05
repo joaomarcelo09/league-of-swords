@@ -17,6 +17,7 @@ var _spawned_chunks: Dictionary = {}
 var spawn_timers: Dictionary = {}
 var _areas: Dictionary = {}
 var _area_entities: Dictionary = {}
+var _ruin_guardian_spawn: Dictionary = {}
 var _tick_len: float = 0.0
 var tick_length: float:
 	get:
@@ -367,6 +368,8 @@ func _spawn_entries(source_zone: Zone, offset: Vector2i, chunk_id: String) -> Ar
 			continue
 		var spawn_id: String = str(s.get("id", ""))
 		var is_boss: bool = typeof(s.get("boss", false)) == TYPE_BOOL and bool(s.get("boss", false))
+		if spawn_id == "floor1_ruin_guardian":
+			_ruin_guardian_spawn = {"tile": parse_tile_coord(tile_val) + offset, "chunk": chunk_id}
 		if is_boss and not spawn_id.is_empty() and bosses_defeated.has(spawn_id):
 			continue
 		var parsed_tile: Variant = parse_tile_coord(tile_val)
@@ -386,6 +389,8 @@ func _spawn_entries(source_zone: Zone, offset: Vector2i, chunk_id: String) -> Ar
 
 ## Removes the entities spawned from an unloaded chunk.
 func _drop_chunk_entities(chunk_id: String) -> void:
+	if str(_ruin_guardian_spawn.get("chunk", "")) == chunk_id:
+		_ruin_guardian_spawn.clear()
 	var to_drop: Array[int] = []
 	for entity_key: Variant in _entity_chunks.keys():
 		if str(_entity_chunks[entity_key]) == chunk_id:
@@ -459,6 +464,33 @@ func _area_tile_available(tile: Vector2i, distance: float) -> bool:
 		if entity.tile() == tile:
 			return false
 	return true
+
+
+func _has_ruin_diamond() -> bool:
+	if inventory == null:
+		return false
+	var items: Dictionary = inventory.to_dict()["items"]
+	for item: Dictionary in items.values():
+		if str(item.get("def_id", "")) == "quest_diamond" and str(item.get("owner", "")).begins_with("character:"):
+			return true
+	return false
+
+
+func _respawn_ruin_guardian() -> void:
+	if _ruin_guardian_spawn.is_empty() or not bosses_defeated.has("floor1_ruin_guardian") or _has_ruin_diamond():
+		return
+	var tile: Vector2i = _ruin_guardian_spawn["tile"]
+	if not _area_tile_available(tile, 8.0):
+		return
+	var guardian := spawn_enemy("ruin_guardian", tile)
+	if guardian == null:
+		return
+	guardian.is_boss = true
+	guardian.spawn_id = "floor1_ruin_guardian"
+	var chunk_id := str(_ruin_guardian_spawn["chunk"])
+	if not chunk_id.is_empty():
+		_entity_chunks[guardian.id] = chunk_id
+	bosses_defeated.erase("floor1_ruin_guardian")
 
 
 func spawn_enemies() -> Array[Entity]:
@@ -640,6 +672,7 @@ func _tick() -> void:
 			timers[i] = maxf(0.0, float(timers[i]) - _tick_len)
 	_update_entities()
 	_update_spawn_areas()
+	_respawn_ruin_guardian()
 	_check_player_exits()
 
 
@@ -1438,6 +1471,14 @@ func _handle_entity_death(dead_entity: Entity) -> void:
 			var tile := Vector2i(int(floor(dead_entity.pos.x)), int(floor(dead_entity.pos.y)))
 			var eff_zone := zone_id if not zone_id.is_empty() else "floor1"
 			var drops: Array[int] = Loot.roll(dead_entity.enemy_type_id, eff_zone, inventory, rng, item_db)
+			if dead_entity.spawn_id == "floor1_ruin_guardian":
+				for entity: Entity in entities.values():
+					if entity.kind == "player" and not entity.dead:
+						for uid: int in drops:
+							inventory.pickup(uid, "character:%d" % entity.id)
+						_events.append({"type": "ruin_diamond_acquired", "tick": tick_count, "items": drops})
+						drops = []
+						break
 			if not drops.is_empty():
 				_events.append({
 					"type": "loot_drop",

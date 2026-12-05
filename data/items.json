@@ -48,5 +48,13 @@
     "effects": {
       "heal": 30.0
     }
+  },
+  "quest_diamond": {
+    "id": "quest_diamond",
+    "name": "Ruin Diamond",
+    "type": "quest",
+    "floor_tier": 1,
+    "stats": {},
+    "effects": {}
   }
 }

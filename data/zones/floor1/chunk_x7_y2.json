@@ -5,6 +5,9 @@
       "walkable": true,
       "decor": "grass_tuft"
     },
+    "#": {"type": "wall", "walkable": false},
+    "R": {"type": "floor", "walkable": true},
+    "r": {"type": "floor", "walkable": true, "decor": "rubble"},
     ".": {
       "type": "grass",
       "walkable": true
@@ -12,7 +15,9 @@
   },
   "entry": [16, 16],
   "npcs": [],
-  "spawns": [],
+  "spawns": [
+    {"id": "floor1_ruin_guardian", "enemy": "ruin_guardian", "tile": [15, 8], "boss": true}
+  ],
   "spawn_areas": [
     {
       "id": "edge_fields",
