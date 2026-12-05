@@ -141,6 +141,12 @@
       "safe": true,
       "decor": "house_b_door"
     },
+    "S": {
+      "type": "town_floor",
+      "walkable": false,
+      "safe": true,
+      "decor": "shop_parapet_m"
+    },
     "t": {
       "type": "town_floor",
       "walkable": false,

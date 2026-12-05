@@ -111,7 +111,7 @@ func test_old_strip_chunks_and_dungeon_door_are_gone() -> void:
 		assert_false(world.has_chunk(old_id), "%s must be removed" % old_id)
 	for chunk_id: String in world.chunk_ids():
 		for transition: Dictionary in world.transitions_of(chunk_id):
-			assert_true(str(transition["id"]).begins_with("boss_gate_") or str(transition["id"]) == "guardian_hole")
+			assert_true(str(transition["id"]).begins_with("boss_gate_") or str(transition["id"]) in ["guardian_hole", "tavi_house_door"])
 
 
 func test_no_dangling_transition_refs() -> void:
@@ -248,24 +248,19 @@ func test_city_spans_the_central_chunks() -> void:
 
 func test_start_entry_and_merchant_are_in_the_city() -> void:
 	var entry := _start_entry()
-	assert_true(_in_circle(entry), "entry %s inside the city" % str(entry))
+	assert_true(_in_circle(entry), "entry inside the city")
 	assert_true(_safe(entry), "entry is safe")
 	var chunked := ChunkedWorld.load_file(WORLD_PATH, ZONES_DIR)
-	assert_eq(chunked.start_chunk, START_CHUNK, "ChunkedWorld starts in the city chunk by default")
+	assert_eq(chunked.start_chunk, START_CHUNK)
 	assert_eq(chunked.start_entry(), entry)
-
-	var merchants := 0
 	for chunk_id: String in world.chunk_ids():
 		var zone: Zone = zones[chunk_id]
 		for npc: Dictionary in zone.npcs:
-			if str(npc.get("id", "")) != MERCHANT_ID:
-				continue
-			merchants += 1
-			var tile := world.chunk_to_world(chunk_id, _tile(npc["tile"]))
-			assert_true(_in_circle(tile), "merchant %s inside the city" % str(tile))
-			assert_true(_walkable(tile) and _safe(tile), "merchant stands on safe floor")
-			assert_lt((Vector2(tile) - Vector2(entry)).length(), 10.0, "merchant is close to the entry")
-	assert_eq(merchants, 1, "exactly one city merchant")
+			assert_ne(str(npc.get("id", "")), MERCHANT_ID, "Tavi is no longer outdoors")
+	var house := Zone.load_files(ZONES_DIR + "/tavi_house.map", ZONES_DIR + "/tavi_house.json")
+	assert_true(house.is_valid(), str(house.errors))
+	assert_eq(house.npcs.size(), 1)
+	assert_eq(str(house.npcs[0].get("id", "")), MERCHANT_ID)
 
 
 func test_city_keeps_fountain_houses_and_torches() -> void:

@@ -1,0 +1,14 @@
+{
+  "legend": {
+    "#": {"type": "wall", "walkable": false, "safe": true},
+    ".": {"type": "town_floor", "walkable": true, "safe": true},
+    "c": {"type": "town_floor", "walkable": false, "safe": true, "decor": "crate"},
+    "b": {"type": "town_floor", "walkable": false, "safe": true, "decor": "barrel"}
+  },
+  "entry": [5, 5],
+  "npcs": [
+    {"id": "floor1_city_merchant", "kind": "merchant", "name": "Merchant Tavi", "tile": [5, 2]}
+  ],
+  "spawns": [],
+  "exits": []
+}

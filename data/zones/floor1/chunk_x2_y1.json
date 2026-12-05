@@ -197,14 +197,7 @@
     }
   },
   "entry": [29, 26],
-  "npcs": [
-    {
-      "id": "floor1_city_merchant",
-      "kind": "merchant",
-      "name": "Merchant Tavi",
-      "tile": [26, 28]
-    }
-  ],
+  "npcs": [],
   "spawns": [],
   "exits": []
 }

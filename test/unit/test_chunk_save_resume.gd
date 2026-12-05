@@ -416,3 +416,113 @@ func _assert_view_door_inventory(view: MainView, expected: Array) -> void:
 	assert_eq(view.inventory.to_dict()["items"].size(), expected.size())
 	assert_eq(view.world.quest_flags.get("diamond_quest"), "seeking")
 	assert_has(view.world.bosses_defeated, "floor1_ruin_guardian")
+
+
+func _enter_tavi_house(view: MainView) -> void:
+	var entrance := view.chunked_world.map.chunk_to_world("floor1_x1_y1", Vector2i(30, 25))
+	view.session.update_chunks(entrance)
+	view.player.pos = WorldSim.tile_center(entrance)
+	var travel := view.session.check_world_travel(view.player.id)
+	assert_true(travel.get("ok", false), str(travel))
+	view._handle_travel(travel)
+
+
+func _open_tavi(view: MainView) -> MerchantPanel:
+	view.player.pos = WorldSim.tile_center(Vector2i(5, 3))
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	view.player_input.handle_input(click, WorldSim.npc_center(view.world.get_npc("floor1_city_merchant")))
+	var panel := view.hud.get_merchant_panel()
+	assert_true(panel.is_shown())
+	return panel
+
+
+func test_tavi_house_route_and_legacy_positions() -> void:
+	var view := _new_view(TEST_ROOT.path_join("tavi_route"), "slot")
+	var entrance := view.chunked_world.map.chunk_to_world("floor1_x1_y1", Vector2i(30, 25))
+	var outside := view.chunked_world.map.chunk_to_world("floor1_x1_y1", Vector2i(30, 26))
+	assert_false(ChunkedZone.new(view.chunked_world).find_path(view.player.tile(), entrance).is_empty())
+	assert_eq(view.chunked_world.zone_for("floor1_x1_y1").decor_at(Vector2i(30, 24)), "shop_parapet_m")
+	for crossing in range(2):
+		_enter_tavi_house(view)
+		assert_eq(view.session.zone_id, "tavi_house")
+		assert_eq(view.zone.npcs.size(), 1)
+		assert_eq(view.npc_views.size(), 1)
+		assert_true(view.zone.is_safe(Vector2i(5, 5)))
+		assert_false(view.session.check_world_travel(view.player.id).get("ok", false))
+		var panel := _open_tavi(view)
+		assert_eq(panel.quest_button.text, "Accept quest")
+		panel.close()
+		assert_true(view.save_now().get("ok", false))
+		var saved: CharacterState = view.save_store.load_character("slot", view.character_state.id).get("value")
+		assert_eq(saved.chunk, "floor1_x1_y1")
+		assert_eq(saved.position, [30.0, 26.0])
+		var resumed := _new_view(TEST_ROOT.path_join("tavi_route"), "slot")
+		assert_eq(resumed.player.tile(), outside)
+		view.player.pos = WorldSim.tile_center(Vector2i(5, 6))
+		var travel := view.session.check_world_travel(view.player.id)
+		assert_true(travel.get("ok", false), str(travel))
+		view._handle_travel(travel)
+		assert_eq(view.player.tile(), outside)
+		assert_false(view.session.check_world_travel(view.player.id).get("ok", false))
+	for saved_tile: Vector2i in [Vector2i(30, 25), Vector2i(30, 26), Vector2i(26, 28)]:
+		var chunk := "floor1_x1_y1" if saved_tile.x == 30 else "floor1_x2_y1"
+		var character := _make_character(chunk, [float(saved_tile.x) + 0.25, float(saved_tile.y) + 0.75])
+		var restored := ChunkResume.resume(view.chunked_world.map, view.chunked_world.loader, _save_and_load(character))
+		var expected := outside if saved_tile == Vector2i(30, 25) else view.chunked_world.map.chunk_to_world(chunk, saved_tile)
+		assert_eq(restored.get("world_tile"), expected)
+
+
+func test_tavi_house_quest_and_old_diamond_save() -> void:
+	var root := TEST_ROOT.path_join("tavi_quest")
+	var view := _new_view(root, "slot")
+	var owner := "character:%d" % view.player.id
+	var stock := view.inventory.create("healing_draught", "merchant:floor1_city_merchant")
+	_enter_tavi_house(view)
+	var panel := _open_tavi(view)
+	assert_true(panel.take(stock))
+	panel.quest_button.pressed.emit()
+	assert_eq(view.world.quest_flags.get("diamond_quest"), "seeking")
+	assert_true(panel.quest_button.disabled)
+	var seeking_stock := view.inventory.create("healing_draught", "merchant:floor1_city_merchant")
+	panel.refresh()
+	assert_true(panel.take(seeking_stock))
+	panel.close()
+	owner = "character:%d" % view.player.id
+	var diamond := view.inventory.create("quest_diamond", owner)
+	assert_true(view.save_now().get("ok", false))
+	var old_save := _new_view(root, "slot")
+	_enter_tavi_house(old_save)
+	panel = _open_tavi(old_save)
+	assert_false(panel.quest_button.disabled)
+	var diamond_stock := old_save.inventory.create("healing_draught", "merchant:floor1_city_merchant")
+	panel.refresh()
+	assert_true(panel.take(diamond_stock))
+	panel.quest_button.pressed.emit()
+	assert_eq(old_save.world.quest_flags.get("diamond_quest"), "completed")
+	assert_true(old_save.inventory.is_consumed(diamond))
+	owner = "character:%d" % old_save.player.id
+	var items := old_save.inventory.items_of(owner)
+	var swords := 0
+	for uid: int in items:
+		if old_save.inventory.def_id_of(uid) == "ruin_sword":
+			swords += 1
+			assert_true(old_save.inventory.equip(owner, uid))
+			assert_almost_eq(old_save.world.effective_stats(old_save.player).atk, old_save.player.stats.atk + 5.0, 0.001)
+	assert_eq(swords, 1)
+	assert_true(old_save.save_now().get("ok", false))
+	var completed := _new_view(root, "slot")
+	_enter_tavi_house(completed)
+	panel = _open_tavi(completed)
+	assert_false(panel.quest_button.visible)
+	var completed_owner := "character:%d" % completed.player.id
+	var equipped := completed.inventory.get_equipped(completed_owner, "weapon")
+	assert_eq(completed.inventory.def_id_of(equipped), "ruin_sword")
+	assert_almost_eq(completed.world.effective_stats(completed.player).atk, completed.player.stats.atk + 5.0, 0.001)
+	var completed_stock := completed.inventory.create("healing_draught", "merchant:floor1_city_merchant")
+	panel.refresh()
+	assert_true(panel.take(completed_stock))
+	panel._on_quest_pressed()
+	assert_eq(completed.world.quest_flags.get("diamond_quest"), "completed")
+	assert_eq(completed.inventory.items_of(completed_owner).size(), items.size() + 1)
