@@ -4,6 +4,7 @@ extends TileMapLayer
 const DEFAULT_TILE_PX: int = 32
 const ATLAS_SOURCE_ID: int = 0
 const HOLE_SOURCE_ID: int = 1
+const HOLE_TEXTURE: Texture2D = preload("res://assets/tiles/guardian_hole.svg")
 
 ## Tileset JSON read on first build unless load_tileset() was called (tests may point
 ## this at a user:// file). Atlas, tile coords, fallback and variants all come from it.
@@ -115,14 +116,15 @@ func _ensure_tileset() -> void:
 	source.texture_region_size = Vector2i(tile_px, tile_px)
 	var tex_size := Vector2i(tex.get_width(), tex.get_height())
 	for c: Vector2i in coords:
-		if (c.x + 1) * tile_px > tex_size.x or (c.y + 1) * tile_px > tex_size.y:
+		if c.x < 0 or c.y < 0 or (c.x + 1) * tile_px > tex_size.x or (c.y + 1) * tile_px > tex_size.y:
 			push_warning("ZoneView: atlas coords %s outside atlas %s, skipped" % [str(c), tileset.atlas_path])
 			continue
-		source.create_tile(c)
+		if not source.has_tile(c):
+			source.create_tile(c)
 
 	ts.add_source(source, ATLAS_SOURCE_ID)
 	var hole_source := TileSetAtlasSource.new()
-	hole_source.texture = load("res://assets/tiles/guardian_hole.svg")
+	hole_source.texture = HOLE_TEXTURE
 	hole_source.texture_region_size = Vector2i(32, 32)
 	hole_source.create_tile(Vector2i.ZERO)
 	ts.add_source(hole_source, HOLE_SOURCE_ID)

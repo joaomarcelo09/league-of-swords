@@ -106,6 +106,8 @@ func test_tiles_created_for_every_referenced_coord() -> void:
 	var d := _base_dict()
 	d["tiles"] = {"wall": [0, 0], "floor": [1, 0]}
 	d["fallback"] = [1, 0]
+	d["variants"] = {"wall": [[0, 0], [1, 0], [0, 0]]}
+	d["decor"] = {"torch": [1, 0]}
 	_write_tmp(JSON.stringify(d))
 	var zv: ZoneView = autofree(ZoneView.new())
 	zv.load_tileset(TMP_PATH)
