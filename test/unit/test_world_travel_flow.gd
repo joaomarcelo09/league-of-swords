@@ -344,3 +344,52 @@ func test_step_resolves_travel_and_reports_it_once() -> void:
 	assert_eq(travel.get("kind"), "gate")
 	assert_eq(travel.get("id"), "town_to_plains")
 	assert_true(session.take_travel().is_empty(), "travel is reported once")
+
+
+func test_door_preserves_inventory_with_same_player_id() -> void:
+	_check_door_inventory(false)
+
+
+func test_door_preserves_inventory_with_changed_player_id() -> void:
+	_check_door_inventory(true)
+
+
+func _check_door_inventory(change_id: bool) -> void:
+	var session := _make_session(_make_map())
+	if change_id:
+		session.spawn_player(Vector2i(1, 1))
+	var old_id := session.player.id
+	var owner := "character:%d" % old_id
+	var sword := session.inventory.create("ruin_sword", owner)
+	var armor := session.inventory.create("leather_vest", owner)
+	var diamond := session.inventory.create("quest_diamond", owner)
+	assert_true(session.inventory.equip(owner, sword))
+	assert_true(session.inventory.equip(owner, armor))
+	session.world.quest_flags["diamond_quest"] = "seeking"
+	session.world.bosses_defeated.append("floor1_ruin_guardian")
+	var expected := [sword, armor, diamond]
+	for crossing in range(2):
+		session.update_chunks(DOOR_WORLD)
+		_place(session, DOOR_WORLD)
+		var enter := session.check_world_travel(session.player.id)
+		assert_true(enter.get("ok", false), str(enter))
+		if crossing == 0:
+			assert_eq(session.player.id != old_id, change_id)
+		_assert_door_inventory(session, expected)
+		_place(session, DOOR_RETURN)
+		var leave := session.check_world_travel(session.player.id)
+		assert_true(leave.get("ok", false), str(leave))
+		_assert_door_inventory(session, expected)
+	if change_id:
+		assert_eq(session.inventory.items_of(owner).size(), 0)
+		assert_true(session.inventory.get_all_equipped(owner).is_empty())
+
+
+func _assert_door_inventory(session: GameSession, expected: Array) -> void:
+	var owner := "character:%d" % session.player.id
+	assert_eq(session.inventory.items_of(owner), expected)
+	assert_eq(session.inventory.get_equipped(owner, "weapon"), expected[0])
+	assert_eq(session.inventory.get_equipped(owner, "armor"), expected[1])
+	assert_eq(session.inventory.to_dict()["items"].size(), expected.size())
+	assert_eq(session.world.quest_flags.get("diamond_quest"), "seeking")
+	assert_has(session.world.bosses_defeated, "floor1_ruin_guardian")

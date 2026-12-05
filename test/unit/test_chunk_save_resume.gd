@@ -349,3 +349,70 @@ func test_save_inside_the_dungeon_records_the_door_return() -> void:
 	assert_true(resumed.get("ok", false), str(resumed))
 	var expected: Vector2i = view.chunked_world.map.chunk_to_world("floor1_x4_y3", Vector2i(29, 16))
 	assert_eq(resumed.get("world_tile"), expected, "loading resumes on the chunked floor at the door")
+
+
+func test_door_inventory_save_reload_with_same_player_id() -> void:
+	_check_door_inventory_save_reload(false)
+
+
+func test_door_inventory_save_reload_with_changed_player_id() -> void:
+	_check_door_inventory_save_reload(true)
+
+
+func _check_door_inventory_save_reload(change_id: bool) -> void:
+	var root := TEST_ROOT.path_join("door_changed" if change_id else "door_same")
+	var view := _new_view(root, "slot_door")
+	if change_id:
+		view.player = view.session.spawn_player(view.player.tile())
+	var original_id := view.player.id
+	var owner := "character:%d" % original_id
+	var sword := view.inventory.create("ruin_sword", owner)
+	var armor := view.inventory.create("leather_vest", owner)
+	var diamond := view.inventory.create("quest_diamond", owner)
+	assert_true(view.inventory.equip(owner, sword))
+	assert_true(view.inventory.equip(owner, armor))
+	view.world.quest_flags["diamond_quest"] = "seeking"
+	view.world.bosses_defeated.append("floor1_ruin_guardian")
+	var expected := [sword, armor, diamond]
+	var door_tile := view.chunked_world.map.chunk_to_world("floor1_x5_y3", Vector2i(2, 31))
+	view.session.update_chunks(door_tile)
+	view.player.pos = WorldSim.tile_center(door_tile)
+	var enter := view.session.check_world_travel(view.player.id)
+	assert_true(enter.get("ok", false), str(enter))
+	view._handle_travel(enter)
+	assert_eq(view.player.id != original_id, change_id)
+	_assert_view_door_inventory(view, expected)
+	assert_true(view.save_now().get("ok", false))
+	_assert_view_door_inventory(view, expected)
+	var saved_world: WorldState = view.save_store.load_world("slot_door").get("value")
+	assert_eq(saved_world.version, 1)
+	var saved_owner := "character:" + view.character_state.id
+	assert_eq(saved_world.inventory.items_of(saved_owner), expected)
+	assert_eq(saved_world.inventory.get_equipped(saved_owner, "weapon"), sword)
+	assert_eq(saved_world.inventory.get_equipped(saved_owner, "armor"), armor)
+	var reloaded := _new_view(root, "slot_door")
+	_assert_view_door_inventory(reloaded, expected)
+	assert_true(reloaded.in_chunked_mode())
+	assert_eq(reloaded.player.tile(), reloaded.chunked_world.map.chunk_to_world("floor1_x5_y3", Vector2i(2, 29)))
+	view.player.pos = WorldSim.tile_center(Vector2i(20, 6))
+	view.session.check_world_travel(view.player.id)
+	view.player.pos = WorldSim.tile_center(Vector2i(20, 7))
+	var leave := view.session.check_world_travel(view.player.id)
+	assert_true(leave.get("ok", false), str(leave))
+	view._handle_travel(leave)
+	_assert_view_door_inventory(view, expected)
+	assert_true(view.save_now().get("ok", false))
+	var returned := _new_view(root, "slot_door")
+	_assert_view_door_inventory(returned, expected)
+	if change_id:
+		assert_true(view.inventory.items_of(owner).is_empty())
+
+
+func _assert_view_door_inventory(view: MainView, expected: Array) -> void:
+	var owner := "character:%d" % view.player.id
+	assert_eq(view.inventory.items_of(owner), expected)
+	assert_eq(view.inventory.get_equipped(owner, "weapon"), expected[0])
+	assert_eq(view.inventory.get_equipped(owner, "armor"), expected[1])
+	assert_eq(view.inventory.to_dict()["items"].size(), expected.size())
+	assert_eq(view.world.quest_flags.get("diamond_quest"), "seeking")
+	assert_has(view.world.bosses_defeated, "floor1_ruin_guardian")
