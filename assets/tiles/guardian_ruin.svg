@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="96" height="576" viewBox="0 0 96 576" shape-rendering="crispEdges">
-<polygon points="4,16 11,10 78,9 90,17 94,72 88,86 71,91 12,89 3,80" fill="#424a3c"/>
-<polygon points="8,18 14,13 78,13 87,20 90,74 84,84 11,85 6,78" fill="#62695a"/>
+<path d="M8 14H12V10H25V9H77V11H84V14H89V19H91V29H90V40H93V51H91V62H94V72H91V78H88V83H83V86H75V84H70V79H73V68H74V27H22V68H24V79H27V84H22V87H14V85H9V82H5V77H3V69H5V59H3V49H5V38H4V27H6V19H8Z" fill="#424a3c"/>
+<path d="M11 17H15V13H77V15H84V19H87V28H86V40H89V51H87V63H90V72H87V78H83V82H75V79H73V68H74V27H22V68H24V79H21V83H14V81H10V77H7V68H9V58H7V49H9V38H8V27H10V19H11Z" fill="#62695a"/>
 <rect x="2" y="26" width="8" height="2" fill="#555e42"/>
 <rect x="0" y="69" width="8" height="2" fill="#555e42"/>
 <rect x="5" y="82" width="5" height="2" fill="#343f32"/>
@@ -10,8 +10,8 @@
 <rect x="88" y="81" width="7" height="2" fill="#343f32"/>
 <rect x="92" y="62" width="4" height="2" fill="#71734d"/>
 <rect x="89" y="27" width="9" height="2" fill="#555e42"/>
-<polygon points="20,123 75,123 75,172 68,179 28,179 20,172" fill="#1b211d"/>
-<polygon points="26,125 70,125 70,169 64,176 32,176 26,169" fill="#101614"/>
+<polygon points="20,123 75,123 75,168 71,174 25,174 20,168" fill="#1b211d"/>
+<polygon points="26,125 70,125 70,169 66,174 30,174 26,169" fill="#101614"/>
 <rect x="29" y="236" width="38" height="5" fill="#343c34"/>
 <rect x="29" y="241" width="38" height="2" fill="#252d28"/>
 <rect x="31" y="236" width="33" height="1" fill="#7a8070"/>

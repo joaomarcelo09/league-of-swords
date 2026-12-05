@@ -148,6 +148,18 @@ func test_ruin_visual_layers_align_and_clear_on_reload() -> void:
 		assert_eq(layer.get_used_cells().size(), 9)
 
 
+func test_ruin_southern_stairs_open_onto_terrain() -> void:
+	var image := ZoneView.RUIN_TEXTURE.get_image()
+	for y in range(80, 96):
+		for x in range(32, 64):
+			assert_eq(image.get_pixel(x, y).a, 0.0)
+			assert_eq(image.get_pixel(x, 96 + y).a, 0.0)
+	for x in range(32, 64):
+		assert_eq(image.get_pixel(x, 192 + 78).a, 1.0)
+	for point in [Vector2i(4, 44), Vector2i(92, 35), Vector2i(12, 93), Vector2i(84, 93)]:
+		assert_eq(image.get_pixelv(point).a, 0.0)
+
+
 func test_diamond_without_defeat_flag_suppresses_then_allows_respawn() -> void:
 	var inventory := Inventory.new(db)
 	var diamond := inventory.create("quest_diamond", "character:1")
