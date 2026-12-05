@@ -1,0 +1,118 @@
+extends GutTest
+
+const METADATA_PATH := "res://assets/characters/player_design/action/frames.json"
+
+
+func test_action_sheets_and_timing() -> void:
+	var metadata := CharacterAppearance.load_json(METADATA_PATH)
+	assert_eq(metadata.get("canvas"), [64.0, 64.0])
+	assert_eq(metadata.get("ground_anchor"), [32.0, 60.0])
+	assert_eq(int(metadata.get("attack_duration_ms", 0)), 450)
+	assert_eq(int(metadata.get("recovery_duration_ms", 0)), 200)
+	assert_eq(int(metadata.get("contact_frame", 0)), 3)
+	for direction in ["north", "south", "east", "west"]:
+		var actions: Dictionary = metadata["directions"][direction]
+		for action in ["attack", "recovery"]:
+			var data: Dictionary = actions[action]
+			var count := 6 if action == "attack" else 3
+			var duration := 450 if action == "attack" else 200
+			assert_eq(int(data["frame_count"]), count)
+			assert_eq(int(data["duration_ms"]), duration)
+			assert_eq(data["frames"].size(), count)
+			var image := Image.load_from_file("res://" + str(data["sheet"]))
+			assert_not_null(image)
+			if image == null:
+				continue
+			assert_eq(image.get_size(), Vector2i(count * 64, 64))
+			for index in range(count):
+				var pose: Dictionary = data["frames"][index]
+				assert_eq(pose["grip"].size(), 2)
+				assert_true(int(pose["grip"][0]) > 0 and int(pose["grip"][0]) < 64)
+				assert_true(int(pose["grip"][1]) > 0 and int(pose["grip"][1]) < 60)
+				assert_false(image.get_region(Rect2i(index * 64, 0, 64, 60)).is_invisible())
+				assert_true(image.get_region(Rect2i(index * 64, 60, 64, 4)).is_invisible())
+		var slash: Dictionary = actions["slash"]
+		assert_eq(int(slash["start_ms"]), 150)
+		assert_eq(int(slash["duration_ms"]), 75)
+		var effect := Image.load_from_file("res://" + str(slash["image"]))
+		assert_not_null(effect)
+		if effect != null:
+			assert_eq(effect.get_size(), Vector2i(64, 64))
+			assert_false(effect.is_invisible())
+
+
+func test_recovery_ends_in_standing_pose() -> void:
+	var metadata := CharacterAppearance.load_json(METADATA_PATH)
+	for direction in ["north", "south", "east", "west"]:
+		var data: Dictionary = metadata["directions"][direction]["recovery"]
+		var sheet := Image.load_from_file("res://" + str(data["sheet"]))
+		var standing := Image.load_from_file("res://assets/characters/player_design/standing/" + direction + ".png")
+		if sheet == null or standing == null:
+			fail_test("Recovery and standing images must load")
+			continue
+		assert_eq(sheet.get_region(Rect2i(128, 0, 64, 64)).get_data(), standing.get_data())
+
+
+func test_weapon_stays_inside_each_pose_canvas() -> void:
+	var metadata := CharacterAppearance.load_json(METADATA_PATH)
+	var sword := Image.load_from_file("res://" + str(metadata["weapon"]))
+	assert_not_null(sword)
+	if sword == null:
+		return
+	var pivot := Vector2(32, 35)
+	for direction in ["north", "south", "east", "west"]:
+		for action in ["attack", "recovery", "death"]:
+			var poses: Array = metadata["directions"][direction][action]["frames"]
+			for pose in poses:
+				var grip := Vector2(pose["grip"][0], pose["grip"][1])
+				var angle := deg_to_rad(float(pose["rotation_degrees"]))
+				var inside := true
+				for y in range(64):
+					for x in range(64):
+						if sword.get_pixel(x, y).a == 0.0:
+							continue
+						var point := (Vector2(x, y) - pivot).rotated(angle) + grip
+						inside = inside and point.x >= 0.0 and point.x < 64.0 and point.y >= 0.0 and point.y < 64.0
+				assert_true(inside, direction + " " + action + " sword must fit its canvas")
+				if direction == "west":
+					assert_eq(pose["order"], ["sword", "body"])
+				else:
+					assert_eq(pose["order"], ["body", "sword", "grip"])
+
+
+func test_reaction_reuse_and_death_art() -> void:
+	var metadata := CharacterAppearance.load_json(METADATA_PATH)
+	for direction in ["north", "south", "east", "west"]:
+		var actions: Dictionary = metadata["directions"][direction]
+		for reaction in ["hurt", "skill_cue"]:
+			var reuse: Dictionary = actions[reaction]
+			var source: Dictionary = actions[reuse["reuse_action"]]
+			assert_true(int(reuse["frame"]) >= 0 and int(reuse["frame"]) < source["frames"].size())
+		var death: Dictionary = actions["death"]
+		assert_eq(death["frames"].size(), 1)
+		var image := Image.load_from_file("res://" + str(death["sheet"]))
+		assert_not_null(image)
+		if image != null:
+			assert_eq(image.get_size(), Vector2i(64, 64))
+			assert_false(image.is_invisible())
+			assert_true(image.get_region(Rect2i(0, 60, 64, 4)).is_invisible())
+
+
+func test_each_action_grip_has_a_hand_in_the_body_art() -> void:
+	var metadata := CharacterAppearance.load_json(METADATA_PATH)
+	for direction in ["north", "south", "east", "west"]:
+		for action in ["attack", "recovery"]:
+			var data: Dictionary = metadata["directions"][direction][action]
+			var image := Image.load_from_file("res://" + str(data["sheet"]))
+			if image == null:
+				fail_test("Action image must load")
+				continue
+			for index in range(data["frames"].size()):
+				var grip: Array = data["frames"][index]["grip"]
+				var has_hand := false
+				for y in range(int(grip[1]) - 2, int(grip[1]) + 3):
+					for x in range(int(grip[0]) - 2, int(grip[0]) + 3):
+						var pixel := image.get_pixel(index * 64 + x, y)
+						if pixel.a > 0.0 and pixel.r > 0.47 and pixel.r > pixel.g * 1.25 and pixel.g > pixel.b * 1.12:
+							has_hand = true
+				assert_true(has_hand, direction + " " + action + " frame " + str(index) + " needs a hand at its grip")

@@ -1,0 +1,11 @@
+# Player action design
+
+The action exports extend the standing and locomotion artwork. Each direction has six attack frames and three recovery frames, with a 64 × 64 canvas and a ground anchor at (32, 60). The attack uses 75 ms per frame; the 200 ms recovery is divided equally among its three frames. Contact begins at 150 ms and the separate curved slash is visible for 75 ms. The last recovery frame and grip match the standing pose.
+
+`action/frames.json` gives the separate steel sword's grip, rotation and draw order for each pose. The sword and foreground hand use pivot (32, 35). The west sword is behind the body; the other directions use the foreground grip. Hurt reuses recovery frame 1 and the skill cue reuses attack frame 2, with the same directional body and grip data. The death export is a held sideways pose made from the standing artwork; its attachment and ordering are in the same metadata. These design exports do not change the runtime player.
+
+Serve the repository root with `python3 -m http.server`, then open [the timed preview](img/jgt-164/preview.html). It loops the full 650 ms attack and recovery and shows the death pose beside each direction. The checkerboard shows the 64 px boundaries. [Action contact sheet](img/jgt-164/action-contact.png) shows all nine poses, with contact in column three; [death contact sheet](img/jgt-164/death-contact.png) shows north, south, east, west. Both use nearest-neighbor composition with the original separate sword.
+
+The revised action contact sheet was inspected at 2×, and the preview renderer was inspected at contact and recovery using headless browser captures. Headless capture did not play the animation continuously, so live timing and motion still need visual review. Playable runtime captures do not exercise these design-only assets. GUT runs in CI under the independent-team policy.
+
+A headless Firefox capture showed the timed preview and all four death poses. `tools/screenshot.sh --out=/tmp/jgt164-playable.png --frames=20` captured the current playable scene, which still uses the existing player artwork. The first fresh `tools/godot --headless --import` reported a `guardian_ruin.svg` loader error before that pre-existing resource was imported; a later import completed without script errors. GUT was not run locally.
