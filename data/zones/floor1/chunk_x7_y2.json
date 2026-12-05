@@ -5,7 +5,7 @@
       "walkable": true,
       "decor": "grass_tuft"
     },
-    "S": {"type": "grass", "walkable": false, "decor": "rock"},
+    "S": {"type": "grass", "walkable": false},
     "O": {"type": "grass", "walkable": true, "decor": "guardian_hole"},
     ".": {
       "type": "grass",

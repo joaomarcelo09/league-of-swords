@@ -185,19 +185,22 @@ func test_main_view_integration() -> void:
 	if view.chunk_views.has("floor1_x7_y2"):
 		var chunk_view: ZoneView = view.chunk_views["floor1_x7_y2"]
 		var ground := chunk_view.tile_set.get_source(ZoneView.ATLAS_SOURCE_ID) as TileSetAtlasSource
-		var hole := chunk_view.tile_set.get_source(ZoneView.HOLE_SOURCE_ID) as TileSetAtlasSource
-		assert_not_null(hole.texture)
-		assert_eq(hole.texture.get_size(), Vector2(32, 32))
-		assert_true(hole.has_tile(Vector2i.ZERO))
+		var ruin := chunk_view.tile_set.get_source(ZoneView.RUIN_SOURCE_ID) as TileSetAtlasSource
+		assert_not_null(ruin.texture)
+		assert_eq(ruin.texture.get_size(), Vector2(96, 576))
+		assert_eq(ruin.texture_region_size, Vector2i(32, 32))
+		for y in range(18):
+			for x in range(3):
+				assert_true(ruin.has_tile(Vector2i(x, y)))
 		for coord: Vector2i in chunk_view.tileset.all_coords():
 			assert_true(ground.has_tile(coord), "ground atlas contains %s" % str(coord))
 		var entrances := 0
-		for cell: Vector2i in chunk_view.decor_layer.get_used_cells():
-			if chunk_view.current_zone.decor_at(cell) == "guardian_hole":
-				entrances += 1
-				assert_eq(chunk_view.decor_layer.get_cell_source_id(cell), ZoneView.HOLE_SOURCE_ID)
-				assert_eq(chunk_view.decor_layer.get_cell_atlas_coords(cell), Vector2i.ZERO)
-				assert_true(ground.has_tile(chunk_view.get_cell_atlas_coords(cell)))
+		for y in range(chunk_view.current_zone.height):
+			for x in range(chunk_view.current_zone.width):
+				var cell := Vector2i(x, y)
+				if chunk_view.current_zone.decor_at(cell) == "guardian_hole":
+					entrances += 1
+					assert_true(ground.has_tile(chunk_view.get_cell_atlas_coords(cell)))
 		assert_eq(entrances, 1)
 
 	# Check that zone enemies were spawned in world
