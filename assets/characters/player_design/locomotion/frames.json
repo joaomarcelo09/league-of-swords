@@ -1,0 +1,745 @@
+{
+  "canvas": [
+    64,
+    64
+  ],
+  "ground_anchor": [
+    32,
+    60
+  ],
+  "weapon": "assets/characters/player_design/weapons/steel.png",
+  "weapon_pivot": [
+    32,
+    35
+  ],
+  "grip_mask": "assets/characters/player_design/weapons/grip.png",
+  "directions": {
+    "north": {
+      "idle": {
+        "sheet": "assets/characters/player_design/locomotion/idle/north.png",
+        "frame_count": 5,
+        "frame_duration_ms": 240,
+        "frames": [
+          {
+            "grip": [
+              42,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              42,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              42,
+              38
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              42,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              42,
+              40
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          }
+        ]
+      },
+      "walk": {
+        "sheet": "assets/characters/player_design/locomotion/walk/north.png",
+        "frame_count": 8,
+        "frame_duration_ms": 100,
+        "frames": [
+          {
+            "grip": [
+              42,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              42,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              42,
+              38
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              42,
+              38
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              42,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              42,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              42,
+              40
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              42,
+              40
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          }
+        ]
+      }
+    },
+    "south": {
+      "idle": {
+        "sheet": "assets/characters/player_design/locomotion/idle/south.png",
+        "frame_count": 5,
+        "frame_duration_ms": 240,
+        "frames": [
+          {
+            "grip": [
+              22,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              22,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              22,
+              38
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              22,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              22,
+              40
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          }
+        ]
+      },
+      "walk": {
+        "sheet": "assets/characters/player_design/locomotion/walk/south.png",
+        "frame_count": 8,
+        "frame_duration_ms": 100,
+        "frames": [
+          {
+            "grip": [
+              22,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              22,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              22,
+              38
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              22,
+              38
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              22,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              22,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              22,
+              40
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              22,
+              40
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          }
+        ]
+      }
+    },
+    "east": {
+      "idle": {
+        "sheet": "assets/characters/player_design/locomotion/idle/east.png",
+        "frame_count": 5,
+        "frame_duration_ms": 240,
+        "frames": [
+          {
+            "grip": [
+              40,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              40,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              40,
+              38
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              40,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              40,
+              40
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          }
+        ]
+      },
+      "walk": {
+        "sheet": "assets/characters/player_design/locomotion/walk/east.png",
+        "frame_count": 8,
+        "frame_duration_ms": 100,
+        "frames": [
+          {
+            "grip": [
+              40,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              40,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              40,
+              38
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              40,
+              38
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              40,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              40,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              40,
+              40
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          },
+          {
+            "grip": [
+              40,
+              40
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "body",
+              "sword",
+              "grip"
+            ],
+            "visibility": "foreground_grip"
+          }
+        ]
+      }
+    },
+    "west": {
+      "idle": {
+        "sheet": "assets/characters/player_design/locomotion/idle/west.png",
+        "frame_count": 5,
+        "frame_duration_ms": 240,
+        "frames": [
+          {
+            "grip": [
+              44,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "sword",
+              "body"
+            ],
+            "visibility": "body_mask"
+          },
+          {
+            "grip": [
+              44,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "sword",
+              "body"
+            ],
+            "visibility": "body_mask"
+          },
+          {
+            "grip": [
+              44,
+              38
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "sword",
+              "body"
+            ],
+            "visibility": "body_mask"
+          },
+          {
+            "grip": [
+              44,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "sword",
+              "body"
+            ],
+            "visibility": "body_mask"
+          },
+          {
+            "grip": [
+              44,
+              40
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "sword",
+              "body"
+            ],
+            "visibility": "body_mask"
+          }
+        ]
+      },
+      "walk": {
+        "sheet": "assets/characters/player_design/locomotion/walk/west.png",
+        "frame_count": 8,
+        "frame_duration_ms": 100,
+        "frames": [
+          {
+            "grip": [
+              44,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "sword",
+              "body"
+            ],
+            "visibility": "body_mask"
+          },
+          {
+            "grip": [
+              44,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "sword",
+              "body"
+            ],
+            "visibility": "body_mask"
+          },
+          {
+            "grip": [
+              44,
+              38
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "sword",
+              "body"
+            ],
+            "visibility": "body_mask"
+          },
+          {
+            "grip": [
+              44,
+              38
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "sword",
+              "body"
+            ],
+            "visibility": "body_mask"
+          },
+          {
+            "grip": [
+              44,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "sword",
+              "body"
+            ],
+            "visibility": "body_mask"
+          },
+          {
+            "grip": [
+              44,
+              39
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "sword",
+              "body"
+            ],
+            "visibility": "body_mask"
+          },
+          {
+            "grip": [
+              44,
+              40
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "sword",
+              "body"
+            ],
+            "visibility": "body_mask"
+          },
+          {
+            "grip": [
+              44,
+              40
+            ],
+            "rotation_degrees": 0,
+            "order": [
+              "sword",
+              "body"
+            ],
+            "visibility": "body_mask"
+          }
+        ]
+      }
+    }
+  }
+}
