@@ -3,8 +3,9 @@ extends TileMapLayer
 
 const DEFAULT_TILE_PX: int = 32
 const ATLAS_SOURCE_ID: int = 0
-const HOLE_SOURCE_ID: int = 1
-const HOLE_TEXTURE: Texture2D = preload("res://assets/tiles/guardian_hole.svg")
+const RUIN_SOURCE_ID: int = 1
+const RUIN_TEXTURE: Texture2D = preload("res://assets/tiles/guardian_ruin.svg")
+const RUIN_LAYER_NAMES := ["Foundation", "Shadow", "Stairs", "Walls", "Pillars", "Decoration"]
 
 ## Tileset JSON read on first build unless load_tileset() was called (tests may point
 ## this at a user:// file). Atlas, tile coords, fallback and variants all come from it.
@@ -18,6 +19,7 @@ var current_zone: Zone = null
 ## after (above) the ground; the Entities node is a later sibling of ZoneView in main,
 ## so props stay below entities. Purely visual: walkability is the zone legend's.
 var decor_layer: TileMapLayer = null
+var ruin_layers: Array[TileMapLayer] = []
 
 const DECOR_LAYER_NAME: String = "DecorLayer"
 
@@ -61,6 +63,8 @@ func build(zone: Zone) -> void:
 	_ensure_decor_layer()
 	clear()
 	decor_layer.clear()
+	for layer: TileMapLayer in ruin_layers:
+		layer.clear()
 	if zone == null:
 		return
 
@@ -73,13 +77,29 @@ func build(zone: Zone) -> void:
 			if decor_id.is_empty():
 				continue
 			if decor_id == "guardian_hole":
-				decor_layer.set_cell(t, HOLE_SOURCE_ID, Vector2i.ZERO)
+				_build_ruin(t)
 			elif tileset.has_decor(decor_id):
 				decor_layer.set_cell(t, ATLAS_SOURCE_ID, tileset.decor_coords(decor_id))
 			elif not _warned_decor.has(decor_id):
 				# Unknown decor id: draw nothing (ground tile still shows), warn once.
 				_warned_decor[decor_id] = true
 				push_warning("ZoneView: decor id '%s' not in tileset %s, skipped" % [decor_id, tileset_path])
+
+
+func _build_ruin(entrance: Vector2i) -> void:
+	if ruin_layers.is_empty():
+		for layer_name: String in RUIN_LAYER_NAMES:
+			var layer := TileMapLayer.new()
+			layer.name = "Ruin" + layer_name
+			layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			add_child(layer)
+			ruin_layers.append(layer)
+	for index in range(ruin_layers.size()):
+		var layer := ruin_layers[index]
+		layer.tile_set = tile_set
+		for y in range(3):
+			for x in range(3):
+				layer.set_cell(entrance + Vector2i(x - 1, y - 2), RUIN_SOURCE_ID, Vector2i(x, index * 3 + y))
 
 
 func _ensure_decor_layer() -> void:
@@ -123,11 +143,13 @@ func _ensure_tileset() -> void:
 			source.create_tile(c)
 
 	ts.add_source(source, ATLAS_SOURCE_ID)
-	var hole_source := TileSetAtlasSource.new()
-	hole_source.texture = HOLE_TEXTURE
-	hole_source.texture_region_size = Vector2i(32, 32)
-	hole_source.create_tile(Vector2i.ZERO)
-	ts.add_source(hole_source, HOLE_SOURCE_ID)
+	var ruin_source := TileSetAtlasSource.new()
+	ruin_source.texture = RUIN_TEXTURE
+	ruin_source.texture_region_size = Vector2i(32, 32)
+	for y in range(18):
+		for x in range(3):
+			ruin_source.create_tile(Vector2i(x, y))
+	ts.add_source(ruin_source, RUIN_SOURCE_ID)
 	tile_set = ts
 
 

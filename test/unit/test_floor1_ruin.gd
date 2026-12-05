@@ -35,6 +35,10 @@ func test_entrance_and_return_are_reachable_and_unsafe() -> void:
 	var field := ChunkedZone.new(chunked)
 	assert_false(field.find_path(outside, entrance).is_empty())
 	assert_false(field.is_safe(entrance))
+	for tile: Vector2i in [Vector2i(14, 12), Vector2i(15, 12), Vector2i(16, 12), Vector2i(14, 13), Vector2i(15, 13), Vector2i(16, 13), Vector2i(14, 14), Vector2i(16, 14)]:
+		assert_false(field.is_walkable(chunked.map.chunk_to_world(CHUNK, tile)))
+	for tile: Vector2i in [Vector2i(13, 12), Vector2i(17, 14), Vector2i(14, 15), Vector2i(15, 15), Vector2i(16, 15)]:
+		assert_true(field.is_walkable(chunked.map.chunk_to_world(CHUNK, tile)))
 	assert_true(field.is_safe(chunked.start_entry()))
 	assert_true(sim.zone.is_walkable(Vector2i(10, 13)))
 	assert_true(sim.zone.is_walkable(Vector2i(10, 14)))
@@ -44,14 +48,22 @@ func test_entrance_and_return_are_reachable_and_unsafe() -> void:
 func test_legacy_positions_preserve_safe_tiles_and_relocate_obstructions() -> void:
 	for tile: Vector2i in [Vector2i(15, 8), Vector2i(15, 16)]:
 		var character := CharacterState.new()
+		character.id = "player"
+		character.stats = Stats.new(100.0, 1.0, 1.0, 1.0, 1.0, 1.0)
 		character.chunk = CHUNK
 		character.position = [float(tile.x) + 0.25, float(tile.y) + 0.75]
+		character = CharacterState.from_dict(character.to_dict())
+		assert_not_null(character)
 		var resumed := ChunkResume.resume(chunked.map, chunked.loader, character)
 		assert_eq(resumed.get("world_pos"), Vector2(chunked.map.chunk_to_world(CHUNK, tile)) + Vector2(0.25, 0.75))
 	for tile: Vector2i in [Vector2i(14, 13), Vector2i(15, 14)]:
 		var character := CharacterState.new()
+		character.id = "player"
+		character.stats = Stats.new(100.0, 1.0, 1.0, 1.0, 1.0, 1.0)
 		character.chunk = CHUNK
 		character.position = [tile.x, tile.y]
+		character = CharacterState.from_dict(character.to_dict())
+		assert_not_null(character)
 		var resumed := ChunkResume.resume(chunked.map, chunked.loader, character)
 		assert_eq(resumed.get("world_tile"), chunked.map.chunk_to_world(CHUNK, Vector2i(15, 16)))
 
@@ -70,8 +82,12 @@ func test_guardian_door_round_trips_and_interior_save_return() -> void:
 	for entity: Entity in session.world.entities.values():
 		assert_ne(entity.spawn_id, "floor1_ruin_guardian")
 	for crossing in range(2):
-		session.player.pos = WorldSim.tile_center(entrance)
-		var enter := session.check_world_travel(session.player.id)
+		session.world.submit(Commands.move_to(session.player.id, entrance))
+		for tick in range(120):
+			session.step(session.world.tick_length)
+			if session.zone_id == "guardian_room":
+				break
+		var enter := session.take_travel()
 		assert_true(enter.get("ok", false), str(enter))
 		assert_eq(session.zone_id, "guardian_room")
 		assert_eq(session.player.tile(), Vector2i(10, 13))
@@ -82,13 +98,54 @@ func test_guardian_door_round_trips_and_interior_save_return() -> void:
 				found += 1
 		assert_eq(found, 1)
 		var character := CharacterState.new()
+		character.id = "player"
+		character.stats = Stats.new(100.0, 1.0, 1.0, 1.0, 1.0, 1.0)
 		assert_true(ChunkResume.capture_door_return(chunked.map, character, session.active_door).get("ok", false))
+		character = CharacterState.from_dict(character.to_dict())
+		assert_not_null(character)
 		assert_eq(ChunkResume.resume(chunked.map, chunked.loader, character).get("world_tile"), approach)
-		session.player.pos = WorldSim.tile_center(Vector2i(10, 14))
-		var leave := session.check_world_travel(session.player.id)
+		session.world.submit(Commands.move_to(session.player.id, Vector2i(10, 14)))
+		for tick in range(120):
+			session.step(session.world.tick_length)
+			if session.in_chunked_world():
+				break
+		var leave := session.take_travel()
 		assert_true(leave.get("ok", false), str(leave))
 		assert_eq(session.player.tile(), approach)
 		assert_false(session.check_world_travel(session.player.id).get("ok", false))
+
+
+func test_ruin_visual_layers_align_and_clear_on_reload() -> void:
+	var view: ZoneView = autofree(ZoneView.new())
+	var zone := Zone.load_files(DIR + "/chunk_x7_y2.map", DIR + "/chunk_x7_y2.json")
+	view.build(zone)
+	assert_eq(view.ruin_layers.size(), 6)
+	var source := view.tile_set.get_source(ZoneView.RUIN_SOURCE_ID) as TileSetAtlasSource
+	assert_eq(source.texture.get_size(), Vector2(96, 576))
+	assert_eq(source.texture_region_size, Vector2i(32, 32))
+	var image := source.texture.get_image()
+	for index in range(6):
+		var layer := view.ruin_layers[index]
+		assert_eq(layer.name, "Ruin" + ZoneView.RUIN_LAYER_NAMES[index])
+		assert_eq(layer.get_index(), view.decor_layer.get_index() + index + 1)
+		assert_eq(layer.position, Vector2.ZERO)
+		assert_eq(layer.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+		assert_eq(layer.get_used_cells().size(), 9)
+		assert_eq(image.get_pixel(0, index * 96).a, 0.0)
+		for y in range(3):
+			for x in range(3):
+				var coords := Vector2i(x, index * 3 + y)
+				var cell := Vector2i(14 + x, 12 + y)
+				assert_true(source.has_tile(coords))
+				assert_eq(layer.get_cell_source_id(cell), ZoneView.RUIN_SOURCE_ID)
+				assert_eq(layer.get_cell_atlas_coords(cell), coords)
+	view.build(_load_room("guardian_room"))
+	for layer: TileMapLayer in view.ruin_layers:
+		assert_eq(layer.get_used_cells().size(), 0)
+	view.build(zone)
+	assert_eq(view.get_child_count(), 7)
+	for layer: TileMapLayer in view.ruin_layers:
+		assert_eq(layer.get_used_cells().size(), 9)
 
 
 func test_diamond_without_defeat_flag_suppresses_then_allows_respawn() -> void:
