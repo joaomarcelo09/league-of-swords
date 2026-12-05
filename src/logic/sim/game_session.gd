@@ -253,6 +253,7 @@ func _spawn_in_zone(new_zone: Zone, spawn_tile: Vector2i, new_zone_id: String) -
 	world.set_bosses_defeated(bosses)
 	if old_world != null:
 		world.spawn_timers = old_world.spawn_timers
+		world.quest_flags = old_world.quest_flags
 	player = world.spawn("player", spawn_tile, speed, hp, stats)
 	if player != null:
 		player.skills = skills

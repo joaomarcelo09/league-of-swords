@@ -134,3 +134,116 @@ func test_mixed_spawn_area_keeps_thirty_second_delay_and_exclusion() -> void:
 		var world_tile := chunked.map.chunk_to_world(CHUNK, Vector2i(tile[0], tile[1]))
 		player.pos = WorldSim.tile_center(world_tile)
 		assert_false(sim._area_tile_available(world_tile, float(area["player_exclusion_tiles"])))
+
+
+func test_merchant_quest_turn_in_equipment_and_reload() -> void:
+	var state := WorldState.new()
+	state.inventory = sim.inventory
+	state.bosses_defeated = sim.bosses_defeated
+	sim.quest_flags = state.flags
+	var owner := "character:%d" % player.id
+	var panel := MerchantPanel.new()
+	add_child_autofree(panel)
+	watch_signals(panel)
+	panel.open_for({"id": "floor1_city_merchant", "kind": "merchant"}, sim.inventory, db, owner, state.flags)
+	assert_true(panel.quest_label.text.contains("ruin"))
+	assert_eq(panel.quest_button.text, "Accept quest")
+	panel.quest_button.pressed.emit()
+	assert_eq(state.flags.get("diamond_quest"), "seeking")
+	assert_true(panel.quest_button.disabled)
+	assert_signal_emitted(panel, "quest_changed")
+	var seeking := WorldState.from_dict(state.to_dict(), db)
+	assert_eq(seeking.flags.get("diamond_quest"), "seeking")
+	var guardian := _guardian()
+	assert_not_null(guardian)
+	if guardian == null:
+		return
+	sim.apply_damage(player.id, guardian, guardian.hp + 1.0)
+	var diamond := sim.inventory.items_of(owner)[0]
+	assert_eq(sim.inventory.def_id_of(diamond), "quest_diamond")
+	var acquired := WorldState.from_dict(state.to_dict(), db)
+	assert_eq(acquired.inventory.def_id_of(diamond), "quest_diamond")
+	panel.refresh()
+	assert_false(panel.quest_button.disabled)
+	panel.quest_button.pressed.emit()
+	assert_eq(state.flags.get("diamond_quest"), "completed")
+	assert_true(sim.inventory.is_consumed(diamond))
+	assert_true(panel.quest_label.text.contains("Thank you"))
+	assert_false(panel.quest_button.visible)
+	var items := sim.inventory.items_of(owner)
+	assert_eq(items.size(), 1)
+	var sword := items[0]
+	assert_eq(sim.inventory.def_id_of(sword), "ruin_sword")
+	assert_true(sim.inventory.equip(owner, sword))
+	assert_almost_eq(sim.effective_stats(player).atk, player.stats.atk + 5.0, 0.001)
+	panel._on_quest_pressed()
+	assert_eq(sim.inventory.items_of(owner).size(), 1)
+	var restored := WorldState.from_dict(state.to_dict(), db)
+	assert_eq(restored.flags.get("diamond_quest"), "completed")
+	assert_true(restored.inventory.is_consumed(diamond))
+	assert_eq(restored.inventory.get_equipped(owner, "weapon"), sword)
+	assert_eq(restored.inventory.def_id_of(sword), "ruin_sword")
+	var reloaded := WorldSim.new(sim.zone, registry, restored.inventory, db, RandomNumberGenerator.new(), "floor1")
+	reloaded.quest_flags = restored.flags
+	reloaded.set_bosses_defeated(restored.bosses_defeated)
+	var loaded_player := reloaded.spawn("player", player.tile(), 4.0)
+	reloaded.spawn_zone_enemies()
+	reloaded.step(reloaded.tick_length)
+	assert_almost_eq(reloaded.effective_stats(loaded_player).atk, loaded_player.stats.atk + 5.0, 0.001)
+	for entity: Entity in reloaded.entities.values():
+		assert_ne(entity.spawn_id, "floor1_ruin_guardian")
+
+
+func test_death_preserves_quest_and_allows_guardian_retry() -> void:
+	var state := WorldState.new()
+	state.inventory = sim.inventory
+	state.bosses_defeated = sim.bosses_defeated
+	state.flags["diamond_quest"] = "seeking"
+	sim.quest_flags = state.flags
+	var guardian := _guardian()
+	assert_not_null(guardian)
+	if guardian == null:
+		return
+	sim.apply_damage(player.id, guardian, guardian.hp + 1.0)
+	var owner := "character:%d" % player.id
+	var diamond := sim.inventory.items_of(owner)[0]
+	var character := CharacterState.new()
+	character.id = str(player.id)
+	character.name = "Adventurer"
+	assert_true(Lifecycle.on_player_death(state, character, "guardian", "2026-01-01").get("ok", false))
+	assert_eq(state.flags.get("diamond_quest"), "seeking")
+	assert_false(sim.inventory.owner_of(diamond).begins_with("character:"))
+	var restored := WorldState.from_dict(state.to_dict(), db)
+	assert_eq(restored.flags.get("diamond_quest"), "seeking")
+	player.pos = WorldSim.tile_center(chunked.map.chunk_to_world(CHUNK, Vector2i(15, 25)))
+	sim.step(sim.tick_length)
+	var returned := _guardian()
+	assert_not_null(returned)
+	if returned != null:
+		sim.apply_damage(player.id, returned, returned.hp + 1.0)
+		assert_eq(sim.inventory.def_id_of(sim.inventory.items_of(owner)[0]), "quest_diamond")
+
+
+func test_completed_reward_survives_death_and_cannot_be_repeated() -> void:
+	var state := WorldState.new()
+	state.inventory = sim.inventory
+	state.flags["diamond_quest"] = "completed"
+	var owner := "character:%d" % player.id
+	var sword := sim.inventory.create("ruin_sword", owner)
+	assert_true(sim.inventory.equip(owner, sword))
+	var character := CharacterState.new()
+	character.id = str(player.id)
+	character.name = "Adventurer"
+	assert_true(Lifecycle.on_player_death(state, character, "guardian", "2026-01-01").get("ok", false))
+	var restored := WorldState.from_dict(state.to_dict(), db)
+	assert_eq(restored.flags.get("diamond_quest"), "completed")
+	assert_eq(restored.inventory.owner_of(sword), "merchant:floor1_city_merchant")
+	assert_eq(restored.inventory.get_equipped(owner, "weapon"), 0)
+	var panel := MerchantPanel.new()
+	add_child_autofree(panel)
+	panel.open_for({"id": "floor1_city_merchant"}, restored.inventory, db, "character:new", restored.flags)
+	panel._on_quest_pressed()
+	assert_true(restored.inventory.items_of("character:new").is_empty())
+	assert_eq(restored.inventory.items_of("merchant:floor1_city_merchant").size(), 1)
+	assert_true(panel.take(sword))
+	assert_true(restored.inventory.equip("character:new", sword))

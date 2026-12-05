@@ -280,6 +280,7 @@ func _init_game() -> void:
 	if world_state != null:
 		world.set_bosses_defeated(world_state.bosses_defeated)
 		world.spawn_timers = world_state.spawn_timers
+		world.quest_flags = world_state.flags
 	session.spawn_enemies()
 	_sync_items_to_entity()
 
@@ -325,6 +326,8 @@ func _init_game() -> void:
 	var m_panel := hud.get_merchant_panel() if hud != null else null
 	if m_panel != null and not m_panel.item_taken.is_connected(_on_merchant_item_taken):
 		m_panel.item_taken.connect(_on_merchant_item_taken)
+	if m_panel != null and not m_panel.quest_changed.is_connected(_on_quest_changed):
+		m_panel.quest_changed.connect(_on_quest_changed)
 
 	# 11. Setup DeathScreen
 	_create_death_screen()
@@ -528,6 +531,12 @@ func _on_merchant_item_taken(_uid: int) -> void:
 	save_now()
 
 
+func _on_quest_changed() -> void:
+	if hud != null:
+		hud.refresh_inventory()
+	save_now()
+
+
 func _create_death_screen() -> void:
 	if death_screen == null:
 		if has_node("DeathScreen"):
@@ -542,6 +551,8 @@ func _create_death_screen() -> void:
 
 
 func _on_event_emitted(ev: Dictionary) -> void:
+	if ev.get("type") == "ruin_diamond_acquired":
+		save_now()
 	if ev.get("type") == "death":
 		var target_id := int(ev.get("target", -1))
 		if player != null and target_id == player.id:
@@ -691,6 +702,7 @@ func _respawn_new_character() -> void:
 	if world_state != null:
 		world.set_bosses_defeated(world_state.bosses_defeated)
 		world.spawn_timers = world_state.spawn_timers
+		world.quest_flags = world_state.flags
 	session.spawn_enemies()
 	_sync_items_to_entity()
 	player_animator.reset(player.pos)

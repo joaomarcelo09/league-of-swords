@@ -159,11 +159,14 @@ static func on_player_death(
 
 		var items := world.inventory.items_of(char_owner)
 		for uid: int in items:
-			var transfer_ok := world.inventory.transfer(uid, merchant_owner)
+			var item_owner := merchant_owner
+			if world.inventory.def_id_of(uid) == "ruin_sword":
+				item_owner = "merchant:floor1_city_merchant"
+			var transfer_ok := world.inventory.transfer(uid, item_owner)
 			if not transfer_ok:
 				return {
 					"ok": false,
-					"error": "Failed to transfer item %d to '%s'" % [uid, merchant_owner],
+					"error": "Failed to transfer item %d to '%s'" % [uid, item_owner],
 					"value": null
 				}
 

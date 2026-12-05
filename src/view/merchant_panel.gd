@@ -5,6 +5,7 @@ extends PanelContainer
 ## Inventory.transfer. Close button or Esc hides it.
 
 signal item_taken(uid: int)
+signal quest_changed
 signal closed
 
 const PANEL_WIDTH: float = 360.0
@@ -24,7 +25,10 @@ var item_db: ItemDB = null
 var npc: Dictionary = {}
 var merchant_id: String = ""
 var character_owner: String = ""
+var quest_flags: Dictionary = {}
 
+var quest_label: Label = null
+var quest_button: Button = null
 var title_label: Label = null
 var rows_vbox: VBoxContainer = null
 var close_button: Button = null
@@ -57,6 +61,16 @@ func _init() -> void:
 	title_label.add_theme_constant_override("shadow_offset_x", 1)
 	title_label.add_theme_constant_override("shadow_offset_y", 1)
 	vbox.add_child(title_label)
+
+	quest_label = Label.new()
+	quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	quest_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	vbox.add_child(quest_label)
+
+	quest_button = Button.new()
+	quest_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	quest_button.pressed.connect(_on_quest_pressed)
+	vbox.add_child(quest_button)
 
 	var scroll := ScrollContainer.new()
 	scroll.name = "Scroll"
@@ -92,12 +106,13 @@ func place_center(viewport_size: Vector2) -> void:
 
 ## Opens the panel for a zone NPC entry; taken items go to `p_character_owner`
 ## ("character:<id>").
-func open_for(p_npc: Dictionary, p_inventory: Inventory, p_item_db: ItemDB, p_character_owner: String) -> void:
+func open_for(p_npc: Dictionary, p_inventory: Inventory, p_item_db: ItemDB, p_character_owner: String, p_quest_flags: Dictionary = {}) -> void:
 	npc = p_npc
 	merchant_id = str(p_npc.get("id", ""))
 	inventory = p_inventory
 	item_db = p_item_db
 	character_owner = p_character_owner
+	quest_flags = p_quest_flags
 	title_label.text = title_for(p_npc)
 	refresh()
 	visible = true
@@ -120,6 +135,7 @@ func get_title() -> String:
 
 ## Rebuilds one row (name + Take button) per stock item.
 func refresh() -> void:
+	_refresh_quest()
 	for child: Node in rows_vbox.get_children():
 		rows_vbox.remove_child(child)
 		child.queue_free()
@@ -158,6 +174,59 @@ func refresh() -> void:
 		hbox.add_child(take_btn)
 
 		rows_vbox.add_child(hbox)
+
+
+func _refresh_quest() -> void:
+	var is_quest_merchant := merchant_id == "floor1_city_merchant"
+	quest_label.visible = is_quest_merchant
+	quest_button.visible = is_quest_merchant
+	if not is_quest_merchant:
+		return
+	var state := str(quest_flags.get("diamond_quest", "not_started"))
+	match state:
+		"not_started":
+			quest_label.text = "Please bring me the diamond from the ruin outside the city."
+			quest_button.text = "Accept quest"
+			quest_button.disabled = false
+		"seeking":
+			quest_label.text = "The diamond is guarded in the ruin outside the city."
+			quest_button.text = "Hand over diamond"
+			quest_button.disabled = _diamond_uid() == 0
+		"completed":
+			quest_label.text = "Thank you for bringing back the diamond."
+			quest_button.visible = false
+
+
+func _diamond_uid() -> int:
+	if inventory == null:
+		return 0
+	for uid: int in inventory.items_of(character_owner):
+		if inventory.def_id_of(uid) == "quest_diamond":
+			return uid
+	return 0
+
+
+func _on_quest_pressed() -> void:
+	if merchant_id != "floor1_city_merchant" or inventory == null:
+		return
+	var state := str(quest_flags.get("diamond_quest", "not_started"))
+	if state == "not_started":
+		quest_flags["diamond_quest"] = "seeking"
+	elif state == "seeking":
+		var diamond := _diamond_uid()
+		if diamond == 0 or item_db == null or not item_db.has_item("ruin_sword"):
+			return
+		var sword := inventory.create("ruin_sword", character_owner)
+		if sword < 0:
+			return
+		if not inventory.transfer(diamond, "consumed"):
+			inventory.transfer(sword, "consumed")
+			return
+		quest_flags["diamond_quest"] = "completed"
+	else:
+		return
+	refresh()
+	quest_changed.emit()
 
 
 ## Number of stock rows currently listed (0 when only the empty label shows).

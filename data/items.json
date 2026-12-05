@@ -49,6 +49,14 @@
       "heal": 30.0
     }
   },
+  "ruin_sword": {
+    "id": "ruin_sword",
+    "name": "Ruin Sword",
+    "type": "weapon",
+    "floor_tier": 1,
+    "stats": {"atk": 5.0},
+    "effects": {}
+  },
   "quest_diamond": {
     "id": "quest_diamond",
     "name": "Ruin Diamond",
