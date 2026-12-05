@@ -282,6 +282,8 @@ func test_progression_survives_view_save_reload_and_death() -> void:
 	assert_eq(second.player.level, 2)
 	assert_eq(second.player.xp, 5)
 	assert_eq(second.player.stats.to_dict(), saved_stats)
+	assert_eq(second.hud.xp_bar_comp.label.text, "Lv 2   XP 5/125")
+	assert_almost_eq(second.hud.xp_bar_comp.ratio, 0.04, 0.001)
 	second.world.apply_damage(0, second.player, 9999.0)
 	second._process(0.016)
 	var loaded: CharacterState = second.save_store.load_character("slot_progression", second.character_state.id).get("value")

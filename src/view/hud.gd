@@ -6,6 +6,7 @@ const DEFAULT_HP_BAR_HEIGHT: float = 22.0
 const DEFAULT_HP_BG_COLOR := Color(0.12, 0.12, 0.15, 0.85)
 const DEFAULT_HP_FILL_COLOR := Color(0.18, 0.75, 0.32, 1.0)
 const DEFAULT_HP_BORDER_COLOR := Color(0.05, 0.05, 0.08, 0.95)
+const DEFAULT_XP_FILL_COLOR := Color(0.25, 0.48, 0.85, 1.0)
 
 const DEFAULT_SLOT_SIZE: float = 48.0
 const DEFAULT_SLOT_GAP: float = 8.0
@@ -286,6 +287,7 @@ var loot_markers: Dictionary = {} # uid -> LootDropView
 var root_control: Control = null
 var bottom_hud: VBoxContainer = null
 var hp_bar_comp: HPBarComponent = null
+var xp_bar_comp: HPBarComponent = null
 var slots_container: HBoxContainer = null
 var slot_components: Dictionary = {} # "Q", "W", "R", "E" -> SkillSlotComponent
 var cast_fail_labels: Dictionary = {} # reason -> short text (view.hud_cast_fail.labels)
@@ -415,6 +417,18 @@ func _build_bottom_hud() -> void:
 	hp_bar_container.add_child(hp_bar_comp)
 	bottom_hud.add_child(hp_bar_container)
 
+	xp_bar_comp = HPBarComponent.new()
+	xp_bar_comp.name = "XPBar"
+	xp_bar_comp.update_dimensions(hp_w, hp_h)
+	xp_bar_comp.fill_color = DEFAULT_XP_FILL_COLOR
+	xp_bar_comp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	xp_bar_comp.label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var xp_bar_container := CenterContainer.new()
+	xp_bar_container.name = "XPCenter"
+	xp_bar_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	xp_bar_container.add_child(xp_bar_comp)
+	bottom_hud.add_child(xp_bar_container)
+
 	slots_container = HBoxContainer.new()
 	slots_container.name = "SkillSlots"
 	slots_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -441,7 +455,7 @@ func _build_bottom_hud() -> void:
 	bottom_hud.add_child(slots_container)
 
 	var total_w := maxf(hp_w, float(slot_keys.size()) * slot_sz + float(slot_keys.size() - 1) * slot_g)
-	var total_h := hp_h + 6.0 + slot_sz
+	var total_h := hp_h * 2.0 + 12.0 + slot_sz
 	bottom_hud.position = Vector2((vp_width - total_w) / 2.0, vp_height - total_h - 16.0)
 	bottom_hud.size = Vector2(total_w, total_h)
 
@@ -695,6 +709,7 @@ func _advance_travel_message(delta: float) -> void:
 
 func update_view() -> void:
 	_update_hp_bar()
+	_update_xp_bar()
 	_update_skill_slots()
 	_update_boss_bar()
 	_check_loot_proximity()
@@ -736,6 +751,21 @@ func _update_hp_bar() -> void:
 			current_hp = max_hp
 
 	hp_bar_comp.set_hp(current_hp, max_hp)
+
+
+func _update_xp_bar() -> void:
+	if xp_bar_comp == null:
+		return
+	if player == null or registry == null:
+		xp_bar_comp.visible = false
+		return
+	var threshold := WorldSim.xp_threshold(registry.get_balance("progression"), player.level)
+	if threshold <= 0:
+		xp_bar_comp.visible = false
+		return
+	xp_bar_comp.visible = true
+	xp_bar_comp.set_hp(float(player.xp), float(threshold))
+	xp_bar_comp.label.text = "Lv %d   XP %d/%d" % [player.level, player.xp, threshold]
 
 
 func _update_skill_slots() -> void:

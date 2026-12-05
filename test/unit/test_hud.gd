@@ -331,6 +331,34 @@ func test_unequip_item_when_already_equipped() -> void:
 	assert_eq(_inventory.get_equipped(char_owner, "weapon"), 0, "Activating equipped weapon should unequip it")
 
 
+func test_xp_bar_updates_after_enemy_defeats() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry)
+
+	assert_eq(hud.xp_bar_comp.label.text, "Lv 1   XP 0/100")
+	assert_eq(hud.xp_bar_comp.ratio, 0.0)
+	assert_eq(hud.bottom_hud.get_child_count(), 3)
+	assert_eq(hud.xp_bar_comp.custom_minimum_size, hud.hp_bar_comp.custom_minimum_size)
+	assert_eq(hud.xp_bar_comp.label.get_theme_font_size("font_size"), 12)
+	assert_eq(hud.bottom_hud.size.y, 2.0 * hud.hp_bar_comp.bar_height + 12.0 + 48.0)
+
+	var enemy := session.world.spawn_enemy("cinder_bat", Vector2i(4, 10))
+	session.world.apply_damage(player.id, enemy, 9999.0)
+	hud.update_view()
+	assert_eq(hud.xp_bar_comp.label.text, "Lv 1   XP 10/100")
+	assert_almost_eq(hud.xp_bar_comp.ratio, 0.1, 0.001)
+
+	player.xp = 95
+	enemy = session.world.spawn_enemy("cinder_bat", Vector2i(4, 10))
+	session.world.apply_damage(player.id, enemy, 9999.0)
+	hud.update_view()
+	assert_eq(hud.xp_bar_comp.label.text, "Lv 2   XP 5/125")
+	assert_almost_eq(hud.xp_bar_comp.ratio, 0.04, 0.001)
+
+
 func test_skill_slots_cooldown_updates() -> void:
 	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
 	var player := session.spawn_player()
