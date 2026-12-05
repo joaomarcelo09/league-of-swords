@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Player attack and recovery preview</title>
+<style>
+body { background: #252a31; color: #eee; font: 16px sans-serif; }
+main { display: flex; gap: 24px; flex-wrap: wrap; }
+canvas { width: 256px; height: 256px; image-rendering: pixelated; background: repeating-conic-gradient(#515963 0 25%, #69727c 0 50%) 0 0 / 16px 16px; }
+</style>
+<h1>Attack and recovery, 650 ms</h1>
+<p>Contact occurs at 150 ms. Each loop includes 450 ms attack and 200 ms recovery.</p>
+<main id="previews"></main>
+<script>
+const root = '../../../';
+const directions = ['north', 'south', 'east', 'west'];
+const load = path => new Promise((resolve, reject) => {
+  const img = new Image();
+  img.onload = () => resolve(img);
+  img.onerror = reject;
+  img.src = root + path;
+});
+async function start() {
+  const metadata = await (await fetch(root + 'assets/characters/player_design/action/frames.json')).json();
+  const sword = await load(metadata.weapon);
+  const grip = await load(metadata.grip_mask);
+  const previews = await Promise.all(directions.map(async direction => {
+    const data = metadata.directions[direction];
+    const images = await Promise.all([load(data.attack.sheet), load(data.recovery.sheet), load(data.slash.image), load(data.death.sheet)]);
+    const section = document.createElement('section');
+    const heading = document.createElement('h2');
+    heading.textContent = direction;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const death = document.createElement('canvas');
+    death.width = death.height = 64;
+    section.append(heading, canvas, death);
+    document.querySelector('#previews').append(section);
+    return {data, images, context: canvas.getContext('2d'), deathContext: death.getContext('2d')};
+  }));
+  function draw(time) {
+    const elapsed = time % 650;
+    for (const {data, images, context: ctx, deathContext} of previews) {
+      const attack = elapsed < 450;
+      const action = attack ? data.attack : data.recovery;
+      const local = attack ? elapsed : elapsed - 450;
+      const frame = Math.min(action.frame_count - 1, Math.floor(local * action.frame_count / action.duration_ms));
+      const pose = action.frames[frame];
+      ctx.clearRect(0, 0, 64, 64);
+      ctx.imageSmoothingEnabled = false;
+      const drawBody = () => ctx.drawImage(images[attack ? 0 : 1], frame * 64, 0, 64, 64, 0, 0, 64, 64);
+      const drawSword = () => {
+        ctx.save();
+        ctx.translate(...pose.grip);
+        ctx.rotate(pose.rotation_degrees * Math.PI / 180);
+        ctx.drawImage(sword, -metadata.weapon_pivot[0], -metadata.weapon_pivot[1]);
+        ctx.restore();
+      };
+      if (pose.visibility === 'body_mask') { drawSword(); drawBody(); }
+      else {
+        drawBody(); drawSword();
+        ctx.drawImage(grip, pose.grip[0] - metadata.weapon_pivot[0], pose.grip[1] - metadata.weapon_pivot[1]);
+      }
+      const deathPose = data.death.frames[0];
+      deathContext.clearRect(0, 0, 64, 64);
+      deathContext.imageSmoothingEnabled = false;
+      const deathSword = () => {
+        deathContext.save();
+        deathContext.translate(...deathPose.grip);
+        deathContext.rotate(deathPose.rotation_degrees * Math.PI / 180);
+        deathContext.drawImage(sword, -metadata.weapon_pivot[0], -metadata.weapon_pivot[1]);
+        deathContext.restore();
+      };
+      const deathBody = () => deathContext.drawImage(images[3], 0, 0);
+      if (deathPose.visibility === 'body_mask') { deathSword(); deathBody(); }
+      else {
+        deathBody(); deathSword();
+        deathContext.drawImage(grip, deathPose.grip[0] - metadata.weapon_pivot[0], deathPose.grip[1] - metadata.weapon_pivot[1]);
+      }
+      if (elapsed >= data.slash.start_ms && elapsed < data.slash.start_ms + data.slash.duration_ms) ctx.drawImage(images[2], 0, 0);
+    }
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+}
+start().catch(error => { document.body.append('Preview failed to load: ' + error); });
+</script>
+</html>
