@@ -79,7 +79,7 @@ func test_target_out_of_range_approaches_and_hits_on_expected_arrival() -> void:
 	var target_stats := Stats.new(500.0, 0.0, 0.0, 1.0, 1.0, 0.0)
 
 	var attacker_speed := 4.0
-	var attacker := sim.spawn("player", Vector2i(1, 1), attacker_speed, 100.0, attacker_stats)
+	var attacker := sim.spawn("enemy", Vector2i(1, 1), attacker_speed, 100.0, attacker_stats)
 	var target := sim.spawn("enemy", Vector2i(4, 1), 0.0, 500.0, target_stats)
 
 	var tick_length := sim.tick_length
@@ -142,7 +142,7 @@ func test_damage_formula_and_floor() -> void:
 
 	# Verify in simulation
 	var sim := WorldSim.new(_zone, _registry)
-	var attacker := sim.spawn("player", Vector2i(1, 1), 4.0, 100.0, stats_atk1)
+	var attacker := sim.spawn("enemy", Vector2i(1, 1), 4.0, 100.0, stats_atk1)
 	var target := sim.spawn("enemy", Vector2i(2, 1), 0.0, 100.0, stats_def1)
 
 	sim.submit(Commands.attack_target(attacker.id, target.id))
@@ -162,7 +162,7 @@ func test_hits_repeat_every_attack_interval() -> void:
 	var attacker_stats := Stats.new(100.0, 10.0, 0.0, 1.5, interval_s, 5.0)
 	var target_stats := Stats.new(1000.0, 0.0, 0.0, 1.5, 1.0, 0.0)
 
-	var attacker := sim.spawn("player", Vector2i(1, 1), 4.0, 100.0, attacker_stats)
+	var attacker := sim.spawn("enemy", Vector2i(1, 1), 4.0, 100.0, attacker_stats)
 	var target := sim.spawn("enemy", Vector2i(2, 1), 0.0, 1000.0, target_stats)
 
 	sim.submit(Commands.attack_target(attacker.id, target.id))
@@ -195,7 +195,7 @@ func test_target_death_emits_one_death_event_and_stops_attacker() -> void:
 	var attacker_stats := Stats.new(100.0, 25.0, 0.0, 1.5, 1.0, 0.0) # 25 damage per hit
 	var target_stats := Stats.new(20.0, 0.0, 0.0, 1.5, 1.0, 0.0) # 20 hp
 
-	var attacker := sim.spawn("player", Vector2i(1, 1), 4.0, 100.0, attacker_stats)
+	var attacker := sim.spawn("enemy", Vector2i(1, 1), 4.0, 100.0, attacker_stats)
 	var target := sim.spawn("enemy", Vector2i(2, 1), 0.0, 20.0, target_stats)
 
 	sim.submit(Commands.attack_target(attacker.id, target.id))
@@ -277,7 +277,7 @@ func test_target_moves_attacker_repairs_and_chases() -> void:
 	var attacker_stats := Stats.new(100.0, 10.0, 0.0, 1.0, 1.0, 0.0)
 	var target_stats := Stats.new(500.0, 0.0, 0.0, 1.0, 1.0, 0.0)
 
-	var attacker := sim.spawn("player", Vector2i(1, 1), 4.0, -1.0, attacker_stats)
+	var attacker := sim.spawn("enemy", Vector2i(1, 1), 4.0, -1.0, attacker_stats)
 	var target := sim.spawn("enemy", Vector2i(2, 1), 4.0, -1.0, target_stats)
 
 	# In range initially, first hit at tick 1
@@ -315,7 +315,7 @@ func test_attack_target_resubmitted_every_tick_throttled() -> void:
 	var attacker_stats := Stats.new(100.0, 10.0, 0.0, 1.5, interval_s, 5.0)
 	var target_stats := Stats.new(1000.0, 0.0, 0.0, 1.5, 1.0, 0.0)
 
-	var attacker := sim.spawn("player", Vector2i(1, 1), 4.0, -1.0, attacker_stats)
+	var attacker := sim.spawn("enemy", Vector2i(1, 1), 4.0, -1.0, attacker_stats)
 	var target := sim.spawn("enemy", Vector2i(2, 1), 0.0, -1.0, target_stats)
 
 	var hit_ticks: Array[int] = []
@@ -338,7 +338,7 @@ func test_target_leaves_and_reenters_range_no_extra_hit_before_interval() -> voi
 	var attacker_stats := Stats.new(100.0, 10.0, 0.0, 1.0, interval_s, 5.0)
 	var target_stats := Stats.new(1000.0, 0.0, 0.0, 1.0, 1.0, 0.0)
 
-	var attacker := sim.spawn("player", Vector2i(1, 1), 0.0, -1.0, attacker_stats)
+	var attacker := sim.spawn("enemy", Vector2i(1, 1), 0.0, -1.0, attacker_stats)
 	var target := sim.spawn("enemy", Vector2i(2, 1), 4.0, -1.0, target_stats)
 
 	# Tick 1: attacker attacks in-range target -> first hit
@@ -390,9 +390,9 @@ func test_two_attackers_kill_target_same_tick_one_death_event() -> void:
 	var attacker_stats2 := Stats.new(100.0, 10.0, 0.0, 1.5, 1.0, 0.0) # 10 damage
 	var target_stats := Stats.new(10.0, 0.0, 0.0, 1.5, 1.0, 0.0) # 10 hp
 
-	var attacker1 := sim.spawn("player", Vector2i(1, 1), 0.0, -1.0, attacker_stats1)
+	var attacker1 := sim.spawn("enemy", Vector2i(1, 1), 0.0, -1.0, attacker_stats1)
 	var target := sim.spawn("enemy", Vector2i(2, 1), 0.0, -1.0, target_stats)
-	var attacker2 := sim.spawn("player", Vector2i(3, 1), 0.0, -1.0, attacker_stats2)
+	var attacker2 := sim.spawn("enemy", Vector2i(3, 1), 0.0, -1.0, attacker_stats2)
 
 	# Both attackers target the low-hp enemy on the same tick
 	sim.submit(Commands.attack_target(attacker1.id, target.id))
@@ -432,7 +432,7 @@ func test_attacker_killed_mid_attack() -> void:
 	var target_stats := Stats.new(100.0, 0.0, 0.0, 1.5, 1.0, 0.0)
 	var killer_stats := Stats.new(100.0, 50.0, 0.0, 1.5, 1.0, 0.0) # 50 damage
 
-	var attacker := sim.spawn("player", Vector2i(1, 1), 0.0, -1.0, attacker_stats)
+	var attacker := sim.spawn("enemy", Vector2i(1, 1), 0.0, -1.0, attacker_stats)
 	var target := sim.spawn("enemy", Vector2i(2, 1), 0.0, -1.0, target_stats)
 	var killer := sim.spawn("enemy", Vector2i(1, 2), 0.0, -1.0, killer_stats)
 
@@ -472,7 +472,7 @@ func test_retarget_mid_attack_timer_not_reset() -> void:
 	var target_a_stats := Stats.new(100.0, 0.0, 0.0, 1.5, 1.0, 0.0)
 	var target_b_stats := Stats.new(100.0, 0.0, 0.0, 1.5, 1.0, 0.0)
 
-	var attacker := sim.spawn("player", Vector2i(2, 2), 0.0, -1.0, attacker_stats)
+	var attacker := sim.spawn("enemy", Vector2i(2, 2), 0.0, -1.0, attacker_stats)
 	var target_a := sim.spawn("enemy", Vector2i(2, 1), 0.0, -1.0, target_a_stats)
 	var target_b := sim.spawn("enemy", Vector2i(2, 3), 0.0, -1.0, target_b_stats)
 
@@ -517,7 +517,7 @@ func test_interval_0_45s_drift_carry_over() -> void:
 	var attacker_stats := Stats.new(100.0, 10.0, 0.0, 1.5, interval_s, 0.0)
 	var target_stats := Stats.new(5000.0, 0.0, 0.0, 1.5, 1.0, 0.0)
 
-	var attacker := sim.spawn("player", Vector2i(1, 1), 0.0, -1.0, attacker_stats)
+	var attacker := sim.spawn("enemy", Vector2i(1, 1), 0.0, -1.0, attacker_stats)
 	var target := sim.spawn("enemy", Vector2i(2, 1), 0.0, -1.0, target_stats)
 
 	sim.submit(Commands.attack_target(attacker.id, target.id))
@@ -646,7 +646,7 @@ func test_attack_interrupted_by_moveto_and_resumed_no_hit_before_ready_tick() ->
 	var attacker_stats := Stats.new(100.0, 10.0, 0.0, 1.5, interval_s, 0.0)
 	var target_stats := Stats.new(100.0, 0.0, 0.0, 1.5, 1.0, 0.0)
 
-	var attacker := sim.spawn("player", Vector2i(1, 1), 4.0, -1.0, attacker_stats)
+	var attacker := sim.spawn("enemy", Vector2i(1, 1), 4.0, -1.0, attacker_stats)
 	var target := sim.spawn("enemy", Vector2i(2, 1), 0.0, -1.0, target_stats)
 
 	# Tick 1: attack lands first hit
@@ -843,12 +843,233 @@ func test_spawn_without_stats_matches_balance_and_hit_computes_damage() -> void:
 
 	sim.submit(Commands.attack_target(player.id, enemy.id))
 	sim.step(sim.tick_length)
+	sim.drain_events()
+	for i in range(5):
+		sim.step(sim.tick_length)
 
 	var events := sim.drain_events()
-	assert_eq(events.size(), 1, "Exactly one damage event emitted on first hit")
-	var ev: Dictionary = events[0]
+	assert_eq(events.size(), 2, "Strike and damage events emitted on first hit")
+	var ev: Dictionary = events[1]
 	assert_eq(ev.get("type"), "damage")
 	assert_eq(ev.get("source"), player.id)
 	assert_eq(ev.get("target"), enemy.id)
 	assert_eq(ev.get("amount"), expected_damage, "Damage amount should equal Combat.compute_damage result")
 	assert_almost_eq(enemy.hp, initial_enemy_hp - expected_damage, 0.001)
+
+
+func _swing_fixture(interval: float = 1.0) -> Dictionary:
+	var sim := WorldSim.new(_zone, _registry)
+	var stats := Stats.new(100.0, 10.0, 0.0, 1.5, interval, 0.0)
+	var target_stats := Stats.new(1000.0, 0.0, 0.0, 1.0, 1.0, 0.0)
+	var player := sim.spawn("player", Vector2i(2, 2), 4.0, 100.0, stats)
+	var target := sim.spawn("enemy", Vector2i(3, 2), 0.0, 1000.0, target_stats)
+	return {"sim": sim, "player": player, "target": target}
+
+
+func _advance(sim: WorldSim, count: int) -> void:
+	for i in range(count):
+		sim.step(sim.tick_length)
+
+
+func _events_of_type(events: Array[Dictionary], type: String) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for event: Dictionary in events:
+		if event.get("type") == type:
+			result.append(event)
+	return result
+
+
+func test_player_swing_timeline_and_default_cadence() -> void:
+	var f := _swing_fixture()
+	var sim: WorldSim = f.sim
+	var player: Entity = f.player
+	var target: Entity = f.target
+	sim.submit(Commands.attack_target(player.id, target.id))
+	_advance(sim, 1)
+	var start := _events_of_type(sim.drain_events(), "swing_start")
+	assert_eq(start.size(), 1)
+	assert_eq(start[0].tick, 1)
+	assert_eq(start[0].facing, "right")
+	assert_eq(player.swing_phase, "attacking")
+	_advance(sim, 4)
+	assert_eq(target.hp, 1000.0)
+	assert_eq(sim.drain_events().size(), 0)
+	_advance(sim, 1)
+	var events := sim.drain_events()
+	var strike := _events_of_type(events, "swing_strike")
+	assert_eq(strike.size(), 1)
+	assert_eq(strike[0].tick, 6)
+	assert_eq(strike[0].swing_id, start[0].swing_id)
+	assert_true(strike[0].hit)
+	assert_eq(_events_of_type(events, "damage").size(), 1)
+	_advance(sim, 8)
+	assert_eq(player.swing_phase, "attacking")
+	_advance(sim, 1)
+	assert_eq(player.swing_phase, "recovering")
+	_advance(sim, 6)
+	assert_eq(player.swing_phase, "")
+	_advance(sim, 10)
+	var next := _events_of_type(sim.drain_events(), "swing_start")
+	assert_eq(next.size(), 1)
+	assert_eq(next[0].tick, 31)
+	assert_ne(next[0].swing_id, start[0].swing_id)
+
+
+func test_player_swing_cadence_floor_and_fractional_interval() -> void:
+	for interval in [0.1, 0.65, 0.75]:
+		var f := _swing_fixture(interval)
+		var sim: WorldSim = f.sim
+		var player: Entity = f.player
+		var target: Entity = f.target
+		sim.submit(Commands.attack_target(player.id, target.id))
+		_advance(sim, 100)
+		var starts := _events_of_type(sim.drain_events(), "swing_start")
+		assert_gt(starts.size(), 3)
+		for i in range(1, starts.size()):
+			var spacing: int = starts[i].tick - starts[i - 1].tick
+			assert_gte(spacing, 20)
+			if interval == 0.75:
+				assert_true(spacing == 22 or spacing == 23)
+		assert_eq(player.stats.attack_interval, interval)
+
+
+func test_player_swing_contact_and_whiffs() -> void:
+	for condition in ["range", "sector", "coincident", "dead", "despawned"]:
+		var f := _swing_fixture()
+		var sim: WorldSim = f.sim
+		var player: Entity = f.player
+		var target: Entity = f.target
+		sim.submit(Commands.attack_target(player.id, target.id))
+		_advance(sim, 1)
+		sim.drain_events()
+		match condition:
+			"range": target.pos = player.pos + Vector2(2.0, 0.0)
+			"sector": target.pos = player.pos + Vector2.LEFT
+			"coincident": target.pos = player.pos
+			"dead": target.dead = true
+			"despawned": sim.entities.erase(target.id)
+		_advance(sim, 5)
+		var events := sim.drain_events()
+		var strikes := _events_of_type(events, "swing_strike")
+		assert_eq(strikes.size(), 1, condition)
+		assert_eq(strikes[0].hit, condition == "coincident", condition)
+		assert_eq(_events_of_type(events, "damage").size(), 1 if condition == "coincident" else 0, condition)
+		assert_eq(player.swing_facing, "right")
+
+
+func test_player_swing_repeated_and_rejected_commands_preserve_context() -> void:
+	var f := _swing_fixture()
+	var sim: WorldSim = f.sim
+	var player: Entity = f.player
+	var target: Entity = f.target
+	sim.submit(Commands.attack_target(player.id, target.id))
+	_advance(sim, 1)
+	var original := player.command
+	for command in [Commands.attack_target(player.id, target.id), Commands.attack_target(player.id, 99999), Commands.move_to(player.id, player.tile()), Commands.dash(player.id, Vector2.ZERO), Commands.cast_skill(player.id, "missing", player.pos + Vector2.RIGHT)]:
+		sim.submit(command)
+		_advance(sim, 1)
+		assert_eq(player.command, original)
+		assert_eq(player.swing_phase, "attacking")
+	assert_lt(target.hp, 1000.0)
+	assert_eq(_events_of_type(sim.drain_events(), "swing_strike").size(), 1)
+
+
+func test_player_swing_interruptions_and_spent_cadence() -> void:
+	for kind in ["move", "retarget", "dash", "skill"]:
+		var f := _swing_fixture()
+		var sim: WorldSim = f.sim
+		var player: Entity = f.player
+		var target: Entity = f.target
+		var other := sim.spawn("enemy", Vector2i(2, 3), 0.0, 1000.0, target.stats.duplicate())
+		sim.submit(Commands.attack_target(player.id, target.id))
+		_advance(sim, 5)
+		match kind:
+			"move": sim.submit(Commands.move_to(player.id, Vector2i(1, 2)))
+			"retarget": sim.submit(Commands.attack_target(player.id, other.id))
+			"dash": sim.submit(Commands.dash(player.id, Vector2.LEFT))
+			"skill": sim.submit(Commands.cast_skill(player.id, "R", player.pos + Vector2.RIGHT))
+		_advance(sim, 1)
+		assert_eq(player.swing_phase, "", kind)
+		assert_eq(target.hp, 1000.0, kind)
+		assert_eq(_events_of_type(sim.drain_events(), "swing_strike").size(), 0, kind)
+		assert_almost_eq(player.attack_ready_tick, 31.0, 0.001)
+
+
+func test_player_swing_post_strike_interrupt_and_death() -> void:
+	var f := _swing_fixture()
+	var sim: WorldSim = f.sim
+	var player: Entity = f.player
+	var target: Entity = f.target
+	sim.submit(Commands.attack_target(player.id, target.id))
+	_advance(sim, 6)
+	sim.submit(Commands.move_to(player.id, Vector2i(1, 2)))
+	_advance(sim, 1)
+	assert_eq(player.swing_phase, "")
+	assert_eq(_events_of_type(sim.drain_events(), "swing_strike").size(), 1)
+	assert_lt(target.hp, 1000.0)
+	_advance(sim, 24)
+	sim.submit(Commands.attack_target(player.id, target.id))
+	_advance(sim, 1)
+	sim.apply_damage(target.id, player, 1000.0)
+	assert_eq(player.swing_phase, "")
+	_advance(sim, 6)
+	assert_eq(_events_of_type(sim.drain_events(), "swing_strike").size(), 0)
+
+
+func test_player_approach_and_swing_suspends_chase() -> void:
+	var f := _swing_fixture()
+	var sim: WorldSim = f.sim
+	var player: Entity = f.player
+	var target: Entity = f.target
+	target.pos = Vector2(4.5, 2.5)
+	sim.submit(Commands.attack_target(player.id, target.id))
+	while player.swing_phase.is_empty() and sim.tick_count < 30:
+		_advance(sim, 1)
+		assert_eq(target.hp, 1000.0)
+	assert_eq(player.swing_phase, "attacking")
+	var stopped := player.pos
+	target.pos = Vector2(4.5, 3.5)
+	_advance(sim, 5)
+	assert_eq(player.pos, stopped)
+	assert_eq(target.hp, 1000.0)
+	assert_false(_events_of_type(sim.drain_events(), "swing_strike")[0].hit)
+	_advance(sim, 15)
+	assert_ne(player.pos, stopped)
+
+
+func test_simultaneous_player_swings_resolve_one_death_and_one_whiff() -> void:
+	var f := _swing_fixture()
+	var sim: WorldSim = f.sim
+	var first: Entity = f.player
+	var target: Entity = f.target
+	target.hp = 10.0
+	var second := sim.spawn("player", Vector2i(3, 3), 0.0, 100.0, first.stats.duplicate())
+	sim.submit(Commands.attack_target(first.id, target.id))
+	sim.submit(Commands.attack_target(second.id, target.id))
+	_advance(sim, 6)
+	var events := sim.drain_events()
+	var strikes := _events_of_type(events, "swing_strike")
+	assert_eq(strikes.size(), 2)
+	assert_true(strikes[0].hit)
+	assert_false(strikes[1].hit)
+	assert_eq(_events_of_type(events, "damage").size(), 1)
+	assert_eq(_events_of_type(events, "death").size(), 1)
+
+
+func test_exit_and_new_session_clear_pending_swing() -> void:
+	var f := _swing_fixture()
+	var sim: WorldSim = f.sim
+	var player: Entity = f.player
+	var target: Entity = f.target
+	sim.submit(Commands.attack_target(player.id, target.id))
+	_advance(sim, 1)
+	_zone.exits.append({"tile": player.tile(), "to_zone": "town"})
+	assert_eq(sim.check_exit(player.id).get("type"), "floor_cleared")
+	assert_eq(player.swing_phase, "")
+	player.command = null
+	_advance(sim, 5)
+	assert_eq(target.hp, 1000.0)
+	var new_session := GameSession.new(_zone, _registry)
+	var replacement := new_session.spawn_player(Vector2i(1, 1))
+	assert_eq(replacement.swing_phase, "")
+	assert_eq(replacement.swing_next_start_tick, 0.0)

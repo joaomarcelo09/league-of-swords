@@ -309,6 +309,56 @@ func test_door_without_a_zone_loader_keeps_the_player_in_the_world() -> void:
 	assert_eq(session.player.tile(), DOOR_WORLD)
 
 
+func _start_door_swing(session: GameSession) -> Entity:
+	session.update_chunks(DOOR_WORLD)
+	_place(session, DOOR_WORLD)
+	var stats := Stats.new(1000.0, 0.0, 0.0, 1.0, 1.0, 0.0)
+	var target := session.world.spawn("enemy", DOOR_WORLD + Vector2i.RIGHT, 0.0, 1000.0, stats)
+	session.world.submit(Commands.attack_target(session.player.id, target.id))
+	session.world.step(session.world.tick_length)
+	assert_eq(session.player.swing_phase, "attacking")
+	return target
+
+
+func test_failed_door_travel_preserves_pending_strike() -> void:
+	for reason in ["no_zone_loader", "zone_failed", "invalid_spawn"]:
+		var session := _make_session(_make_map())
+		var target := _start_door_swing(session)
+		var old_world := session.world
+		var old_player := session.player
+		if reason == "no_zone_loader":
+			session.zone_loader = Callable()
+		elif reason == "zone_failed":
+			_dungeon = null
+		else:
+			_dungeon = Zone.load_from_strings(".", {
+				"legend": {".": {"type": "floor", "walkable": true}},
+				"entry": [0, 0],
+			}, "small.map", "small.json")
+		var result := session.check_world_travel(old_player.id)
+		assert_false(result["ok"], reason)
+		assert_eq(result["reason"], reason)
+		assert_eq(session.world, old_world)
+		assert_eq(session.player.swing_phase, "attacking")
+		for i in range(5):
+			old_world.step(old_world.tick_length)
+		assert_lt(target.hp, 1000.0, reason)
+		assert_false(_find_event(old_world.drain_events(), "swing_strike").is_empty(), reason)
+
+
+func test_successful_door_travel_discards_pending_swing() -> void:
+	var session := _make_session(_make_map())
+	_start_door_swing(session)
+	var old_player := session.player
+	var result := session.check_world_travel(old_player.id)
+	assert_true(result["ok"], str(result))
+	assert_ne(session.player, old_player)
+	assert_eq(session.player.swing_phase, "")
+	for i in range(5):
+		session.world.step(session.world.tick_length)
+	assert_true(_find_event(session.world.drain_events(), "swing_strike").is_empty())
+
+
 func test_door_arrival_on_the_return_tile_does_not_leave_immediately() -> void:
 	var map := _make_map()
 	var session := _make_session(map)

@@ -5,7 +5,12 @@
   "combat": {
     "min_damage": 1.0,
     "atk_scale": 1.0,
-    "def_scale": 1.0
+    "def_scale": 1.0,
+    "player_swing": {
+      "strike_s": 0.15,
+      "attack_s": 0.45,
+      "recovery_s": 0.2
+    }
   },
   "progression": {
     "first_level_xp": 100,

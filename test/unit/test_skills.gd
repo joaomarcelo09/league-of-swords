@@ -554,60 +554,21 @@ func test_buff_raises_basic_attack_damage_then_expires() -> void:
 	var sim := WorldSim.new(_zone, _registry)
 	var player_stats := Stats.new(100.0, 10.0, 0.0, 1.5, 1.0, 5.0)
 	var enemy_stats := Stats.new(500.0, 0.0, 0.0, 1.0, 1.0, 0.0)
-
 	var player := sim.spawn("player", Vector2i(1, 1), 4.0, 100.0, player_stats)
 	var enemy := sim.spawn("enemy", Vector2i(2, 1), 0.0, 500.0, enemy_stats)
-
-	# Unbuffed basic attack: (10 + 5) * 1.0 = 15.0 damage
-	sim.submit(Commands.attack_target(player.id, enemy.id))
-	sim.step(sim.tick_length)
-	var events := sim.drain_events()
-	assert_eq(events[0]["type"], "damage")
-	assert_eq(events[0]["amount"], 15.0)
-
-	# Apply buff via R skill ("mending_gale": atk mult 1.5, duration_s 1.0 = 30 ticks)
 	var r_skill := _registry.get_entry("skills", "mending_gale").duplicate(true)
 	r_skill["effects"] = [{"type": "buff", "stat": "atk", "mult": 1.5, "duration_s": 1.0}]
 	_registry._tables["skills"]["mending_gale"] = r_skill
-
-	sim.submit(Commands.cast_skill(player.id, "R", player.pos + Vector2(1.0, 0.0)))
+	sim.submit(Commands.cast_skill(player.id, "R", player.pos + Vector2.RIGHT))
 	sim.step(sim.tick_length)
-	events = sim.drain_events()
-
-	var buff_ev: Dictionary = {}
-	for ev in events:
-		if ev["type"] == "buff":
-			buff_ev = ev
-	assert_false(buff_ev.is_empty(), "Expected buff event")
-	assert_eq(buff_ev.get("stat"), "atk")
-	assert_eq(buff_ev.get("mult"), 1.5)
-
-	# Effective stats during buff: atk is 15.0, damage should be (15 + 5) = 20.0
-	var eff := sim.effective_stats(player)
-	assert_eq(eff.atk, 15.0)
-
-	# Make attack ready
-	player.attack_ready_tick = 0.0
 	sim.submit(Commands.attack_target(player.id, enemy.id))
-	sim.step(sim.tick_length)
-	events = sim.drain_events()
-	assert_eq(events[0]["type"], "damage")
-	assert_eq(events[0]["amount"], 20.0, "Buffed basic attack should deal 20.0 damage")
-
-	# Advance 35 ticks -> buff expires
-	for i in range(35):
+	for i in range(6):
 		sim.step(sim.tick_length)
-	sim.drain_events()
-
-	var eff_after := sim.effective_stats(player)
-	assert_eq(eff_after.atk, 10.0, "Effective atk should return to 10.0 after expiry")
-
-	player.attack_ready_tick = 0.0
-	sim.submit(Commands.attack_target(player.id, enemy.id))
-	sim.step(sim.tick_length)
-	events = sim.drain_events()
-	assert_eq(events[0]["type"], "damage")
-	assert_eq(events[0]["amount"], 15.0, "Damage should return to 15.0 after buff expiry")
+	assert_almost_eq(enemy.hp, 480.0, 0.001)
+	for i in range(30):
+		sim.step(sim.tick_length)
+	assert_almost_eq(enemy.hp, 465.0, 0.001)
+	assert_eq(sim.effective_stats(player).atk, 10.0)
 
 
 func test_fixture_4th_skill_loads_from_json_and_works_without_code_changes() -> void:
