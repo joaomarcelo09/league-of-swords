@@ -11,5 +11,14 @@
         "chance": 0.2
       }
     ]
+  },
+  "ruin_guardian": {
+    "roll_count": 1,
+    "entries": [
+      {
+        "item_id": "quest_diamond",
+        "chance": 1.0
+      }
+    ]
   }
 }

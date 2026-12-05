@@ -815,6 +815,9 @@ func handle_event(event: Dictionary) -> void:
 		show_cast_fail(DASH_SLOT_KEY, event)
 	elif event_type == "world_travel_locked":
 		show_travel_locked(event)
+	elif event_type == "ruin_diamond_acquired":
+		show_travel_message("Ruin Diamond acquired")
+		refresh_inventory()
 
 
 ## Message for a gate/door that is sealed until its boss is defeated.

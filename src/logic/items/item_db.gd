@@ -40,8 +40,8 @@ static func validate_item(dict: Dictionary) -> Array[String]:
 		errors.append("missing or invalid 'type'")
 	else:
 		item_type = str(dict["type"])
-		if not item_type in ["weapon", "armor", "consumable"]:
-			errors.append("invalid 'type' '%s' (must be weapon, armor, or consumable)" % item_type)
+		if not item_type in ["weapon", "armor", "consumable", "quest"]:
+			errors.append("invalid 'type' '%s' (must be weapon, armor, consumable, or quest)" % item_type)
 
 	if not dict.has("floor_tier") or not (dict["floor_tier"] is int or dict["floor_tier"] is float):
 		errors.append("missing or invalid 'floor_tier'")
