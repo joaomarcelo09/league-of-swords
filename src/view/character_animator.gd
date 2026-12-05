@@ -73,12 +73,13 @@ static func slash_seconds_within(p_layout: Dictionary, p_cycle_seconds: float) -
 
 
 ## Resets movement tracking (e.g. after a respawn teleport).
-func reset(pos: Vector2) -> void:
+func reset(pos: Vector2, keep_facing: bool = false) -> void:
 	_last_pos = pos
 	_has_last_pos = true
 	_last_tick = -1
 	_last_move = Vector2.ZERO
-	facing = AnimState.DIR_DOWN
+	if not keep_facing:
+		facing = AnimState.DIR_DOWN
 	_hurt_until_tick = -1
 	_hurt_restart = false
 
