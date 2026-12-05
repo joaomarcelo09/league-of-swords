@@ -96,3 +96,23 @@ func test_reaction_reuse_and_death_art() -> void:
 			assert_eq(image.get_size(), Vector2i(64, 64))
 			assert_false(image.is_invisible())
 			assert_true(image.get_region(Rect2i(0, 60, 64, 4)).is_invisible())
+
+
+func test_each_action_grip_has_a_hand_in_the_body_art() -> void:
+	var metadata := CharacterAppearance.load_json(METADATA_PATH)
+	for direction in ["north", "south", "east", "west"]:
+		for action in ["attack", "recovery"]:
+			var data: Dictionary = metadata["directions"][direction][action]
+			var image := Image.load_from_file("res://" + str(data["sheet"]))
+			if image == null:
+				fail_test("Action image must load")
+				continue
+			for index in range(data["frames"].size()):
+				var grip: Array = data["frames"][index]["grip"]
+				var has_hand := false
+				for y in range(int(grip[1]) - 2, int(grip[1]) + 3):
+					for x in range(int(grip[0]) - 2, int(grip[0]) + 3):
+						var pixel := image.get_pixel(index * 64 + x, y)
+						if pixel.a > 0.0 and pixel.r > 0.47 and pixel.r > pixel.g * 1.25 and pixel.g > pixel.b * 1.12:
+							has_hand = true
+				assert_true(has_hand, direction + " " + action + " frame " + str(index) + " needs a hand at its grip")
