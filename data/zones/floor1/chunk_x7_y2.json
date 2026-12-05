@@ -17,7 +17,7 @@
     {
       "id": "edge_fields",
       "enemies": ["ash_stalker", "cinder_bat", "bog_slime", "cinder_bat"],
-      "tiles": [[6, 12], [15, 12], [24, 12], [6, 24], [15, 24], [24, 24]],
+      "tiles": [[6, 17], [15, 17], [24, 17], [6, 24], [15, 24], [24, 24]],
       "max_population": 4,
       "respawn_s": 30,
       "player_exclusion_tiles": 8

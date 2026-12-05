@@ -17,7 +17,7 @@
     {
       "id": "light_fields",
       "enemies": ["bog_slime", "ash_stalker"],
-      "tiles": [[17, 12], [23, 12], [29, 12], [17, 24], [23, 24], [29, 24]],
+      "tiles": [[17, 17], [23, 17], [29, 17], [20, 24], [23, 24], [29, 24]],
       "max_population": 2,
       "respawn_s": 30,
       "player_exclusion_tiles": 8

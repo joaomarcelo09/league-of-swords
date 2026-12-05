@@ -342,6 +342,11 @@ func test_spawn_area_rejects_invalid_definition() -> void:
 	assert_false(local.is_valid())
 
 
+func _distance_to_route(pos: Vector2, from: Vector2, to: Vector2) -> float:
+	var nearest := Vector2(clampf(pos.x, from.x, to.x), clampf(pos.y, from.y, to.y))
+	return pos.distance_to(nearest)
+
+
 func test_real_floor_hunting_areas_are_accessible_and_keep_routes_clear() -> void:
 	var world := ChunkedWorld.load_file("res://data/zones/floor1/world.json", "res://data/zones/floor1")
 	assert_true(world.is_valid(), str(world.errors))
@@ -362,9 +367,9 @@ func test_real_floor_hunting_areas_are_accessible_and_keep_routes_clear() -> voi
 			bands[band] += 1
 			var grid := world.map.grid_cell(chunk_id)
 			var expected := "edge"
-			if grid.x == 5 or (grid.x == 0 and grid.y in [1, 2]):
+			if grid.x == 5:
 				expected = "light"
-			elif grid.x in [0, 6]:
+			elif grid.x == 6:
 				expected = "medium"
 			assert_eq(band, expected, chunk_id)
 			var caps := {"light": 2, "medium": 3, "edge": 4}
@@ -384,7 +389,15 @@ func test_real_floor_hunting_areas_are_accessible_and_keep_routes_clear() -> voi
 				assert_gt(zone.find_path(zone.entry, tile).size(), 0, str(tile))
 				assert_true(tile.y < 48 or tile.y > 69, "east-west route: %s" % str(tile))
 				assert_true(tile.x < 150 or tile.x > 176 or tile.y < 96, "boss gate approach: %s" % str(tile))
-	assert_eq(bands, {"light": 6, "medium": 6, "edge": 8})
+				if grid.x == 0:
+					assert_gt(Vector2(tile).distance_to(Vector2(zone.entry)), 70.0, "western edge distance: %s" % str(tile))
+				var spawn_pos := WorldSim.tile_center(tile)
+				for type_id: String in types:
+					var config := _registry.get_entry("enemies", type_id)
+					var reach := maxf(float(config["aggro_radius"]), float(config["leash_radius"]))
+					assert_gt(_distance_to_route(spawn_pos, Vector2(0, 48), Vector2(288, 70)), reach, "%s east-west route: %s" % [type_id, str(tile)])
+					assert_gt(_distance_to_route(spawn_pos, Vector2(150, 96), Vector2(177, 128)), reach, "%s boss approach: %s" % [type_id, str(tile)])
+	assert_eq(bands, {"light": 4, "medium": 4, "edge": 12})
 	assert_gt(zone.find_path(zone.entry, Vector2i(5, 58)).size(), 0)
 	assert_gt(zone.find_path(zone.entry, Vector2i(280, 58)).size(), 0)
 	assert_gt(zone.find_path(zone.entry, Vector2i(165, 127)).size(), 0)
@@ -394,8 +407,8 @@ func test_real_floor_hunting_population_spawns_its_configured_mix() -> void:
 	var world := ChunkedWorld.load_file("res://data/zones/floor1/world.json", "res://data/zones/floor1")
 	var sim := WorldSim.new(ChunkedZone.new(world), _registry)
 	var spawned := sim.spawn_zone_enemies()
-	assert_eq(spawned.size(), 62)
+	assert_eq(spawned.size(), 68)
 	assert_eq(_enemy_count(sim, "bog_slime"), 20)
 	assert_eq(_enemy_count(sim, "ash_stalker"), 20)
-	assert_eq(_enemy_count(sim, "cinder_bat"), 22)
+	assert_eq(_enemy_count(sim, "cinder_bat"), 28)
 	assert_eq(sim.spawn_zone_enemies().size(), 0)
