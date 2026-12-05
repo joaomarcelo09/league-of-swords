@@ -3,6 +3,7 @@ extends TileMapLayer
 
 const DEFAULT_TILE_PX: int = 32
 const ATLAS_SOURCE_ID: int = 0
+const HOLE_SOURCE_ID: int = 1
 
 ## Tileset JSON read on first build unless load_tileset() was called (tests may point
 ## this at a user:// file). Atlas, tile coords, fallback and variants all come from it.
@@ -70,7 +71,9 @@ func build(zone: Zone) -> void:
 			var decor_id := zone.decor_at(t)
 			if decor_id.is_empty():
 				continue
-			if tileset.has_decor(decor_id):
+			if decor_id == "guardian_hole":
+				decor_layer.set_cell(t, HOLE_SOURCE_ID, Vector2i.ZERO)
+			elif tileset.has_decor(decor_id):
 				decor_layer.set_cell(t, ATLAS_SOURCE_ID, tileset.decor_coords(decor_id))
 			elif not _warned_decor.has(decor_id):
 				# Unknown decor id: draw nothing (ground tile still shows), warn once.
@@ -118,6 +121,11 @@ func _ensure_tileset() -> void:
 		source.create_tile(c)
 
 	ts.add_source(source, ATLAS_SOURCE_ID)
+	var hole_source := TileSetAtlasSource.new()
+	hole_source.texture = load("res://assets/tiles/guardian_hole.svg")
+	hole_source.texture_region_size = Vector2i(32, 32)
+	hole_source.create_tile(Vector2i.ZERO)
+	ts.add_source(hole_source, HOLE_SOURCE_ID)
 	tile_set = ts
 
 

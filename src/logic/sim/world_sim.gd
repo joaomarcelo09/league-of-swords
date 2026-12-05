@@ -371,7 +371,7 @@ func _spawn_entries(source_zone: Zone, offset: Vector2i, chunk_id: String) -> Ar
 		var is_boss: bool = typeof(s.get("boss", false)) == TYPE_BOOL and bool(s.get("boss", false))
 		if spawn_id == "floor1_ruin_guardian":
 			_ruin_guardian_spawn = {"tile": parse_tile_coord(tile_val) + offset, "chunk": chunk_id}
-			if str(quest_flags.get("diamond_quest", "not_started")) == "completed":
+			if str(quest_flags.get("diamond_quest", "not_started")) == "completed" or _has_ruin_diamond():
 				continue
 		if is_boss and not spawn_id.is_empty() and bosses_defeated.has(spawn_id):
 			continue
@@ -482,8 +482,11 @@ func _has_ruin_diamond() -> bool:
 func _respawn_ruin_guardian() -> void:
 	if str(quest_flags.get("diamond_quest", "not_started")) == "completed":
 		return
-	if _ruin_guardian_spawn.is_empty() or not bosses_defeated.has("floor1_ruin_guardian") or _has_ruin_diamond():
+	if _ruin_guardian_spawn.is_empty() or _has_ruin_diamond():
 		return
+	for entity: Entity in entities.values():
+		if entity.spawn_id == "floor1_ruin_guardian" and not entity.dead:
+			return
 	var tile: Vector2i = _ruin_guardian_spawn["tile"]
 	if not _area_tile_available(tile, 8.0):
 		return

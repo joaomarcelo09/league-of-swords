@@ -16,9 +16,9 @@ func before_each() -> void:
 	db = ItemDB.new(registry)
 	chunked = ChunkedWorld.load_file(DIR + "/world.json", DIR)
 	chunked.update(chunked.map.chunk_to_world(CHUNK, Vector2i(15, 16)))
-	var zone := ChunkedZone.new(chunked)
-	sim = WorldSim.new(zone, registry, Inventory.new(db), db, RandomNumberGenerator.new(), "floor1")
-	player = sim.spawn("player", chunked.map.chunk_to_world(CHUNK, Vector2i(15, 16)), 4.0)
+	var zone := Zone.load_files(DIR + "/guardian_room.map", DIR + "/guardian_room.json")
+	sim = WorldSim.new(zone, registry, Inventory.new(db), db, RandomNumberGenerator.new(), "guardian_room")
+	player = sim.spawn("player", Vector2i(10, 13), 4.0)
 	sim.spawn_zone_enemies()
 
 
@@ -31,24 +31,83 @@ func _guardian() -> Entity:
 
 func test_entrance_and_return_are_reachable_and_unsafe() -> void:
 	var outside := chunked.map.chunk_to_world(CHUNK, Vector2i(15, 16))
-	var inside := chunked.map.chunk_to_world(CHUNK, Vector2i(15, 8))
-	var path := sim.zone.find_path(outside, inside)
-	assert_false(path.is_empty())
-	var through_entrance := false
-	for tile: Vector2i in path:
-		if tile.y == 78 and tile.x >= 238 and tile.x <= 240:
-			through_entrance = true
-	assert_true(through_entrance)
-	assert_false(sim.zone.find_path(inside, outside).is_empty())
-	assert_false(sim.zone.is_safe(inside))
-	assert_true(sim.zone.is_safe(chunked.start_entry()))
-	assert_false(sim.zone.is_walkable(chunked.map.chunk_to_world(CHUNK, Vector2i(8, 8))))
-	var character := CharacterState.new()
-	assert_true(ChunkResume.capture_position(chunked.map, character, Vector2(inside) + Vector2(0.5, 0.5)).get("ok", false))
-	assert_eq(character.chunk, CHUNK)
-	var resumed := ChunkResume.resume(chunked.map, chunked.loader, character)
-	assert_true(resumed.get("ok", false))
-	assert_eq(resumed.get("world_tile"), inside)
+	var entrance := chunked.map.chunk_to_world(CHUNK, Vector2i(15, 14))
+	var field := ChunkedZone.new(chunked)
+	assert_false(field.find_path(outside, entrance).is_empty())
+	assert_false(field.is_safe(entrance))
+	assert_true(field.is_safe(chunked.start_entry()))
+	assert_true(sim.zone.is_walkable(Vector2i(10, 13)))
+	assert_true(sim.zone.is_walkable(Vector2i(10, 14)))
+	assert_false(sim.zone.find_path(Vector2i(10, 13), Vector2i(10, 14)).is_empty())
+
+
+func test_legacy_positions_preserve_safe_tiles_and_relocate_obstructions() -> void:
+	for tile: Vector2i in [Vector2i(15, 8), Vector2i(15, 16)]:
+		var character := CharacterState.new()
+		character.chunk = CHUNK
+		character.position = [float(tile.x) + 0.25, float(tile.y) + 0.75]
+		var resumed := ChunkResume.resume(chunked.map, chunked.loader, character)
+		assert_eq(resumed.get("world_pos"), Vector2(chunked.map.chunk_to_world(CHUNK, tile)) + Vector2(0.25, 0.75))
+	for tile: Vector2i in [Vector2i(14, 13), Vector2i(15, 14)]:
+		var character := CharacterState.new()
+		character.chunk = CHUNK
+		character.position = [tile.x, tile.y]
+		var resumed := ChunkResume.resume(chunked.map, chunked.loader, character)
+		assert_eq(resumed.get("world_tile"), chunked.map.chunk_to_world(CHUNK, Vector2i(15, 16)))
+
+
+func _load_room(stem: String) -> Zone:
+	return Zone.load_files(DIR + "/" + stem + ".map", DIR + "/" + stem + ".json")
+
+
+func test_guardian_door_round_trips_and_interior_save_return() -> void:
+	var session := GameSession.new(ChunkedZone.new(chunked), registry, Inventory.new(db), db)
+	session.zone_loader = Callable(self, "_load_room")
+	var approach := chunked.map.chunk_to_world(CHUNK, Vector2i(15, 16))
+	var entrance := chunked.map.chunk_to_world(CHUNK, Vector2i(15, 14))
+	session.spawn_player(approach)
+	session.spawn_zone_enemies()
+	for entity: Entity in session.world.entities.values():
+		assert_ne(entity.spawn_id, "floor1_ruin_guardian")
+	for crossing in range(2):
+		session.player.pos = WorldSim.tile_center(entrance)
+		var enter := session.check_world_travel(session.player.id)
+		assert_true(enter.get("ok", false), str(enter))
+		assert_eq(session.zone_id, "guardian_room")
+		assert_eq(session.player.tile(), Vector2i(10, 13))
+		assert_false(session.check_world_travel(session.player.id).get("ok", false))
+		var found := 0
+		for entity: Entity in session.world.entities.values():
+			if entity.spawn_id == "floor1_ruin_guardian" and not entity.dead:
+				found += 1
+		assert_eq(found, 1)
+		var character := CharacterState.new()
+		assert_true(ChunkResume.capture_door_return(chunked.map, character, session.active_door).get("ok", false))
+		assert_eq(ChunkResume.resume(chunked.map, chunked.loader, character).get("world_tile"), approach)
+		session.player.pos = WorldSim.tile_center(Vector2i(10, 14))
+		var leave := session.check_world_travel(session.player.id)
+		assert_true(leave.get("ok", false), str(leave))
+		assert_eq(session.player.tile(), approach)
+		assert_false(session.check_world_travel(session.player.id).get("ok", false))
+
+
+func test_diamond_without_defeat_flag_suppresses_then_allows_respawn() -> void:
+	var inventory := Inventory.new(db)
+	var diamond := inventory.create("quest_diamond", "character:1")
+	var world := WorldSim.new(sim.zone, registry, inventory, db, RandomNumberGenerator.new(), "guardian_room")
+	world.spawn("player", Vector2i(10, 13), 4.0)
+	world.spawn_zone_enemies()
+	world.step(world.tick_length)
+	for entity: Entity in world.entities.values():
+		assert_ne(entity.spawn_id, "floor1_ruin_guardian")
+	inventory.transfer(diamond, "consumed")
+	world.step(world.tick_length)
+	world.step(world.tick_length)
+	var count := 0
+	for entity: Entity in world.entities.values():
+		if entity.spawn_id == "floor1_ruin_guardian" and not entity.dead:
+			count += 1
+	assert_eq(count, 1)
 
 
 func test_defeat_awards_diamond_and_world_save_preserves_it() -> void:
@@ -70,7 +129,7 @@ func test_defeat_awards_diamond_and_world_save_preserves_it() -> void:
 	assert_not_null(restored)
 	assert_has(restored.bosses_defeated, "floor1_ruin_guardian")
 	assert_eq(restored.inventory.def_id_of(items[0]), "quest_diamond")
-	var reloaded := WorldSim.new(sim.zone, registry, restored.inventory, db, RandomNumberGenerator.new(), "floor1")
+	var reloaded := WorldSim.new(sim.zone, registry, restored.inventory, db, RandomNumberGenerator.new(), "guardian_room")
 	reloaded.set_bosses_defeated(restored.bosses_defeated)
 	reloaded.spawn("player", player.tile(), 4.0)
 	reloaded.spawn_zone_enemies()
@@ -90,7 +149,7 @@ func test_lost_diamond_allows_guardian_to_return_after_player_leaves() -> void:
 	player.pos = WorldSim.tile_center(guardian.tile())
 	sim.step(sim.tick_length)
 	assert_null(_guardian())
-	player.pos = WorldSim.tile_center(chunked.map.chunk_to_world(CHUNK, Vector2i(15, 25)))
+	player.pos = WorldSim.tile_center(Vector2i(10, 13))
 	sim.step(sim.tick_length)
 	var returned := _guardian()
 	assert_not_null(returned)
@@ -113,6 +172,9 @@ func test_normal_enemy_drops_no_items_and_floor_boss_remains_separate() -> void:
 
 
 func test_mixed_spawn_area_keeps_thirty_second_delay_and_exclusion() -> void:
+	sim = WorldSim.new(ChunkedZone.new(chunked), registry, Inventory.new(db), db, RandomNumberGenerator.new(), "floor1")
+	player = sim.spawn("player", chunked.map.chunk_to_world(CHUNK, Vector2i(15, 16)), 4.0)
+	sim.spawn_zone_enemies()
 	var zone := chunked.zone_for(CHUNK)
 	var area: Dictionary = zone.spawn_areas[0]
 	assert_eq(float(area["respawn_s"]), 30.0)
@@ -183,7 +245,7 @@ func test_merchant_quest_turn_in_equipment_and_reload() -> void:
 	assert_true(restored.inventory.is_consumed(diamond))
 	assert_eq(restored.inventory.get_equipped(owner, "weapon"), sword)
 	assert_eq(restored.inventory.def_id_of(sword), "ruin_sword")
-	var reloaded := WorldSim.new(sim.zone, registry, restored.inventory, db, RandomNumberGenerator.new(), "floor1")
+	var reloaded := WorldSim.new(sim.zone, registry, restored.inventory, db, RandomNumberGenerator.new(), "guardian_room")
 	reloaded.quest_flags = restored.flags
 	reloaded.set_bosses_defeated(restored.bosses_defeated)
 	var loaded_player := reloaded.spawn("player", player.tile(), 4.0)
@@ -215,7 +277,7 @@ func test_death_preserves_quest_and_allows_guardian_retry() -> void:
 	assert_false(sim.inventory.owner_of(diamond).begins_with("character:"))
 	var restored := WorldState.from_dict(state.to_dict(), db)
 	assert_eq(restored.flags.get("diamond_quest"), "seeking")
-	player.pos = WorldSim.tile_center(chunked.map.chunk_to_world(CHUNK, Vector2i(15, 25)))
+	player.pos = WorldSim.tile_center(Vector2i(10, 13))
 	sim.step(sim.tick_length)
 	var returned := _guardian()
 	assert_not_null(returned)
