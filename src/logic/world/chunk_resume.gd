@@ -44,6 +44,12 @@ static func resume(world_map: WorldMap, loader: ChunkLoader, character_state: Ch
 	var offset := world_map.chunk_to_world(chunk, Vector2i.ZERO)
 	var world_pos := Vector2(offset) + local_position
 	var changes := loader.update(world_tile)
+	if chunk == "floor1_x7_y2":
+		var zone := loader.zone_for(chunk)
+		if zone != null and (not zone.is_walkable(local_tile) or not world_map.transition_at(chunk, local_tile).is_empty()):
+			local_tile = Vector2i(15, 16)
+			world_tile = world_map.chunk_to_world(chunk, local_tile)
+			world_pos = Vector2(world_tile) + Vector2(0.5, 0.5)
 	return {
 		"ok": true,
 		"chunked": true,

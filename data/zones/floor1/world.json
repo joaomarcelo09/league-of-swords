@@ -221,6 +221,14 @@
   ],
   "transitions": [
     {
+      "id": "guardian_hole",
+      "kind": "door",
+      "from": {"chunk": "floor1_x7_y2", "tile": [15, 14]},
+      "to": {"zone": "guardian_room", "tile": [10, 13]},
+      "return": {"tile": [10, 14], "chunk": "floor1_x7_y2", "to_tile": [15, 16]},
+      "label": "Guardian Room"
+    },
+    {
       "id": "boss_gate_0",
       "kind": "door",
       "from": {

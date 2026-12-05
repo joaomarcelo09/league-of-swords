@@ -175,6 +175,15 @@ func test_respawn_after_death_far_from_town_starts_in_town() -> void:
 	assert_eq(view.character_state.position, [29.0, 26.0], "the new character is saved at the town entry, chunk-local")
 
 
+func _enter_guardian_room(view: MainView) -> void:
+	var entrance := view.chunked_world.map.chunk_to_world("floor1_x7_y2", Vector2i(15, 14))
+	view.session.update_chunks(entrance)
+	view.player.pos = WorldSim.tile_center(entrance)
+	var travel := view.session.check_world_travel(view.player.id)
+	assert_true(travel.get("ok", false), str(travel))
+	view._handle_travel(travel)
+
+
 func test_replacement_guardian_defeat_persists_and_recovers_after_diamond_loss() -> void:
 	var view := MainView.new()
 	view.save_root = TEST_ROOT
@@ -187,6 +196,7 @@ func test_replacement_guardian_defeat_persists_and_recovers_after_diamond_loss()
 	view.death_screen.start_button.pressed.emit()
 	assert_false(view.death_screen.is_open())
 	assert_has(view.world.bosses_defeated, "floor1_warden")
+	_enter_guardian_room(view)
 	var guardian: Entity = null
 	for entity: Entity in view.world.entities.values():
 		if entity.spawn_id == "floor1_ruin_guardian" and not entity.dead:
@@ -216,6 +226,8 @@ func test_replacement_guardian_defeat_persists_and_recovers_after_diamond_loss()
 	autofree(restored)
 	restored._ready()
 	assert_eq(restored.character_state.id, character_id)
+	assert_eq(restored.player.tile(), restored.chunked_world.map.chunk_to_world("floor1_x7_y2", Vector2i(15, 16)))
+	_enter_guardian_room(restored)
 	assert_has(restored.world_state.bosses_defeated, "floor1_warden")
 	assert_has(restored.world_state.bosses_defeated, "floor1_ruin_guardian")
 	assert_has(restored.inventory.items_of("character:%d" % restored.player.id), diamond)

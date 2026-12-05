@@ -111,8 +111,7 @@ func test_old_strip_chunks_and_dungeon_door_are_gone() -> void:
 		assert_false(world.has_chunk(old_id), "%s must be removed" % old_id)
 	for chunk_id: String in world.chunk_ids():
 		for transition: Dictionary in world.transitions_of(chunk_id):
-			# The boss gate (JGT-122) is the only door; see test_floor1_boss_gate.gd.
-			assert_true(str(transition["id"]).begins_with("boss_gate_"), "only the boss gate is a transition")
+			assert_true(str(transition["id"]).begins_with("boss_gate_") or str(transition["id"]) == "guardian_hole")
 
 
 func test_no_dangling_transition_refs() -> void:
@@ -121,7 +120,7 @@ func test_no_dangling_transition_refs() -> void:
 			var to_chunk := str(transition.get("to_chunk", ""))
 			if to_chunk.is_empty():
 				assert_eq(str(transition["kind"]), "door", "a transition without a chunk target is a zone door")
-				continue  # zone door (boss gate): validated in test_floor1_boss_gate.gd
+				continue
 			assert_true(world.has_chunk(str(transition["from_chunk"])), "transition %s from chunk exists" % transition["id"])
 			assert_true(world.has_chunk(to_chunk), "transition %s targets a known chunk" % transition["id"])
 			assert_true(_walkable(world.chunk_to_world(chunk_id, transition["from_tile"])), "transition %s from tile walkable" % transition["id"])
@@ -236,9 +235,6 @@ func test_city_is_safe_and_plains_are_not() -> void:
 					if type == "town_floor" or type == "road":
 						assert_true(_safe(t), "%s gate opening is safe" % str(t))
 			elif type != "wall" and type != "gate" and type != "gate_post":
-				if world.chunk_id_at_tile(t) == "floor1_x7_y2" and type == "floor":
-					assert_false(_safe(t), "%s in the ruin is not safe" % str(t))
-					continue
 				assert_eq(type, "grass", "%s outside the city is plains" % str(t))
 				assert_false(_safe(t), "%s on the plains is not safe" % str(t))
 
@@ -298,13 +294,15 @@ func test_enemies_spawn_only_on_the_plains() -> void:
 	var total := 0
 	for chunk_id: String in world.chunk_ids():
 		var zone: Zone = zones[chunk_id]
-		for spawn: Dictionary in zone.spawns:
-			total += 1
-			var tile := world.chunk_to_world(chunk_id, _tile(spawn["tile"]))
-			assert_true(_walkable(tile), "spawn %s walkable" % str(tile))
-			assert_false(_safe(tile), "spawn %s outside the safe city" % str(tile))
-			assert_false(_in_circle(tile), "spawn %s outside the city" % str(tile))
-			assert_true((enemies as Dictionary).has(str(spawn["enemy"])), "enemy '%s' is defined" % spawn["enemy"])
+		for area: Dictionary in zone.spawn_areas:
+			for enemy: Variant in area["enemies"]:
+				assert_true((enemies as Dictionary).has(str(enemy)), "enemy '%s' is defined" % enemy)
+			for local_tile: Variant in area["tiles"]:
+				total += 1
+				var tile := world.chunk_to_world(chunk_id, _tile(local_tile))
+				assert_true(_walkable(tile), "spawn %s walkable" % str(tile))
+				assert_false(_safe(tile), "spawn %s outside the safe city" % str(tile))
+				assert_false(_in_circle(tile), "spawn %s outside the city" % str(tile))
 	assert_gte(total, 20, "the plains around the city are populated")
 	var west_corner: Zone = zones[world.chunk_at_cell(Vector2i(0, 0))]
-	assert_gt(west_corner.spawns.size(), 0, "the outer plains chunks have enemies")
+	assert_gt(west_corner.spawn_areas.size(), 0, "the outer plains chunks have enemies")

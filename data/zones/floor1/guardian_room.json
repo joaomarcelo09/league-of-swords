@@ -1,0 +1,29 @@
+{
+  "legend": {
+    "#": {
+      "type": "wall",
+      "walkable": false
+    },
+    ".": {
+      "type": "floor",
+      "walkable": true
+    }
+  },
+  "entry": [
+    10,
+    13
+  ],
+  "npcs": [],
+  "spawns": [
+    {
+      "id": "floor1_ruin_guardian",
+      "enemy": "ruin_guardian",
+      "tile": [
+        10,
+        5
+      ],
+      "boss": true
+    }
+  ],
+  "exits": []
+}

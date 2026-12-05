@@ -1,8 +1,7 @@
 extends GutTest
 ## JGT-122: the Floor 1 boss gate, a 10 tile opening in the south outer wall.
 ## JGT-132 pinned it at its original absolute x=162 (chunk x5) while the map
-## grew east, so its share of the width is no longer 87%. It stays the only
-## transition out of the floor and a door to the dungeon.
+## grew east, so its share of the width is no longer 87%.
 
 const WORLD_PATH := "res://data/zones/floor1/world.json"
 const ZONES_DIR := "res://data/zones/floor1"
@@ -57,10 +56,13 @@ func test_gate_tiles_are_open_and_flanked_by_posts() -> void:
 	assert_eq(row.count("G"), 10)
 
 
-func test_gate_is_the_only_transition_of_the_floor() -> void:
+func test_gate_and_guardian_hole_are_the_floor_transitions() -> void:
 	var count := 0
 	for id: String in _map.chunk_ids():
 		for t: Dictionary in _map.transitions_of(id):
+			if str(t["id"]) == "guardian_hole":
+				assert_eq(id, "floor1_x7_y2")
+				continue
 			count += 1
 			assert_eq(id, GATE_CHUNK)
 			assert_eq(t["kind"], "door")
