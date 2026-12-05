@@ -275,6 +275,25 @@ func test_spawn_area_mixes_types_rejects_tiles_and_repeats_after_delay() -> void
 		assert_eq(_living_enemies(sim).size(), 2)
 
 
+func test_respawned_enemy_awards_xp_again() -> void:
+	var area := _spawn_area()
+	area["enemies"] = ["cinder_bat"]
+	area["tiles"] = [[3, 3]]
+	area["max_population"] = 1
+	var local := _make_zone(OPEN_MAP, {"spawn_areas": [area]})
+	var sim := WorldSim.new(local, _registry)
+	var player := sim.spawn("player", Vector2i(0, 0), 1.0, 100.0)
+	var enemy := sim.spawn_zone_enemies()[0]
+	sim.apply_damage(player.id, enemy, 99999.0)
+	sim.apply_damage(player.id, enemy, 99999.0)
+	assert_eq(player.xp, 10)
+	sim.step(30.0)
+	var replacement := _living_enemies(sim)[0]
+	assert_ne(replacement.id, enemy.id)
+	sim.apply_damage(player.id, replacement, 99999.0)
+	assert_eq(player.xp, 20)
+
+
 func test_spawn_area_waits_for_player_to_leave() -> void:
 	var area := _spawn_area()
 	area["tiles"] = [[1, 1]]

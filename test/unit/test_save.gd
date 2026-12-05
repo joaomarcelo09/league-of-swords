@@ -135,6 +135,28 @@ func test_character_round_trip_equals() -> void:
 	assert_eq(loaded.position, [14.5, 22.0])
 
 
+func test_progression_save_load_and_legacy_stats() -> void:
+	var character := CharacterState.new()
+	character.id = "progression"
+	character.name = "Progression"
+	character.stats = Stats.new(120.0, 12.0, 3.0, 1.5, 1.0, 5.0)
+	character.level = 3
+	character.xp = 40
+	character.zone = "floor1"
+	assert_true(_store.save_character("slot_1", character).get("ok", false))
+	var loaded: CharacterState = _store.load_character("slot_1", character.id).get("value")
+	assert_eq(loaded.level, 3)
+	assert_eq(loaded.xp, 40)
+	assert_eq(loaded.stats.to_dict(), character.stats.to_dict())
+	var legacy := character.to_dict()
+	legacy.erase("chunk")
+	var old_character := CharacterState.from_dict(legacy)
+	assert_not_null(old_character)
+	assert_eq(old_character.level, 3)
+	assert_eq(old_character.xp, 40)
+	assert_eq(old_character.stats.to_dict(), character.stats.to_dict())
+
+
 func test_dead_character_round_trip() -> void:
 	var char_state := CharacterState.new()
 	char_state.id = "fallen_hero"

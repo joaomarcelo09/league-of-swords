@@ -268,6 +268,29 @@ func test_new_character_after_death_starts_in_the_town_chunk() -> void:
 	assert_eq(view.world_state.cemetery[0].get("chunk"), "floor1_x5_y3", "the cemetery entry keeps the death chunk")
 
 
+func test_progression_survives_view_save_reload_and_death() -> void:
+	var root := TEST_ROOT.path_join("progression")
+	var first := _new_view(root, "slot_progression")
+	var enemy := first.world.spawn_enemy("cinder_bat", first.player.tile())
+	first.player.xp = 95
+	first.world.apply_damage(first.player.id, enemy, 9999.0)
+	assert_eq(first.player.level, 2)
+	assert_eq(first.player.xp, 5)
+	var saved_stats := first.player.stats.to_dict()
+	assert_true(first.save_now().get("ok", false))
+	var second := _new_view(root, "slot_progression")
+	assert_eq(second.player.level, 2)
+	assert_eq(second.player.xp, 5)
+	assert_eq(second.player.stats.to_dict(), saved_stats)
+	second.world.apply_damage(0, second.player, 9999.0)
+	second._process(0.016)
+	var loaded: CharacterState = second.save_store.load_character("slot_progression", second.character_state.id).get("value")
+	assert_eq(loaded.status, "dead")
+	assert_eq(loaded.level, 2)
+	assert_eq(loaded.xp, 5)
+	assert_eq(loaded.stats.to_dict(), saved_stats)
+
+
 func test_save_then_reload_resumes_in_the_plains() -> void:
 	var root := TEST_ROOT.path_join("plains_reload")
 	var first := _new_view(root, "slot_plains")

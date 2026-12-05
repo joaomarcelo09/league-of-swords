@@ -1,5 +1,6 @@
 {
   "ash_stalker": {
+    "xp_reward": 15,
     "name": "Ash Stalker",
     "appearance": "ash_stalker",
     "layout": "default",
@@ -21,6 +22,7 @@
     }
   },
   "bog_slime": {
+    "xp_reward": 20,
     "name": "Bog Slime",
     "appearance": "bog_slime",
     "layout": "bog_slime",
@@ -42,6 +44,7 @@
     }
   },
   "cinder_bat": {
+    "xp_reward": 10,
     "name": "Cinder Bat",
     "appearance": "cinder_bat",
     "layout": "cinder_bat",
