@@ -153,6 +153,54 @@ func test_main_view_integration() -> void:
 	_clean_dir(temp_root)
 
 
+func test_new_character_preserves_spawn_delay_after_death() -> void:
+	var temp_root := "user://test_saves/main_view_respawn_%d" % int(Time.get_unix_time_from_system() * 1000.0)
+	_clean_dir(temp_root)
+	var view := MainView.new()
+	view.save_root = temp_root
+	view.save_slot = "respawn_slot"
+	autofree(view)
+	view._ready()
+
+	_zone.spawns.clear()
+	_zone.spawn_areas = [{
+		"id": "test_area",
+		"enemies": ["bog_slime"],
+		"tiles": [[2, 2]],
+		"max_population": 1,
+		"respawn_s": 30.0,
+		"player_exclusion_tiles": 0.0,
+	}]
+	view.chunked_world = null
+	view.zone = _zone
+	view.session = GameSession.new(_zone, view.registry, view.inventory, view.item_db)
+	view.world = view.session.world
+	view.world.spawn_timers = view.world_state.spawn_timers
+	view.player = view.session.spawn_player()
+	var enemies := view.session.spawn_zone_enemies()
+	assert_eq(enemies.size(), 1)
+	view.world.apply_damage(view.player.id, enemies[0], 99999.0)
+	view.world.apply_damage(0, view.player, 99999.0)
+	view._handle_player_death({"type": "death", "target": view.player.id})
+	assert_true(view._death_persisted)
+	view._on_new_character_requested("New Hero")
+
+	assert_eq(view.character_state.name, "New Hero")
+	assert_eq(view.world.spawn_timers["floor1//test_area"][0], 30.0)
+	assert_eq(view.world.spawn_zone_enemies().size(), 0)
+	view.world.step(29.0)
+	assert_gt(view.world_state.spawn_timers["floor1//test_area"][0], 0.0)
+	assert_eq(view.world.spawn_zone_enemies().size(), 0)
+	view.world.step(1.0)
+	var living := 0
+	for entity: Entity in view.world.entities.values():
+		if entity.kind == "enemy" and not entity.dead:
+			living += 1
+	assert_eq(living, 1)
+	assert_almost_eq(float(view.world_state.spawn_timers["floor1//test_area"][0]), 0.0, 0.000001)
+	_clean_dir(temp_root)
+
+
 func _clean_dir(path: String) -> void:
 	if not DirAccess.dir_exists_absolute(path):
 		return

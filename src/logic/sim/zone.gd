@@ -379,7 +379,13 @@ static func load_from_strings(map_text: String, json_data: Variant, map_name: St
 				var cap: Variant = area.get("max_population")
 				var delay: Variant = area.get("respawn_s")
 				var distance: Variant = area.get("player_exclusion_tiles")
-				if not _is_non_empty_string(id) or area_ids.has(str(id)) or not (types is Array) or types.is_empty() or not (tiles is Array) or tiles.is_empty() or not (cap is int or cap is float) or not is_finite(float(cap)) or float(cap) < 1 or floor(float(cap)) != float(cap) or not (delay is int or delay is float) or not is_finite(float(delay)) or float(delay) <= 0 or not (distance is int or distance is float) or not is_finite(float(distance)) or float(distance) < 0:
+				var valid_id := _is_non_empty_string(id) and not area_ids.has(str(id))
+				var valid_types: bool = types is Array and not types.is_empty()
+				var valid_tiles: bool = tiles is Array and not tiles.is_empty()
+				var valid_cap: bool = (cap is int or cap is float) and is_finite(float(cap)) and float(cap) >= 1 and floor(float(cap)) == float(cap)
+				var valid_delay: bool = (delay is int or delay is float) and is_finite(float(delay)) and float(delay) > 0
+				var valid_distance: bool = (distance is int or distance is float) and is_finite(float(distance)) and float(distance) >= 0
+				if not valid_id or not valid_types or not valid_tiles or not valid_cap or not valid_delay or not valid_distance:
 					zone.errors.append("%s: invalid spawn area" % json_name)
 					continue
 				area_ids[str(id)] = true
