@@ -977,7 +977,36 @@ func apply_damage(source_id: int, target: Entity, amount: float) -> void:
 			"target": target.id,
 			"source": source_id,
 		})
+		_award_defeat_xp(source_id, target)
 		_handle_entity_death(target)
+
+
+func _award_defeat_xp(source_id: int, target: Entity) -> void:
+	if target.kind != "enemy" or target.is_boss or registry == null:
+		return
+	var source := get_entity(source_id)
+	if source == null or source.kind != "player" or source.dead or source.stats == null:
+		return
+	if not registry.has_entry("enemies", target.enemy_type_id):
+		return
+	var enemy_data: Dictionary = registry.get_entry("enemies", target.enemy_type_id)
+	var reward := int(enemy_data.get("xp_reward", 0))
+	var progression: Variant = registry.get_balance("progression")
+	if reward <= 0 or not (progression is Dictionary):
+		return
+	var first_xp := int(progression.get("first_level_xp", 0))
+	var increment := int(progression.get("level_xp_increment", 0))
+	if first_xp <= 0 or increment < 0:
+		return
+	source.xp += reward
+	var threshold := first_xp + (source.level - 1) * increment
+	while source.xp >= threshold:
+		source.xp -= threshold
+		source.level += 1
+		source.stats.max_hp += float(progression.get("max_hp_per_level", 0.0))
+		source.stats.atk += float(progression.get("atk_per_level", 0.0))
+		source.stats.defense += float(progression.get("defense_per_level", 0.0))
+		threshold = first_xp + (source.level - 1) * increment
 
 
 func effective_stats(entity: Entity) -> Stats:

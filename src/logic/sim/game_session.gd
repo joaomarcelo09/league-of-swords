@@ -256,6 +256,9 @@ func _spawn_in_zone(new_zone: Zone, spawn_tile: Vector2i, new_zone_id: String) -
 	player = world.spawn("player", spawn_tile, speed, hp, stats)
 	if player != null:
 		player.skills = skills
+		if old_player != null:
+			player.level = old_player.level
+			player.xp = old_player.xp
 	return player
 
 

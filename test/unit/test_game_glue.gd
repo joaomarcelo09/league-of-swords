@@ -57,6 +57,50 @@ func test_ordinary_enemy_does_not_drop_items() -> void:
 		assert_ne(event.get("type"), "loot_drop")
 
 
+func test_enemy_xp_rewards_and_duplicate_deaths() -> void:
+	var session := GameSession.new(_zone, _registry)
+	var player := session.spawn_player()
+	for enemy_type: String in ["cinder_bat", "ash_stalker", "bog_slime"]:
+		var enemy := session.world.spawn_enemy(enemy_type, Vector2i(4, 10))
+		session.world.apply_damage(player.id, enemy, 9999.0)
+		session.world.apply_damage(player.id, enemy, 9999.0)
+		var expected: Dictionary = {"cinder_bat": 10, "ash_stalker": 25, "bog_slime": 45}
+		assert_eq(player.xp, expected[enemy_type])
+	var boss := session.world.spawn_enemy("cinder_bat", Vector2i(4, 10))
+	boss.is_boss = true
+	session.world.apply_damage(player.id, boss, 9999.0)
+	assert_eq(player.xp, 45)
+	var replacement := session.world.spawn_enemy("cinder_bat", Vector2i(4, 10))
+	session.world.apply_damage(player.id, replacement, 9999.0)
+	assert_eq(player.xp, 55)
+
+
+func test_progression_thresholds_and_multiple_levels() -> void:
+	var session := GameSession.new(_zone, _registry)
+	var player := session.spawn_player()
+	var initial := player.stats.duplicate()
+	player.xp = 90
+	var enemy := session.world.spawn_enemy("cinder_bat", Vector2i(4, 10))
+	session.world.apply_damage(player.id, enemy, 9999.0)
+	assert_eq(player.level, 2)
+	assert_eq(player.xp, 0)
+	assert_eq(player.stats.max_hp, initial.max_hp + 10.0)
+	assert_eq(player.stats.atk, initial.atk + 1.0)
+	assert_eq(player.stats.defense, initial.defense + 0.5)
+	_registry.get_entry("enemies", "cinder_bat")["xp_reward"] = 280
+	enemy = session.world.spawn_enemy("cinder_bat", Vector2i(4, 10))
+	session.world.apply_damage(player.id, enemy, 9999.0)
+	assert_eq(player.level, 4)
+	assert_eq(player.xp, 5)
+	assert_eq(player.stats.max_hp, initial.max_hp + 30.0)
+	assert_eq(player.stats.atk, initial.atk + 3.0)
+	assert_eq(player.stats.defense, initial.defense + 1.5)
+	session._spawn_in_zone(_zone, Vector2i(4, 10), "floor1")
+	assert_eq(session.player.level, 4)
+	assert_eq(session.player.xp, 5)
+	assert_eq(session.player.stats.max_hp, initial.max_hp + 30.0)
+
+
 func test_non_enemy_death_player_rolls_no_loot() -> void:
 	var item_db := ItemDB.new(_registry)
 	var inventory := Inventory.new(item_db)

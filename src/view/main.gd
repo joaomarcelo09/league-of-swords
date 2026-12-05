@@ -273,6 +273,10 @@ func _init_game() -> void:
 		player.pos = resume_spawn
 	if character_state != null and character_state.stats != null:
 		player.stats = character_state.stats.duplicate()
+		player.hp = player.stats.max_hp
+	if character_state != null:
+		player.level = character_state.level
+		player.xp = character_state.xp
 	if world_state != null:
 		world.set_bosses_defeated(world_state.bosses_defeated)
 		world.spawn_timers = world_state.spawn_timers
@@ -547,6 +551,7 @@ func _on_event_emitted(ev: Dictionary) -> void:
 
 
 func _persist_player_death(death_event: Dictionary) -> Dictionary:
+	_sync_progression_to_character()
 	# Record the chunk the player died in before the character is written, so
 	# the cemetery entry keeps it.
 	_capture_character_position()
@@ -982,14 +987,22 @@ func _capture_character_position() -> void:
 		character_state.position = [player.pos.x, player.pos.y]
 
 
+func _sync_progression_to_character() -> void:
+	if character_state == null or player == null:
+		return
+	character_state.level = player.level
+	character_state.xp = player.xp
+	if player.stats != null:
+		character_state.stats = player.stats.duplicate()
+
+
 func save_now() -> Dictionary:
 	if save_store == null or world_state == null:
 		return {"ok": false, "error": "MainView is not initialized", "value": null}
 
 	if character_state != null and character_state.status != "dead" and player != null:
 		_capture_character_position()
-		if player.stats != null:
-			character_state.stats = player.stats.duplicate()
+		_sync_progression_to_character()
 		if character_state.zone.is_empty():
 			character_state.zone = "floor1"
 

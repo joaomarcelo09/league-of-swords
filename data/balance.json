@@ -7,6 +7,13 @@
     "atk_scale": 1.0,
     "def_scale": 1.0
   },
+  "progression": {
+    "first_level_xp": 100,
+    "level_xp_increment": 25,
+    "max_hp_per_level": 10.0,
+    "atk_per_level": 1.0,
+    "defense_per_level": 0.5
+  },
   "dash": {
     "distance_tiles": 3.0,
     "duration_s": 0.15,
