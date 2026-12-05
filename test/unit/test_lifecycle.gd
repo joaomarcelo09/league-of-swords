@@ -574,6 +574,36 @@ func test_new_character_save_failures_and_counter_rollback() -> void:
 	assert_eq(disk_world.flags.get("next_character_id"), 11, "Counter on disk must be bumped")
 
 
+func test_reward_equipment_recovers_after_death_save_and_retry() -> void:
+	var world := WorldState.new()
+	world.inventory = Inventory.new(_item_db)
+	world.flags["diamond_quest"] = "completed"
+	var character := CharacterState.new()
+	character.id = "old"
+	character.name = "Old"
+	var old_owner := "character:old"
+	var sword := world.inventory.create("ruin_sword", old_owner)
+	assert_true(world.inventory.equip(old_owner, sword))
+	assert_true(Lifecycle.on_player_death(world, character, "trap", "2026-01-01", _store, "reward").get("ok", false))
+	assert_true(Lifecycle.on_player_death(world, character, "trap", "2026-01-01", _store, "reward").get("ok", false))
+	var loaded: WorldState = _store.load_world("reward", _item_db).get("value")
+	assert_eq(loaded.inventory.get_equipped(old_owner, "weapon"), sword)
+	var failing_store := MockFailingStore.new(TEST_ROOT, _item_db)
+	failing_store.fail_world = true
+	assert_false(Lifecycle.new_character(loaded, "New", {}, null, failing_store, "reward").get("ok", true))
+	assert_eq(loaded.inventory.get_equipped(old_owner, "weapon"), sword)
+	assert_eq(int(loaded.flags.get("pending_ruin_sword", 0)), sword)
+	var result := Lifecycle.new_character(loaded, "New", {}, null, _store, "reward")
+	assert_true(result.get("ok", false))
+	var successor: CharacterState = result.get("value")
+	var owner := "character:" + successor.id
+	var reloaded: WorldState = _store.load_world("reward", _item_db).get("value")
+	assert_eq(reloaded.inventory.get_equipped(owner, "weapon"), sword)
+	assert_almost_eq(reloaded.inventory.equipped_stats(successor.stats, owner).atk, successor.stats.atk + 5.0, 0.001)
+	assert_false(reloaded.flags.has("pending_ruin_sword"))
+	assert_eq(reloaded.flags.get("diamond_quest"), "completed")
+
+
 func test_create_character_instance_method() -> void:
 	var lc := Lifecycle.new(_registry, _store, "slot_inst")
 	var world := WorldState.new()

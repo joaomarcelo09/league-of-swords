@@ -877,7 +877,7 @@ func open_merchant(npc_id: String) -> bool:
 	var npc := world.get_npc(npc_id)
 	if npc.is_empty() or str(npc.get("kind", "")) != "merchant":
 		return false
-	merchant_panel.open_for(npc, inventory, item_db, "character:%d" % player.id)
+	merchant_panel.open_for(npc, inventory, item_db, "character:%d" % player.id, world.quest_flags)
 	return true
 
 

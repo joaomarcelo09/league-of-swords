@@ -28,6 +28,7 @@ var _events: Array[Dictionary] = []
 ## Boss spawn ids already defeated. Callers may assign WorldState.bosses_defeated
 ## (shared by reference) so kills are recorded straight into the save state.
 var bosses_defeated: Array[String] = []
+var quest_flags: Dictionary = {}
 ## Last exit tile each entity stood on (entity id -> Vector2i); cleared when it leaves.
 var _exit_tiles: Dictionary = {}
 ## Last world tile checked for a gate/door transition (entity id -> Vector2i).
@@ -370,6 +371,8 @@ func _spawn_entries(source_zone: Zone, offset: Vector2i, chunk_id: String) -> Ar
 		var is_boss: bool = typeof(s.get("boss", false)) == TYPE_BOOL and bool(s.get("boss", false))
 		if spawn_id == "floor1_ruin_guardian":
 			_ruin_guardian_spawn = {"tile": parse_tile_coord(tile_val) + offset, "chunk": chunk_id}
+			if str(quest_flags.get("diamond_quest", "not_started")) == "completed":
+				continue
 		if is_boss and not spawn_id.is_empty() and bosses_defeated.has(spawn_id):
 			continue
 		var parsed_tile: Variant = parse_tile_coord(tile_val)
@@ -477,6 +480,8 @@ func _has_ruin_diamond() -> bool:
 
 
 func _respawn_ruin_guardian() -> void:
+	if str(quest_flags.get("diamond_quest", "not_started")) == "completed":
+		return
 	if _ruin_guardian_spawn.is_empty() or not bosses_defeated.has("floor1_ruin_guardian") or _has_ruin_diamond():
 		return
 	var tile: Vector2i = _ruin_guardian_spawn["tile"]
@@ -1062,6 +1067,8 @@ func effective_stats(entity: Entity) -> Stats:
 		return null
 
 	var eff := base.duplicate()
+	if entity.kind == "player" and inventory != null:
+		eff = inventory.equipped_stats(eff, "character:%d" % entity.id)
 	for buff: Dictionary in entity.buffs:
 		var expires: float = float(buff.get("expires_tick", 0.0))
 		if float(tick_count) >= expires - 1e-9:
