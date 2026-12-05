@@ -296,7 +296,6 @@ func check_world_transition(entity_id: int) -> Dictionary:
 	if bool(result.get("ok", false)):
 		var is_zone_door := str(result.get("kind", "")) == "door" and not str(result.get("to_zone", "")).is_empty()
 		if is_zone_door:
-			_clear_swing(entity)
 			_travel_tiles[entity_id] = world_tile
 			return result
 		# Gates and doors that target a chunk both move within the chunked floor.
