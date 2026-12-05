@@ -149,6 +149,9 @@ static func on_player_death(
 		var equipped := world.inventory.get_all_equipped(char_owner)
 		for eq_slot in equipped.keys():
 			var eq_uid: int = int(equipped[eq_slot])
+			if world.inventory.def_id_of(eq_uid) == "ruin_sword":
+				world.flags["pending_ruin_sword"] = eq_uid
+				continue
 			var unequip_ok := world.inventory.unequip(char_owner, str(eq_slot))
 			if not unequip_ok:
 				return {
@@ -159,6 +162,8 @@ static func on_player_death(
 
 		var items := world.inventory.items_of(char_owner)
 		for uid: int in items:
+			if uid == int(world.flags.get("pending_ruin_sword", 0)):
+				continue
 			var item_owner := merchant_owner
 			if world.inventory.def_id_of(uid) == "ruin_sword":
 				item_owner = "merchant:floor1_city_merchant"
@@ -283,10 +288,26 @@ static func new_character(
 	cs.zone = char_zone
 	cs.position = pos
 	cs.chunk = chunk
+	var pending_sword := int(world.flags.get("pending_ruin_sword", 0))
+	var previous_owner := ""
+	if pending_sword != 0 and world.inventory != null:
+		previous_owner = world.inventory.owner_of(pending_sword)
+		var new_owner := "character:" + cs.id
+		if not world.inventory.transfer(pending_sword, new_owner) or not world.inventory.equip(new_owner, pending_sword):
+			if world.inventory.owner_of(pending_sword) == new_owner:
+				world.inventory.transfer(pending_sword, previous_owner)
+				world.inventory.equip(previous_owner, pending_sword)
+			if prev_next_id == null:
+				world.flags.erase("next_character_id")
+			else:
+				world.flags["next_character_id"] = prev_next_id
+			return {"ok": false, "error": "Failed to restore reward sword", "value": null}
+		world.flags.erase("pending_ruin_sword")
 
 	if store != null and not slot.is_empty():
 		var save_c := store.save_character(slot, cs)
 		if not save_c.get("ok", false):
+			_restore_pending_sword(world, pending_sword, previous_owner)
 			if prev_next_id == null:
 				world.flags.erase("next_character_id")
 			else:
@@ -295,6 +316,7 @@ static func new_character(
 
 		var save_w := store.save_world(slot, world)
 		if not save_w.get("ok", false):
+			_restore_pending_sword(world, pending_sword, previous_owner)
 			if prev_next_id == null:
 				world.flags.erase("next_character_id")
 			else:
@@ -309,6 +331,14 @@ static func new_character(
 		"error": "",
 		"value": cs
 	}
+
+
+static func _restore_pending_sword(world: WorldState, uid: int, owner: String) -> void:
+	if uid == 0 or owner.is_empty():
+		return
+	world.inventory.transfer(uid, owner)
+	world.inventory.equip(owner, uid)
+	world.flags["pending_ruin_sword"] = uid
 
 
 static func load_playable(store: SaveStore, slot: String, char_id: String, item_db: ItemDB = null) -> Dictionary:
