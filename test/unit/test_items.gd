@@ -27,6 +27,8 @@ func test_real_items_json_loads_and_validates() -> void:
 	assert_has(item_ids, "leather_vest")
 	assert_has(item_ids, "iron_plate")
 	assert_has(item_ids, "healing_draught")
+	assert_has(item_ids, "ruin_sword")
+	assert_eq(ItemDB.validate_item(db.get_item("ruin_sword")).size(), 0)
 	assert_gte(item_ids.size(), 5, "Should have at least 5 items")
 
 	var sword := db.get_item("iron_sword")
@@ -313,6 +315,12 @@ func test_item_db_validation_rejects_malformed_definitions() -> void:
 		"id": "bad_wd", "name": "Bad", "type": "weapon", "floor_tier": 1,
 		"stats": {"weapon_damage": -5.0}
 	}
+	assert_gt(ItemDB.validate_item(bad_weapon_damage).size(), 0)
+	bad_weapon_damage["stats"] = {"atk": 0.0}
+	assert_gt(ItemDB.validate_item(bad_weapon_damage).size(), 0)
+	bad_weapon_damage["stats"] = {"atk": 5.0}
+	assert_eq(ItemDB.validate_item(bad_weapon_damage).size(), 0)
+	bad_weapon_damage["stats"] = {"atk": 5.0, "weapon_damage": -1.0}
 	assert_gt(ItemDB.validate_item(bad_weapon_damage).size(), 0)
 
 	var bad_armor_defense: Dictionary = {

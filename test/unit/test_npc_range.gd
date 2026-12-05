@@ -10,6 +10,20 @@ const LEGEND := {
 const NPC_ID := "test_smith"
 const NPC_TILE := Vector2i(5, 2)
 
+class FailingRewardInventory extends Inventory:
+	var fail_reward := true
+	var fail_diamond_transfer := false
+
+	func create(def_id: String, owner: String) -> int:
+		if def_id == "ruin_sword" and fail_reward:
+			return -1
+		return super.create(def_id, owner)
+
+	func transfer(uid: int, new_owner: String) -> bool:
+		if fail_diamond_transfer and def_id_of(uid) == "quest_diamond" and new_owner == "consumed":
+			return false
+		return super.transfer(uid, new_owner)
+
 var _registry: DataRegistry = null
 var _item_db: ItemDB = null
 var _zone: Zone = null
@@ -255,3 +269,120 @@ func test_hud_opens_merchant_and_closes_out_of_range() -> void:
 	p.pos = Vector2(1.5, 1.5)
 	hud.update_view()
 	assert_false(hud.get_merchant_panel().is_shown(), "walking away closes it")
+
+
+func test_tavi_hand_in_through_input_and_hud() -> void:
+	var zone := Zone.load_from_strings(MAP, {
+		"legend": LEGEND,
+		"entry": [1, 2],
+		"npcs": [{"id": "floor1_city_merchant", "kind": "merchant", "name": "Tavi", "tile": [NPC_TILE.x, NPC_TILE.y]}],
+	})
+	var inv := FailingRewardInventory.new(_item_db)
+	var state := WorldState.new()
+	state.inventory = inv
+	var sim := WorldSim.new(zone, _registry, inv, _item_db)
+	sim.quest_flags = state.flags
+	var p := _player(sim, _center())
+	var owner := "character:%d" % p.id
+	var hud := HUD.new()
+	add_child_autofree(hud)
+	hud.setup(null, sim, p, inv, _item_db, _registry)
+	var main := MainView.new()
+	autofree(main)
+	main.hud = hud
+	var input := PlayerInput.new()
+	add_child_autofree(input)
+	input.setup(p.id, sim, null, _registry)
+	input.npc_interact.connect(main._on_npc_interact)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	input.handle_input(click, _center())
+	var panel := hud.get_merchant_panel()
+	assert_true(panel.is_shown())
+	panel.quest_button.pressed.emit()
+	assert_eq(state.flags.get("diamond_quest"), "seeking")
+	assert_true(panel.quest_button.disabled)
+	panel.quest_button.pressed.emit()
+	assert_eq(inv.items_of(owner).size(), 0)
+	var diamond := inv.create("quest_diamond", owner)
+	panel.close()
+	input.handle_input(click, _center())
+	assert_false(panel.quest_button.disabled)
+	panel.quest_button.pressed.emit()
+	assert_eq(inv.owner_of(diamond), owner)
+	assert_eq(state.flags.get("diamond_quest"), "seeking")
+	assert_eq(inv.items_of(owner).size(), 1)
+	inv.fail_reward = false
+	inv.fail_diamond_transfer = true
+	panel.quest_button.pressed.emit()
+	assert_eq(inv.owner_of(diamond), owner)
+	assert_eq(state.flags.get("diamond_quest"), "seeking")
+	assert_eq(inv.items_of(owner), [diamond])
+	inv.fail_diamond_transfer = false
+	panel.quest_button.pressed.emit()
+	assert_eq(state.flags.get("diamond_quest"), "completed")
+	assert_true(inv.is_consumed(diamond))
+	var items := inv.items_of(owner)
+	assert_eq(items.size(), 1)
+	if items.size() != 1:
+		return
+	var sword := items[0]
+	assert_eq(inv.def_id_of(sword), "ruin_sword")
+	assert_true(inv.equip(owner, sword))
+	assert_almost_eq(inv.equipped_stats(p.stats, owner).atk, p.stats.atk + 5.0, 0.001)
+	panel.close()
+	input.handle_input(click, _center())
+	assert_false(panel.quest_button.visible)
+	panel.quest_button.pressed.emit()
+	var restored := WorldState.from_dict(state.to_dict(), _item_db)
+	assert_eq(restored.flags.get("diamond_quest"), "completed")
+	assert_true(restored.inventory.is_consumed(diamond))
+	assert_eq(restored.inventory.items_of(owner), [sword])
+	assert_eq(restored.inventory.get_equipped(owner, "weapon"), sword)
+	assert_almost_eq(restored.inventory.equipped_stats(p.stats, owner).atk, p.stats.atk + 5.0, 0.001)
+
+
+func test_tavi_hand_in_after_loading_diamond_held_version_one_save() -> void:
+	var zone := Zone.load_from_strings(MAP, {
+		"legend": LEGEND,
+		"entry": [1, 2],
+		"npcs": [{"id": "floor1_city_merchant", "kind": "merchant", "name": "Tavi", "tile": [NPC_TILE.x, NPC_TILE.y]}],
+	})
+	var saved := WorldState.new()
+	saved.inventory = Inventory.new(_item_db)
+	saved.flags["diamond_quest"] = "seeking"
+	saved.bosses_defeated.append("floor1_ruin_guardian")
+	var diamond := saved.inventory.create("quest_diamond", "character:1")
+	var serialized := saved.to_dict()
+	assert_eq(serialized.get("version"), 1)
+	var restored := WorldState.from_dict(serialized, _item_db)
+	var sim := WorldSim.new(zone, _registry, restored.inventory, _item_db)
+	sim.quest_flags = restored.flags
+	var p := _player(sim, _center())
+	var hud := HUD.new()
+	add_child_autofree(hud)
+	hud.setup(null, sim, p, restored.inventory, _item_db, _registry)
+	var main := MainView.new()
+	autofree(main)
+	main.hud = hud
+	var input := PlayerInput.new()
+	add_child_autofree(input)
+	input.setup(p.id, sim, null, _registry)
+	input.npc_interact.connect(main._on_npc_interact)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	input.handle_input(click, _center())
+	var panel := hud.get_merchant_panel()
+	assert_true(panel.is_shown())
+	assert_false(panel.quest_button.disabled)
+	panel.quest_button.pressed.emit()
+	assert_eq(restored.flags.get("diamond_quest"), "completed")
+	assert_true(restored.inventory.is_consumed(diamond))
+	var items := restored.inventory.items_of("character:1")
+	assert_eq(items.size(), 1)
+	if items.size() == 1:
+		assert_eq(restored.inventory.def_id_of(items[0]), "ruin_sword")
+		assert_true(restored.inventory.equip("character:1", items[0]))
+		assert_almost_eq(restored.inventory.equipped_stats(p.stats, "character:1").atk, p.stats.atk + 5.0, 0.001)
