@@ -5,6 +5,7 @@ var width: int = 0
 var height: int = 0
 var entry: Vector2i = Vector2i(-1, -1)
 var spawns: Array[Dictionary] = []
+var spawn_areas: Array[Dictionary] = []
 var exits: Array[Dictionary] = []
 var npcs: Array[Dictionary] = []
 var errors: Array[String] = []
@@ -361,6 +362,38 @@ static func load_from_strings(map_text: String, json_data: Variant, map_name: St
 					elif not zone.is_walkable(st):
 						zone.errors.append("%s: Spawn tile %s is not walkable" % [json_name, str(st)])
 				zone.spawns.append(s_dict)
+
+	if json_dict.has("spawn_areas"):
+		var areas: Variant = json_dict["spawn_areas"]
+		if not (areas is Array):
+			zone.errors.append("%s: spawn_areas must be an array" % json_name)
+		else:
+			var area_ids: Dictionary = {}
+			for area: Variant in areas:
+				if not (area is Dictionary):
+					zone.errors.append("%s: spawn area must be an object" % json_name)
+					continue
+				var id: Variant = area.get("id")
+				var types: Variant = area.get("enemies")
+				var tiles: Variant = area.get("tiles")
+				var cap: Variant = area.get("max_population")
+				var delay: Variant = area.get("respawn_s")
+				var distance: Variant = area.get("player_exclusion_tiles")
+				if not _is_non_empty_string(id) or area_ids.has(str(id)) or not (types is Array) or types.is_empty() or not (tiles is Array) or tiles.is_empty() or not (cap is int or cap is float) or not is_finite(float(cap)) or float(cap) < 1 or floor(float(cap)) != float(cap) or not (delay is int or delay is float) or not is_finite(float(delay)) or float(delay) <= 0 or not (distance is int or distance is float) or not is_finite(float(distance)) or float(distance) < 0:
+					zone.errors.append("%s: invalid spawn area" % json_name)
+					continue
+				area_ids[str(id)] = true
+				var valid := true
+				for enemy: Variant in types:
+					if not _is_non_empty_string(enemy):
+						valid = false
+				for tile: Variant in tiles:
+					if _parse_tile(tile, "spawn area tile", json_name) == null:
+						valid = false
+				if not valid:
+					zone.errors.append("%s: invalid spawn area enemies or tiles" % json_name)
+					continue
+				zone.spawn_areas.append(area.duplicate(true))
 
 	# 5. Validate exits
 	if json_dict.has("exits"):

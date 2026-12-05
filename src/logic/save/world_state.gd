@@ -12,6 +12,7 @@ var bosses_defeated: Array[String] = []
 var cemetery: Array[Dictionary] = []
 var killed_enemies: int = 0
 var flags: Dictionary = {}
+var spawn_timers: Dictionary = {}
 var inventory: Inventory = null
 
 
@@ -38,6 +39,7 @@ func to_dict() -> Dictionary:
 		"cemetery": cemetery_copy,
 		"killed_enemies": killed_enemies,
 		"flags": flags.duplicate(true),
+		"spawn_timers": spawn_timers.duplicate(true),
 		"inventory": inv_dict,
 	}
 
@@ -120,6 +122,16 @@ static func from_dict(dict: Dictionary, item_db: ItemDB = null, out_error: Array
 	if not (dict["inventory"] is Dictionary):
 		return _fail("Invalid 'inventory' type (expected Dictionary)", out_error)
 
+	var timers: Variant = dict.get("spawn_timers", {})
+	if not (timers is Dictionary):
+		return _fail("Invalid spawn_timers", out_error)
+	for key: Variant in timers:
+		if not (key is String) or not (timers[key] is Array):
+			return _fail("Invalid spawn timer entry", out_error)
+		for timer: Variant in timers[key]:
+			if not (timer is int or timer is float) or not is_finite(float(timer)) or float(timer) < 0:
+				return _fail("Invalid spawn timer", out_error)
+
 	var inv := Inventory.from_dict(dict["inventory"] as Dictionary, item_db)
 	if inv == null:
 		return _fail("Failed to parse world inventory", out_error)
@@ -143,6 +155,7 @@ static func from_dict(dict: Dictionary, item_db: ItemDB = null, out_error: Array
 
 	ws.killed_enemies = int(killed_val)
 	ws.flags = (dict["flags"] as Dictionary).duplicate(true)
+	ws.spawn_timers = timers.duplicate(true)
 	ws.inventory = inv
 
 	return ws

@@ -251,6 +251,8 @@ func _spawn_in_zone(new_zone: Zone, spawn_tile: Vector2i, new_zone_id: String) -
 	zone_id = new_zone_id
 	world = WorldSim.new(new_zone, registry, inventory, item_db, rng, new_zone_id)
 	world.set_bosses_defeated(bosses)
+	if old_world != null:
+		world.spawn_timers = old_world.spawn_timers
 	player = world.spawn("player", spawn_tile, speed, hp, stats)
 	if player != null:
 		player.skills = skills

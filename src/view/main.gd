@@ -275,6 +275,7 @@ func _init_game() -> void:
 		player.stats = character_state.stats.duplicate()
 	if world_state != null:
 		world.set_bosses_defeated(world_state.bosses_defeated)
+		world.spawn_timers = world_state.spawn_timers
 	session.spawn_enemies()
 	_sync_items_to_entity()
 

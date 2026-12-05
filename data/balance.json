@@ -1,4 +1,7 @@
 {
+  "spawn": {
+    "player_exclusion_tiles": 4.0
+  },
   "combat": {
     "min_damage": 1.0,
     "atk_scale": 1.0,

@@ -228,3 +228,115 @@ func test_game_session_streams_chunks() -> void:
 	assert_eq(changes["loaded"], ["c"])
 	assert_eq(changes["unloaded"], ["a"])
 	assert_eq(changes["player_chunk"], "c")
+
+
+func _spawn_area() -> Dictionary:
+	return {
+		"id": "field",
+		"enemies": ["bog_slime", "ash_stalker"],
+		"tiles": [[0, 0], [1, 0], [1, 1], [2, 2], [3, 3]],
+		"max_population": 2,
+		"respawn_s": 30.0,
+		"player_exclusion_tiles": 1.5,
+	}
+
+
+func _living_enemies(sim: WorldSim) -> Array[Entity]:
+	var result: Array[Entity] = []
+	for entity: Entity in sim.entities.values():
+		if entity.kind == "enemy" and not entity.dead:
+			result.append(entity)
+	return result
+
+
+func test_spawn_area_mixes_types_rejects_tiles_and_repeats_after_delay() -> void:
+	var area := _spawn_area()
+	area["tiles"].append([4, 4])
+	var local := _make_zone("S#...\n.....\n.....\n.....\n.....", {"spawn_areas": [area]})
+	var sim := WorldSim.new(local, _registry)
+	var player := sim.spawn("player", Vector2i(1, 1), 1.0, 100.0)
+	var initial := sim.spawn_zone_enemies()
+	assert_eq(initial.size(), 2)
+	assert_eq(initial[0].enemy_type_id, "bog_slime")
+	assert_eq(initial[1].enemy_type_id, "ash_stalker")
+	for enemy: Entity in initial:
+		assert_false(local.is_safe(enemy.tile()))
+		assert_true(local.is_walkable(enemy.tile()))
+		assert_gte(enemy.pos.distance_to(player.pos), 1.5)
+	assert_eq(sim.spawn_zone_enemies().size(), 0)
+	player.dead = true
+	for round_index in range(2):
+		var victim := _living_enemies(sim)[0]
+		sim.apply_damage(player.id, victim, 99999.0)
+		assert_eq(_living_enemies(sim).size(), 1)
+		sim.step(29.0)
+		assert_eq(_living_enemies(sim).size(), 1)
+		sim.step(1.0)
+		assert_eq(_living_enemies(sim).size(), 2)
+
+
+func test_spawn_area_waits_for_player_to_leave() -> void:
+	var area := _spawn_area()
+	area["tiles"] = [[1, 1]]
+	area["max_population"] = 1
+	var local := _make_zone(OPEN_MAP, {"spawn_areas": [area]})
+	var sim := WorldSim.new(local, _registry)
+	var player := sim.spawn("player", Vector2i(1, 1), 1.0, 100.0)
+	assert_eq(sim.spawn_zone_enemies().size(), 0)
+	player.pos = Vector2(3.5, 3.5)
+	sim.step(sim.tick_length)
+	assert_eq(_living_enemies(sim).size(), 1)
+
+
+func test_spawn_area_chunk_reload_and_save_preserve_delay() -> void:
+	_zones["a"] = _make_zone(OPEN_MAP, {"spawn_areas": [_spawn_area()]})
+	_zones["b"] = _make_zone(OPEN_MAP)
+	_zones["c"] = _make_zone(OPEN_MAP)
+	var chunks := _make_world(0)
+	var sim := WorldSim.new(ChunkedZone.new(chunks), _registry)
+	var initial := sim.spawn_zone_enemies()
+	assert_eq(initial.size(), 2)
+	sim.apply_damage(0, initial[0], 99999.0)
+	sim.update_chunks(Vector2i(8, 0))
+	sim.step(10.0)
+	sim.update_chunks(Vector2i(0, 0))
+	assert_eq(_living_enemies(sim).size(), 1)
+	var state := WorldState.new()
+	state.inventory = Inventory.new(ItemDB.new(_registry))
+	state.spawn_timers = sim.spawn_timers
+	var loaded := WorldState.from_dict(state.to_dict(), ItemDB.new(_registry))
+	assert_not_null(loaded)
+	var resumed := WorldSim.new(ChunkedZone.new(chunks), _registry)
+	resumed.spawn_timers = loaded.spawn_timers
+	assert_eq(resumed.spawn_zone_enemies().size(), 1)
+	resumed.step(19.0)
+	assert_eq(_living_enemies(resumed).size(), 1)
+	resumed.step(1.0)
+	assert_eq(_living_enemies(resumed).size(), 2)
+
+
+func test_fixed_respawn_and_boss_persistence() -> void:
+	var local := _make_zone(OPEN_MAP, {"spawns": [
+		{"enemy": "bog_slime", "tile": [1, 1], "respawn_s": 30},
+		{"id": "boss", "enemy": "ash_stalker", "tile": [3, 3], "boss": true},
+	]})
+	var sim := WorldSim.new(local, _registry)
+	var spawned := sim.spawn_zone_enemies()
+	assert_eq(spawned.size(), 2)
+	for enemy: Entity in spawned:
+		sim.apply_damage(0, enemy, 99999.0)
+	assert_true(sim.is_boss_defeated("boss"))
+	var resumed := WorldSim.new(local, _registry)
+	resumed.set_bosses_defeated(sim.bosses_defeated)
+	resumed.spawn_timers = sim.spawn_timers.duplicate(true)
+	assert_eq(resumed.spawn_zone_enemies().size(), 0)
+	resumed.step(30.0)
+	assert_eq(_living_enemies(resumed).size(), 1)
+	assert_eq(_living_enemies(resumed)[0].enemy_type_id, "bog_slime")
+
+
+func test_spawn_area_rejects_invalid_definition() -> void:
+	var area := _spawn_area()
+	area["respawn_s"] = -1
+	var local := _make_zone(OPEN_MAP, {"spawn_areas": [area]})
+	assert_false(local.is_valid())

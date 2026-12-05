@@ -42,57 +42,19 @@ func test_zone_spawns_create_enemies_at_right_tiles() -> void:
 		assert_eq(session.world.get_entity(entity.id), entity, "Entity should exist in WorldSim")
 
 
-func test_killing_enemy_with_seeded_rng_and_chance_1_produces_ground_item_and_loot_drop_event() -> void:
+func test_ordinary_enemy_does_not_drop_items() -> void:
 	var item_db := ItemDB.new(_registry)
 	var inventory := Inventory.new(item_db)
-
-	# Register a deterministic loot table with 100% chance for test
 	item_db.register_loot_table("ash_stalker", {
 		"roll_count": 1,
-		"entries": [
-			{"item_id": "healing_draught", "chance": 1.0}
-		]
+		"entries": [{"item_id": "healing_draught", "chance": 1.0}]
 	})
-
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 12345
-
-	var session := GameSession.new(_zone, _registry, inventory, item_db, rng, "floor1")
+	var session := GameSession.new(_zone, _registry, inventory, item_db, RandomNumberGenerator.new(), "floor1")
 	var player := session.spawn_player()
-	var spawn_tile := Vector2i(4, 10)
-	var enemy := session.world.spawn_enemy("ash_stalker", spawn_tile)
-	assert_not_null(enemy, "Enemy should spawn successfully")
-
-	# Kill the enemy
+	var enemy := session.world.spawn_enemy("ash_stalker", Vector2i(4, 10))
 	session.world.apply_damage(player.id, enemy, 9999.0)
-	assert_true(enemy.dead, "Enemy should be dead")
-
-	var events := session.world.drain_events()
-	var death_event: Dictionary = {}
-	var loot_event: Dictionary = {}
-
-	for ev: Dictionary in events:
-		if ev.get("type") == "death" and ev.get("target") == enemy.id:
-			death_event = ev
-		elif ev.get("type") == "loot_drop" and ev.get("entity") == enemy.id:
-			loot_event = ev
-
-	assert_false(death_event.is_empty(), "WorldSim should emit death event for enemy")
-	assert_false(loot_event.is_empty(), "WorldSim should emit loot_drop event when loot dropped")
-
-	assert_eq(loot_event.get("type"), "loot_drop")
-	assert_eq(loot_event.get("entity"), enemy.id)
-	assert_eq(loot_event.get("tile"), spawn_tile)
-	assert_eq(loot_event.get("tick"), death_event.get("tick"))
-
-	var items: Array = loot_event.get("items", [])
-	assert_eq(items.size(), 1, "Should have exactly 1 dropped item UID")
-	var uid: int = int(items[0])
-	assert_gt(uid, 0, "Item UID must be valid positive integer")
-
-	# Verify ownership and definition in inventory
-	assert_eq(inventory.owner_of(uid), "ground:floor1", "Ground item owner should be ground:floor1")
-	assert_eq(inventory.def_id_of(uid), "healing_draught", "Ground item definition should match table")
+	for event: Dictionary in session.world.drain_events():
+		assert_ne(event.get("type"), "loot_drop")
 
 
 func test_non_enemy_death_player_rolls_no_loot() -> void:
@@ -144,6 +106,7 @@ func test_same_seed_gives_same_drops() -> void:
 		# Spawn and kill 5 enemies in sequence
 		for k in range(5):
 			var en := sess.world.spawn_enemy("ash_stalker", Vector2i(4, 10))
+			en.is_boss = true
 			sess.world.apply_damage(p.id, en, 9999.0)
 			var evs := sess.world.drain_events()
 			for ev in evs:
@@ -180,7 +143,7 @@ func test_main_view_integration() -> void:
 	for entity: Entity in view.world.entities.values():
 		if entity.kind == "enemy":
 			enemy_count += 1
-	assert_eq(enemy_count, view.zone.spawns.size(), "MainView should have spawned one enemy per zone spawn")
+	assert_lte(enemy_count, view.zone.spawns.size(), "Nearby fixed spawns may wait for the player to move away")
 
 	# Test stepping
 	var initial_tick: int = view.world.tick_count
@@ -231,3 +194,21 @@ func test_enemy_without_loot_table_produces_no_loot_drop() -> void:
 		if e.get("type") == "loot_drop":
 			loot_events.append(e)
 	assert_eq(loot_events.size(), 0, "No loot_drop event should be emitted for enemy without loot table")
+
+
+func test_boss_loot_remains_available() -> void:
+	var item_db := ItemDB.new(_registry)
+	var inventory := Inventory.new(item_db)
+	item_db.register_loot_table("ash_stalker", {
+		"roll_count": 1,
+		"entries": [{"item_id": "healing_draught", "chance": 1.0}]
+	})
+	var session := GameSession.new(_zone, _registry, inventory, item_db, RandomNumberGenerator.new(), "floor1")
+	var enemy := session.world.spawn_enemy("ash_stalker", Vector2i(4, 10))
+	enemy.is_boss = true
+	session.world.apply_damage(0, enemy, 9999.0)
+	var drops := 0
+	for event: Dictionary in session.world.drain_events():
+		if event.get("type") == "loot_drop":
+			drops += 1
+	assert_eq(drops, 1)
