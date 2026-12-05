@@ -221,6 +221,14 @@
   ],
   "transitions": [
     {
+      "id": "tavi_house_door",
+      "kind": "door",
+      "from": {"chunk": "floor1_x1_y1", "tile": [30, 25]},
+      "to": {"zone": "tavi_house", "tile": [5, 5]},
+      "return": {"tile": [5, 6], "chunk": "floor1_x1_y1", "to_tile": [30, 26]},
+      "label": "Tavi's House"
+    },
+    {
       "id": "guardian_hole",
       "kind": "door",
       "from": {"chunk": "floor1_x7_y2", "tile": [15, 14]},

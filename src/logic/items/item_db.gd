@@ -56,12 +56,16 @@ static func validate_item(dict: Dictionary) -> Array[String]:
 				errors.append("weapon requires 'stats' dictionary")
 			else:
 				var stats_dict: Dictionary = dict["stats"]
-				if not stats_dict.has("weapon_damage") or not (stats_dict["weapon_damage"] is int or stats_dict["weapon_damage"] is float):
-					errors.append("weapon stats missing 'weapon_damage'")
-				else:
+				if stats_dict.has("weapon_damage") and (stats_dict["weapon_damage"] is int or stats_dict["weapon_damage"] is float):
 					var wd := float(stats_dict["weapon_damage"])
 					if not is_finite(wd) or wd <= 0.0:
 						errors.append("weapon 'weapon_damage' must be > 0.0")
+				else:
+					var atk: Variant = stats_dict.get("atk")
+					if stats_dict.has("weapon_damage") or not (atk is int or atk is float):
+						errors.append("weapon stats require positive 'weapon_damage' or 'atk'")
+					elif not is_finite(float(atk)) or float(atk) <= 0.0:
+						errors.append("weapon 'atk' must be > 0.0")
 		"armor":
 			if not dict.has("stats") or not (dict["stats"] is Dictionary):
 				errors.append("armor requires 'stats' dictionary")
