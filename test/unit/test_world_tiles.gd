@@ -131,6 +131,23 @@ func test_house_parts_are_defined() -> void:
 	assert_eq(ts.decor_coords("house_b_door"), Vector2i(1, 6))
 
 
+func test_house_doors_have_wider_taller_centered_openings() -> void:
+	var ts := _tileset()
+	var img := _atlas_image()
+	if img == null:
+		return
+	for decor_id: String in ["house_a_door", "house_b_door"]:
+		var origin := ts.decor_coords(decor_id) * TILE_PX
+		var frame := img.get_pixel(origin.x + 6, origin.y + 3)
+		for x: int in range(6, 26):
+			assert_eq(img.get_pixel(origin.x + x, origin.y + 3), frame, "%s has a 20-pixel lintel" % decor_id)
+		for y: int in range(3, 29):
+			assert_eq(img.get_pixel(origin.x + 6, origin.y + y), frame, "%s has a left jamb" % decor_id)
+			assert_eq(img.get_pixel(origin.x + 25, origin.y + y), frame, "%s has a right jamb" % decor_id)
+		assert_ne(img.get_pixel(origin.x + 24, origin.y + 10), frame, "%s opening reaches the right jamb" % decor_id)
+		assert_eq(img.get_pixel(origin.x + 16, origin.y + 29), Color8(180, 174, 160), "%s keeps its centered threshold" % decor_id)
+
+
 func test_ground_and_decor_cells_do_not_overlap() -> void:
 	var ts := _tileset()
 	var ground: Dictionary = {}

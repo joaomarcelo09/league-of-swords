@@ -728,14 +728,14 @@ def draw_house_door(cv: Canvas, ox: int, oy: int, rng: random.Random, palette: d
     pal = palette
     _house_wall_base(cv, ox, oy, pal, rng)
     frame = pal["timber_dark"]
-    cv.rect(ox + 9, oy + 6, 14, 25, frame)
-    cv.rect(ox + 10, oy + 7, 12, 24, HOUSE_GLOW)
-    cv.rect(ox + 10, oy + 7, 12, 5, HOUSE_GLASS_LIGHT)
+    cv.rect(ox + 6, oy + 3, 20, 28, frame)
+    cv.rect(ox + 7, oy + 4, 18, 27, HOUSE_GLOW)
+    cv.rect(ox + 7, oy + 4, 18, 5, HOUSE_GLASS_LIGHT)
     # Door leaf swung to the left, planks and knob.
-    cv.rect(ox + 10, oy + 7, 3, 24, rgba(120, 76, 40))
-    cv.rect(ox + 12, oy + 7, 1, 24, rgba(88, 54, 30))
-    cv.rect(ox + 15, oy + 7, 1, 24, rgba(88, 54, 30))
-    cv.set(ox + 18, oy + 18, rgba(232, 190, 82))
+    cv.rect(ox + 7, oy + 4, 4, 27, rgba(120, 76, 40))
+    cv.rect(ox + 10, oy + 4, 1, 27, rgba(88, 54, 30))
+    cv.rect(ox + 14, oy + 4, 1, 27, rgba(88, 54, 30))
+    cv.set(ox + 19, oy + 18, rgba(232, 190, 82))
     cv.rect(ox + 7, oy + 29, 19, 3, rgba(148, 142, 130))
     cv.rect(ox + 7, oy + 29, 19, 1, rgba(180, 174, 160))
     _house_clear_corners(cv, ox, oy)
