@@ -14,6 +14,9 @@ var chunked_world: ChunkedWorld = null
 var _entity_chunks: Dictionary = {}
 ## Chunks whose zone spawns are already live in this world.
 var _spawned_chunks: Dictionary = {}
+var spawn_timers: Dictionary = {}
+var _areas: Dictionary = {}
+var _area_entities: Dictionary = {}
 var _tick_len: float = 0.0
 var tick_length: float:
 	get:
@@ -346,8 +349,19 @@ func _spawn_entries(source_zone: Zone, offset: Vector2i, chunk_id: String) -> Ar
 	var spawned: Array[Entity] = []
 	if source_zone == null:
 		return spawned
-	for s: Dictionary in source_zone.spawns:
+	for area: Dictionary in source_zone.spawn_areas:
+		_register_spawn_area(area, offset, chunk_id)
+	for spawn_index in range(source_zone.spawns.size()):
+		var s: Dictionary = source_zone.spawns[spawn_index]
 		var enemy_type: String = str(s.get("enemy", s.get("enemy_type_id", s.get("type", ""))))
+		if enemy_type.is_empty() or s.get("tile") == null:
+			continue
+		if not bool(s.get("boss", false)) and (s.get("respawn_s") is int or s.get("respawn_s") is float) and float(s["respawn_s"]) > 0.0:
+			var exclusion := 0.0
+			if registry != null:
+				exclusion = float(registry.get_balance("spawn.player_exclusion_tiles", 0.0))
+			_register_spawn_area({"id": "fixed:%d" % spawn_index, "enemies": [enemy_type], "tiles": [s.get("tile")], "max_population": 1, "respawn_s": s["respawn_s"], "player_exclusion_tiles": exclusion}, offset, chunk_id)
+			continue
 		var tile_val: Variant = s.get("tile")
 		if enemy_type.is_empty() or tile_val == null:
 			continue
@@ -366,6 +380,7 @@ func _spawn_entries(source_zone: Zone, offset: Vector2i, chunk_id: String) -> Ar
 			if not chunk_id.is_empty():
 				_entity_chunks[entity.id] = chunk_id
 			spawned.append(entity)
+	spawned.append_array(_update_spawn_areas())
 	return spawned
 
 
@@ -378,7 +393,72 @@ func _drop_chunk_entities(chunk_id: String) -> void:
 	for entity_id: int in to_drop:
 		entities.erase(entity_id)
 		_entity_chunks.erase(entity_id)
+	for id: int in to_drop:
+		_area_entities.erase(id)
+	for key: Variant in _areas.keys():
+		if _areas[key]["chunk"] == chunk_id:
+			_areas.erase(key)
 	_spawned_chunks.erase(chunk_id)
+
+
+func _register_spawn_area(area: Dictionary, offset: Vector2i, chunk_id: String) -> void:
+	var key := "%s/%s/%s" % [zone_id, chunk_id, str(area["id"])]
+	_areas[key] = {"data": area, "offset": offset, "chunk": chunk_id}
+	if not spawn_timers.has(key):
+		spawn_timers[key] = []
+	var timers: Array = spawn_timers[key]
+	while timers.size() < int(area["max_population"]):
+		timers.append(0.0)
+
+
+func _update_spawn_areas() -> Array[Entity]:
+	var spawned: Array[Entity] = []
+	for key: String in _areas:
+		var record: Dictionary = _areas[key]
+		var area: Dictionary = record["data"]
+		var timers: Array = spawn_timers[key]
+		for i in range(int(area["max_population"])):
+			if float(timers[i]) > 0.000001 or _area_slot_alive(key, i):
+				continue
+			var tiles: Array = area["tiles"]
+			for n in range(tiles.size()):
+				var parsed: Variant = parse_tile_coord(tiles[(i + n) % tiles.size()])
+				if parsed == null:
+					continue
+				var offset: Vector2i = record["offset"]
+				var tile: Vector2i = parsed + offset
+				if not _area_tile_available(tile, float(area["player_exclusion_tiles"])):
+					continue
+				var types: Array = area["enemies"]
+				var enemy := spawn_enemy(str(types[i % types.size()]), tile)
+				if enemy != null:
+					_area_entities[enemy.id] = {"key": key, "index": i, "delay": area["respawn_s"]}
+					if not str(record["chunk"]).is_empty():
+						_entity_chunks[enemy.id] = record["chunk"]
+					spawned.append(enemy)
+				break
+	return spawned
+
+
+func _area_slot_alive(key: String, index: int) -> bool:
+	for slot: Dictionary in _area_entities.values():
+		if slot["key"] == key and int(slot["index"]) == index:
+			return true
+	return false
+
+
+func _area_tile_available(tile: Vector2i, distance: float) -> bool:
+	if zone == null or not zone.is_walkable(tile) or zone.is_safe(tile):
+		return false
+	var pos := tile_center(tile)
+	for entity: Entity in entities.values():
+		if entity.dead:
+			continue
+		if entity.kind == "player" and entity.pos.distance_to(pos) < distance:
+			return false
+		if entity.tile() == tile:
+			return false
+	return true
 
 
 func spawn_enemies() -> Array[Entity]:
@@ -554,7 +634,12 @@ func _tick() -> void:
 		if entity == null or entity.dead:
 			continue
 		_apply_command(entity, cmd)
+	for key: Variant in spawn_timers:
+		var timers: Array = spawn_timers[key]
+		for i in range(timers.size()):
+			timers[i] = maxf(0.0, float(timers[i]) - _tick_len)
 	_update_entities()
+	_update_spawn_areas()
 	_check_player_exits()
 
 
@@ -1286,6 +1371,11 @@ func _resolve_cast_skill(entity: Entity, cmd: Commands.CastSkill, skill: Diction
 
 
 func _handle_entity_death(dead_entity: Entity) -> void:
+	if _area_entities.has(dead_entity.id):
+		var slot: Dictionary = _area_entities[dead_entity.id]
+		var timers: Array = spawn_timers[slot["key"]]
+		timers[int(slot["index"])] = float(slot["delay"])
+		_area_entities.erase(dead_entity.id)
 	dead_entity.command = null
 	dead_entity.path.clear()
 	dead_entity.path_index = 0
@@ -1306,7 +1396,7 @@ func _handle_entity_death(dead_entity: Entity) -> void:
 		})
 
 	# Roll loot for enemy death
-	if dead_entity.kind == "enemy" and inventory != null and rng != null and item_db != null:
+	if dead_entity.kind == "enemy" and dead_entity.is_boss and inventory != null and rng != null and item_db != null:
 		if not dead_entity.enemy_type_id.is_empty() and item_db.has_loot_table(dead_entity.enemy_type_id):
 			var tile := Vector2i(int(floor(dead_entity.pos.x)), int(floor(dead_entity.pos.y)))
 			var eff_zone := zone_id if not zone_id.is_empty() else "floor1"

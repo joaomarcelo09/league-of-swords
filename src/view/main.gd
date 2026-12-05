@@ -275,6 +275,7 @@ func _init_game() -> void:
 		player.stats = character_state.stats.duplicate()
 	if world_state != null:
 		world.set_bosses_defeated(world_state.bosses_defeated)
+		world.spawn_timers = world_state.spawn_timers
 	session.spawn_enemies()
 	_sync_items_to_entity()
 
@@ -682,6 +683,8 @@ func _respawn_new_character() -> void:
 
 	var player_speed: float = float(registry.get_balance("player.move_speed_tiles_per_s", 4.0))
 	player = session.spawn_player(zone.entry, player_speed)
+	if world_state != null:
+		world.spawn_timers = world_state.spawn_timers
 	session.spawn_enemies()
 	_sync_items_to_entity()
 	player_animator.reset(player.pos)

@@ -16,21 +16,15 @@
   },
   "entry": [16, 16],
   "npcs": [],
-  "spawns": [
+  "spawns": [],
+  "spawn_areas": [
     {
-      "enemy": "bog_slime",
-      "tile": [21, 4],
-      "respawn_s": 30
-    },
-    {
-      "enemy": "bog_slime",
-      "tile": [23, 21],
-      "respawn_s": 30
-    },
-    {
-      "enemy": "ash_stalker",
-      "tile": [7, 28],
-      "respawn_s": 30
+      "id": "western_fields",
+      "enemies": ["bog_slime", "ash_stalker"],
+      "tiles": [[21, 4], [23, 21], [7, 28], [14, 12], [25, 26], [9, 8]],
+      "max_population": 3,
+      "respawn_s": 30,
+      "player_exclusion_tiles": 4
     }
   ],
   "exits": []
