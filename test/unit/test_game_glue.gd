@@ -181,6 +181,24 @@ func test_main_view_integration() -> void:
 	assert_not_null(view.player, "MainView must spawn player")
 	assert_not_null(view.player_input, "MainView must create PlayerInput")
 	assert_true(view.player_input.attack_mode_changed.is_connected(view._on_attack_mode_changed), "MainView must connect to attack_mode_changed")
+	assert_true(view.chunk_views.has("floor1_x7_y2"), "startup loads the guardian entrance chunk")
+	if view.chunk_views.has("floor1_x7_y2"):
+		var chunk_view: ZoneView = view.chunk_views["floor1_x7_y2"]
+		var ground := chunk_view.tile_set.get_source(ZoneView.ATLAS_SOURCE_ID) as TileSetAtlasSource
+		var hole := chunk_view.tile_set.get_source(ZoneView.HOLE_SOURCE_ID) as TileSetAtlasSource
+		assert_not_null(hole.texture)
+		assert_eq(hole.texture.get_size(), Vector2(32, 32))
+		assert_true(hole.has_tile(Vector2i.ZERO))
+		for coord: Vector2i in chunk_view.tileset.all_coords():
+			assert_true(ground.has_tile(coord), "ground atlas contains %s" % str(coord))
+		var entrances := 0
+		for cell: Vector2i in chunk_view.decor_layer.get_used_cells():
+			if chunk_view.current_zone.decor_at(cell) == "guardian_hole":
+				entrances += 1
+				assert_eq(chunk_view.decor_layer.get_cell_source_id(cell), ZoneView.HOLE_SOURCE_ID)
+				assert_eq(chunk_view.decor_layer.get_cell_atlas_coords(cell), Vector2i.ZERO)
+				assert_true(ground.has_tile(chunk_view.get_cell_atlas_coords(cell)))
+		assert_eq(entrances, 1)
 
 	# Check that zone enemies were spawned in world
 	var enemy_count := 0
