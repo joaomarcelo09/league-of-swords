@@ -117,6 +117,7 @@ func reset_design() -> void:
 	slash_until = -1.0
 	cue_until = -1.0
 	hurt_until = -1.0
+	_set_skill_cue(false)
 	seen_strikes.clear()
 	for effect: Dictionary in extra_slashes:
 		(effect["sprite"] as Sprite2D).queue_free()
@@ -162,6 +163,7 @@ func sync_player(entity: Entity, world: WorldSim, events: Array[Dictionary], del
 	slash.visible = false
 	var action := "idle"
 	var frame := int(floor(idle_time / 0.24)) % 5
+	var skill_cue := false
 	if entity.walking_tick == world.tick_count:
 		facing = AnimState.dir_for_vector(entity.facing_dir, facing)
 		action = "walk"
@@ -176,12 +178,21 @@ func sync_player(entity: Entity, world: WorldSim, events: Array[Dictionary], del
 			action = "recovery"
 			frame = mini(int(floor((elapsed - 0.45) / (0.2 / 3.0))), 2)
 	elif now < cue_until:
-		action = "attack"
-		frame = 1
+		action = "idle"
+		frame = 0
+		skill_cue = true
 	elif now < hurt_until:
 		action = "recovery"
 		frame = 0
+	_set_skill_cue(skill_cue)
 	_draw_pose(action, facing, frame)
+
+
+func _set_skill_cue(active: bool) -> void:
+	var tint := Color(0.55, 0.85, 1.0) if active else Color.WHITE
+	for sprite in [body, sword, grip]:
+		if sprite != null:
+			sprite.modulate = tint
 
 
 func _draw_pose(action: String, direction: String, frame: int) -> void:

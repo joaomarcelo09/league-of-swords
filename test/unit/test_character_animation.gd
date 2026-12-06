@@ -424,15 +424,28 @@ func test_player_design_reactions_do_not_override_swing_or_death() -> void:
 	design.sync_player(player, world, events, 0.0)
 	assert_eq(design.current_anim, "attack")
 	assert_eq(design.current_frame, 0)
+	assert_eq(design.body.modulate, Color.WHITE)
 	player.swing_phase = ""
 	design.sync_player(player, world, [], 0.0)
-	assert_eq(design.current_frame, 1)
+	assert_eq(design.current_anim, "idle")
+	assert_eq(design.current_frame, 0)
+	assert_eq(design.body.modulate, Color(0.55, 0.85, 1.0))
+	assert_eq(design.sword.modulate, design.body.modulate)
 	var dash: Array[Dictionary] = [{"type": "dash", "entity": 1, "tick": 1}]
 	design.sync_player(player, world, dash, 0.0)
 	assert_eq(design.current_anim, "recovery")
-	player.dead = true
+	assert_eq(design.body.modulate, Color.WHITE)
 	design.sync_player(player, world, events, 0.0)
+	assert_eq(design.body.modulate, Color(0.55, 0.85, 1.0))
+	world.tick_count = 10
+	design.sync_player(player, world, [], 0.0)
+	assert_eq(design.body.modulate, Color.WHITE)
+	var skill: Array[Dictionary] = [{"type": "skill_cast", "source": 1, "tick": 10}]
+	design.sync_player(player, world, skill, 0.0)
+	player.dead = true
+	design.sync_player(player, world, skill, 0.0)
 	assert_eq(design.current_anim, "death")
+	assert_eq(design.body.modulate, Color.WHITE)
 	assert_eq(design.extra_slashes.size(), 0)
 
 
