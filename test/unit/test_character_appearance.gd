@@ -237,7 +237,7 @@ func test_main_view_player_is_layered_sprite() -> void:
 	add_child(view)
 	assert_not_null(view.player_marker, "PlayerMarker exists")
 	assert_not_null(view.player_sprite, "player drawn by LayeredSprite")
-	assert_eq(view.player_sprite_source, CharacterAppearance.SOURCE_PLACEHOLDER)
+	assert_eq(view.player_sprite_source, "player_design")
 	assert_eq(view.player_sprite.get_parent(), view.player_marker)
 	assert_eq(view.player_sprite.current_anim, "idle", "player starts idle")
 	assert_not_null(view.player_marker.get_node_or_null("PlayerHPBar"), "HP bar still attached")
@@ -255,3 +255,25 @@ func _remove_tree(path: String) -> void:
 	for f in dir.get_files():
 		dir.remove(f)
 	DirAccess.remove_absolute(path)
+
+
+func test_player_design_clears_effects_for_travel_and_respawn() -> void:
+	var view := MainView.new()
+	var save_root := "user://test_saves/jgt166_%d" % int(Time.get_unix_time_from_system() * 1000.0)
+	view.save_root = save_root
+	view.save_slot = "jgt166_slot"
+	add_child(view)
+	var design = view.player_sprite
+	var strike: Array[Dictionary] = [{"type": "swing_strike", "entity": view.player.id, "swing_id": 10, "tick": view.world.tick_count, "facing": "left"}]
+	design.sync_player(view.player, view.world, strike, 0.0)
+	assert_eq(design.extra_slashes.size(), 1)
+	view._handle_travel({"kind": "none"})
+	assert_eq(design.extra_slashes.size(), 0)
+	design.sync_player(view.player, view.world, strike, 0.0)
+	assert_eq(design.extra_slashes.size(), 1)
+	view._respawn_new_character()
+	assert_eq(design.extra_slashes.size(), 0)
+	assert_eq(view.player.swing_phase, "")
+	remove_child(view)
+	view.free()
+	_remove_tree(save_root)

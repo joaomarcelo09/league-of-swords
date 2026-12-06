@@ -1,0 +1,221 @@
+extends LayeredSprite
+
+const LOCOMOTION_PATH := "res://assets/characters/player_design/locomotion/frames.json"
+const ACTION_PATH := "res://assets/characters/player_design/action/frames.json"
+const DIRECTIONS := {"up": "north", "down": "south", "right": "east", "left": "west"}
+
+var data: Dictionary = {}
+var textures: Dictionary = {}
+var body: Sprite2D
+var sword: Sprite2D
+var grip: Sprite2D
+var slash: Sprite2D
+var idle_time: float = 0.0
+var facing: String = "down"
+var last_strike_id: int = 0
+var slash_until: float = -1.0
+var cue_until: float = -1.0
+var hurt_until: float = -1.0
+var seen_strikes: Dictionary = {}
+var extra_slashes: Array[Dictionary] = []
+var ground_anchor: Vector2 = Vector2(32, 60)
+var weapon_pivot: Vector2 = Vector2(32, 35)
+
+
+func _init() -> void:
+	super("")
+
+
+func setup(locomotion_path: String = LOCOMOTION_PATH, action_path: String = ACTION_PATH) -> bool:
+	var locomotion := CharacterAppearance.load_json(locomotion_path)
+	var actions := CharacterAppearance.load_json(action_path)
+	if locomotion.is_empty() or actions.is_empty():
+		return false
+	var anchor: Variant = locomotion.get("ground_anchor")
+	var pivot: Variant = actions.get("weapon_pivot")
+	if not (anchor is Array) or anchor.size() != 2 or actions.get("ground_anchor") != anchor:
+		return false
+	if not (pivot is Array) or pivot.size() != 2:
+		return false
+	ground_anchor = Vector2(float(anchor[0]), float(anchor[1]))
+	weapon_pivot = Vector2(float(pivot[0]), float(pivot[1]))
+	data = {"idle": {}, "walk": {}, "attack": {}, "recovery": {}, "death": {}, "slash": {}}
+	for direction: String in DIRECTIONS.values():
+		for action: String in data:
+			var source: Dictionary = locomotion if action == "idle" or action == "walk" else actions
+			var dirs: Variant = source.get("directions", {})
+			if not (dirs is Dictionary) or not (dirs.get(direction) is Dictionary):
+				return false
+			var direction_data: Dictionary = dirs[direction]
+			var entry_value: Variant = direction_data.get(action)
+			if not (entry_value is Dictionary):
+				return false
+			var entry: Dictionary = entry_value
+			var path := str(entry.get("image", "")) if action == "slash" else str(entry.get("sheet", ""))
+			if path.is_empty() or not _load_texture(path):
+				return false
+			if action != "slash":
+				var count := int(entry.get("frame_count", 0))
+				var frames: Variant = entry.get("frames", [])
+				var counts := {"idle": 5, "walk": 8, "attack": 6, "recovery": 3, "death": 1}
+				if not (frames is Array) or count != counts[action] or frames.size() != count:
+					return false
+				if textures[path].get_size() != Vector2(count * 64, 64):
+					return false
+				for pose: Variant in frames:
+					if not _valid_pose(pose):
+						return false
+			elif textures[path].get_size() != Vector2(64, 64):
+				return false
+			data[action][direction] = entry
+	for key in ["weapon", "grip_mask"]:
+		var path := str(actions.get(key, ""))
+		if path.is_empty() or not _load_texture(path):
+			return false
+	data["weapon"] = str(actions["weapon"])
+	data["grip_mask"] = str(actions["grip_mask"])
+	body = _make_sprite("Body")
+	sword = _make_sprite("Sword")
+	grip = _make_sprite("Grip")
+	slash = _make_sprite("Slash")
+	sword.texture = textures[data["weapon"]]
+	grip.texture = textures[data["grip_mask"]]
+	layout = {"hp_bar_y_offset": -64.0}
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_draw_pose("idle", facing, 0)
+	return true
+
+
+func _valid_pose(pose: Variant) -> bool:
+	if not (pose is Dictionary):
+		return false
+	var hand: Variant = pose.get("grip")
+	var order: Variant = pose.get("order")
+	if not (hand is Array) or hand.size() != 2 or not (order is Array):
+		return false
+	return order.has("body") and order.has("sword") and pose.has("rotation_degrees") and pose.has("visibility")
+
+
+func _load_texture(path: String) -> bool:
+	var image := CharacterAppearance.load_image("res://" + path)
+	if image == null:
+		return false
+	textures[path] = ImageTexture.create_from_image(image)
+	return true
+
+
+func _make_sprite(node_name: String) -> Sprite2D:
+	var node := Sprite2D.new()
+	node.name = node_name
+	node.centered = false
+	add_child(node)
+	return node
+
+
+func reset_design() -> void:
+	last_strike_id = 0
+	slash_until = -1.0
+	cue_until = -1.0
+	hurt_until = -1.0
+	_set_skill_cue(false)
+	seen_strikes.clear()
+	for effect: Dictionary in extra_slashes:
+		(effect["sprite"] as Sprite2D).queue_free()
+	extra_slashes.clear()
+	if slash != null:
+		slash.visible = false
+
+
+func sync_player(entity: Entity, world: WorldSim, events: Array[Dictionary], delta: float) -> void:
+	if entity == null or world == null:
+		return
+	idle_time += maxf(delta, 0.0)
+	var now := float(world.tick_count) * world.tick_length + world._accumulator
+	if entity.dead:
+		reset_design()
+		_draw_pose("death", facing, 0)
+		return
+	for effect: Dictionary in extra_slashes.duplicate():
+		if now >= float(effect["until"]):
+			(effect["sprite"] as Sprite2D).queue_free()
+			extra_slashes.erase(effect)
+	for event: Dictionary in events:
+		var event_type := str(event.get("type", ""))
+		var event_time := float(event.get("tick", world.tick_count)) * world.tick_length
+		if event_type == "swing_strike" and int(event.get("entity", -1)) == entity.id:
+			var strike_id := int(event.get("swing_id", 0))
+			if strike_id > 0 and not seen_strikes.has(strike_id):
+				seen_strikes[strike_id] = true
+				last_strike_id = maxi(last_strike_id, strike_id)
+				var direction := str(event.get("facing", facing))
+				var slash_data: Dictionary = data["slash"][DIRECTIONS.get(direction, "south")]
+				var effect_sprite := _make_sprite("Strike%d" % strike_id)
+				effect_sprite.texture = textures[str(slash_data["image"])]
+				effect_sprite.position = -ground_anchor
+				extra_slashes.append({"sprite": effect_sprite, "until": now + 0.075})
+				slash_until = now + 0.075
+		if event_type == "skill_cast" and int(event.get("source", -1)) == entity.id:
+			cue_until = maxf(cue_until, event_time + 0.12)
+		if event_type == "damage" and int(event.get("target", -1)) == entity.id:
+			hurt_until = maxf(hurt_until, event_time + 0.12)
+		if event_type == "dash" and int(event.get("entity", -1)) == entity.id:
+			cue_until = -1.0
+	slash.visible = false
+	var action := "idle"
+	var frame := int(floor(idle_time / 0.24)) % 5
+	var skill_cue := false
+	if entity.walking_tick == world.tick_count:
+		facing = AnimState.dir_for_vector(entity.facing_dir, facing)
+		action = "walk"
+		frame = int(floor(fposmod(entity.walking_distance, 3.2) / 0.4)) % 8
+	if not entity.swing_phase.is_empty():
+		facing = entity.swing_facing
+		var elapsed := maxf(now - float(entity.swing_start_tick) * world.tick_length, 0.0)
+		if elapsed < 0.45:
+			action = "attack"
+			frame = mini(int(floor(elapsed / 0.075)), 5)
+		elif elapsed < 0.65:
+			action = "recovery"
+			frame = mini(int(floor((elapsed - 0.45) / (0.2 / 3.0))), 2)
+	elif now < cue_until:
+		action = "idle"
+		frame = 0
+		skill_cue = true
+	elif now < hurt_until:
+		action = "recovery"
+		frame = 0
+	_set_skill_cue(skill_cue)
+	_draw_pose(action, facing, frame)
+
+
+func _set_skill_cue(active: bool) -> void:
+	var tint := Color(0.55, 0.85, 1.0) if active else Color.WHITE
+	for sprite in [body, sword, grip]:
+		if sprite != null:
+			sprite.modulate = tint
+
+
+func _draw_pose(action: String, direction: String, frame: int) -> void:
+	var entry: Dictionary = data[action][DIRECTIONS.get(direction, "south")]
+	var pose: Dictionary = entry["frames"][frame]
+	body.texture = textures[str(entry["sheet"])]
+	body.region_enabled = true
+	body.region_rect = Rect2(frame * 64, 0, 64, 64)
+	body.position = -ground_anchor
+	var hand: Array = pose["grip"]
+	var position_at_grip := Vector2(float(hand[0]), float(hand[1])) - ground_anchor
+	sword.position = position_at_grip
+	sword.offset = -weapon_pivot
+	sword.rotation_degrees = float(pose["rotation_degrees"])
+	grip.position = position_at_grip
+	grip.offset = -weapon_pivot
+	grip.rotation_degrees = sword.rotation_degrees
+	var order: Array = pose["order"]
+	if order.find("sword") < order.find("body"):
+		move_child(sword, 0)
+	else:
+		move_child(body, 0)
+	grip.visible = order.has("grip")
+	current_anim = action
+	current_dir = direction
+	current_frame = frame

@@ -14,6 +14,7 @@ const DEFAULT_SAVE_SLOT: String = "slot_1"
 const DEFAULT_PLAYER_NAME: String = "Hero"
 const APPEARANCES_PATH: String = "res://data/appearances.json"
 const PLAYER_APPEARANCE_ID: String = "player_default"
+const PlayerDesignSprite = preload("res://src/view/player_design_sprite.gd")
 
 @export var zone_map_path: String = ZONE_MAP_PATH
 @export var zone_json_path: String = ZONE_JSON_PATH
@@ -426,6 +427,8 @@ func _update_chunks() -> void:
 ## Reacts to a gate/door travel resolved by the session. A gate only changes the
 ## loaded chunks; a door switches the whole zone, so every view is rebound.
 func _handle_travel(travel: Dictionary) -> void:
+	if player_sprite is PlayerDesignSprite:
+		player_sprite.reset_design()
 	if bool(travel.get("zone_changed", false)):
 		_rebuild_after_zone_change()
 		return
@@ -452,6 +455,8 @@ func _rebuild_after_zone_change() -> void:
 	_create_npc_views(true)
 
 	player_animator.reset(player.pos, true)
+	if player_sprite is PlayerDesignSprite:
+		player_sprite.reset_design()
 	if player_input != null:
 		player_input.process_mode = Node.PROCESS_MODE_INHERIT
 		player_input.setup(player.id, world, zone_view, registry)
@@ -706,6 +711,8 @@ func _respawn_new_character() -> void:
 	session.spawn_enemies()
 	_sync_items_to_entity()
 	player_animator.reset(player.pos)
+	if player_sprite is PlayerDesignSprite:
+		player_sprite.reset_design()
 
 	if player_input != null:
 		player_input.process_mode = Node.PROCESS_MODE_INHERIT
@@ -759,6 +766,11 @@ func _create_player_marker() -> void:
 
 	var marker := Node2D.new()
 	marker.name = "PlayerMarker"
+	var shadow := Polygon2D.new()
+	shadow.name = "Shadow"
+	shadow.polygon = PackedVector2Array([Vector2(-12, 0), Vector2(-8, -3), Vector2(8, -3), Vector2(12, 0), Vector2(8, 3), Vector2(-8, 3)])
+	shadow.color = Color(0.0, 0.0, 0.0, 0.3)
+	marker.add_child(shadow)
 
 	var sprite := _build_player_sprite()
 	if sprite != null:
@@ -778,6 +790,13 @@ func _create_player_marker() -> void:
 
 ## Returns a LayeredSprite for the player appearance, or null if no art could be loaded.
 func _build_player_sprite() -> LayeredSprite:
+	var redesigned := PlayerDesignSprite.new()
+	if redesigned.setup():
+		redesigned.name = "PlayerSprite"
+		player_sprite_source = "player_design"
+		return redesigned
+	redesigned.free()
+	push_warning("MainView: player design incomplete; using legacy player appearance")
 	var appearances := CharacterAppearance.load_json(APPEARANCES_PATH)
 	var entry := CharacterAppearance.get_appearance(appearances, PLAYER_APPEARANCE_ID)
 	if entry.is_empty():
@@ -951,7 +970,9 @@ func _update_views() -> void:
 	var player_hit := _player_was_damaged(events)
 	if player_hit:
 		_play_player_hit_feedback()
-	if player_sprite != null:
+	if player_sprite is PlayerDesignSprite:
+		player_sprite.sync_player(player, world, events, get_process_delta_time())
+	elif player_sprite != null:
 		var now_tick: int = world.tick_count if world != null else 0
 		if player_hit:
 			player_animator.trigger_hurt(player_sprite, now_tick, world.tick_length if world != null else 0.0)
