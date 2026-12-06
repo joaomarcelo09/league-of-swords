@@ -17,6 +17,8 @@ var path_index: int = 0
 var path_goal: Vector2 = Vector2.INF
 ## Last non-zero movement direction (unit vector); see facing_octant().
 var facing_dir: Vector2 = Vector2.ZERO
+var walking_distance: float = 0.0
+var walking_tick: int = -1
 var command: Commands.Command = null
 var attack_ready_tick: float = 0.0
 var swing_id: int = 0

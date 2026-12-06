@@ -890,3 +890,34 @@ func test_far_from_origin_dash_and_move_duration_ticks() -> void:
 		"Player should arrive at move destination %s, got %s" % [str(expected_move_dest), str(player.pos)]
 	)
 
+
+
+func test_player_design_walk_phase_ignores_blocked_and_moving_dash() -> void:
+	for tile in [Vector2i(2, 1), Vector2i(4, 1)]:
+		var sim := WorldSim.new(_zone, _registry)
+		var player := sim.spawn("player", tile, 4.0)
+		player.walking_distance = 1.2
+		var design = autofree(load("res://src/view/player_design_sprite.gd").new())
+		assert_true(design.setup())
+		sim.submit(Commands.dash(player.id, Vector2.RIGHT))
+		for i in range(10):
+			sim.step(sim.tick_length)
+			design.sync_player(player, sim, sim.drain_events(), sim.tick_length)
+			assert_eq(player.walking_distance, 1.2)
+			assert_ne(design.current_anim, "walk")
+
+
+func test_player_design_corner_block_keeps_walk_phase() -> void:
+	var map := "#####\n#.#.#\n##..#\n#...#\n#####"
+	var zone := Zone.load_from_strings(map, {"entry": [1, 1], "legend": {"#": {"walkable": false}, ".": {"walkable": true}}})
+	var sim := WorldSim.new(zone, _registry)
+	var player := sim.spawn("player", Vector2i(1, 1), 4.0)
+	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
+	assert_true(design.setup())
+	sim.submit(Commands.dash(player.id, Vector2(1, 1)))
+	for i in range(10):
+		sim.step(sim.tick_length)
+		design.sync_player(player, sim, sim.drain_events(), sim.tick_length)
+	assert_eq(player.tile(), Vector2i(1, 1))
+	assert_eq(player.walking_distance, 0.0)
+	assert_eq(design.current_anim, "idle")

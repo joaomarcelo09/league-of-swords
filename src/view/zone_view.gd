@@ -4,7 +4,7 @@ extends TileMapLayer
 const DEFAULT_TILE_PX: int = 32
 const ATLAS_SOURCE_ID: int = 0
 const RUIN_SOURCE_ID: int = 1
-const RUIN_TEXTURE: Texture2D = preload("res://assets/tiles/guardian_ruin.svg")
+const RUIN_TEXTURE_PATH: String = "res://assets/tiles/guardian_ruin.svg"
 const RUIN_LAYER_NAMES := ["Foundation", "Shadow", "Stairs", "Walls", "Pillars", "Decoration"]
 
 ## Tileset JSON read on first build unless load_tileset() was called (tests may point
@@ -144,7 +144,7 @@ func _ensure_tileset() -> void:
 
 	ts.add_source(source, ATLAS_SOURCE_ID)
 	var ruin_source := TileSetAtlasSource.new()
-	ruin_source.texture = RUIN_TEXTURE
+	ruin_source.texture = load(RUIN_TEXTURE_PATH) as Texture2D
 	ruin_source.texture_region_size = Vector2i(32, 32)
 	for y in range(18):
 		for x in range(3):

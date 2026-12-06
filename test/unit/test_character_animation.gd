@@ -278,3 +278,219 @@ func test_entity_view_notify_attack_accepts_windup() -> void:
 	assert_eq(view._pending_attack_seconds, 0.8)
 	view.notify_attack(Vector2.RIGHT, -1.0)
 	assert_eq(view._pending_attack_seconds, 0.0)
+
+
+func test_player_design_frames_and_weapon_attachment() -> void:
+	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
+	assert_true(design.setup())
+	for direction in ["up", "down", "left", "right"]:
+		for action in ["idle", "walk", "attack", "recovery", "death"]:
+			var name: String = design.DIRECTIONS[direction]
+			var entry: Dictionary = design.data[action][name]
+			for frame in range(int(entry["frame_count"])):
+				design._draw_pose(action, direction, frame)
+				var pose: Dictionary = entry["frames"][frame]
+				assert_eq(design.body.region_rect.position.x, float(frame * 64))
+				assert_eq(design.sword.position, Vector2(pose["grip"][0] - 32, pose["grip"][1] - 60))
+				assert_eq(design.sword.rotation_degrees, float(pose["rotation_degrees"]))
+				assert_eq(design.grip.visible, pose["order"].has("grip"))
+				assert_eq(design.sword.get_index() < design.body.get_index(), pose["order"].find("sword") < pose["order"].find("body"))
+
+
+func test_player_design_timeline_and_cancellation() -> void:
+	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
+	assert_true(design.setup())
+	var world := WorldSim.new(null, null)
+	var player := Entity.new()
+	player.id = 1
+	player.swing_phase = "attacking"
+	player.swing_facing = "left"
+	player.swing_start_tick = 0
+	world.tick_count = 3
+	design.sync_player(player, world, [], 0.0)
+	assert_eq(design.current_anim, "attack")
+	assert_eq(design.current_dir, "left")
+	world.tick_count = 14
+	design.sync_player(player, world, [], 0.0)
+	assert_eq(design.current_anim, "recovery")
+	player.swing_phase = ""
+	design.sync_player(player, world, [], 0.0)
+	assert_eq(design.current_anim, "idle")
+	assert_eq(design.current_dir, "left")
+	player.dead = true
+	design.sync_player(player, world, [], 0.0)
+	assert_eq(design.current_anim, "death")
+
+
+func test_player_design_walk_phase_and_strike_deduplication() -> void:
+	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
+	assert_true(design.setup())
+	var world := WorldSim.new(null, null)
+	var player := Entity.new()
+	player.id = 1
+	world.tick_count = 10
+	player.walking_tick = 10
+	player.walking_distance = 1.2
+	player.facing_dir = Vector2(1, 1)
+	design.sync_player(player, world, [], 0.0)
+	assert_eq(design.current_anim, "walk")
+	assert_eq(design.current_dir, "right")
+	var frame: int = design.current_frame
+	player.facing_dir = Vector2(-1, -1)
+	design.sync_player(player, world, [], 0.0)
+	assert_eq(design.current_frame, frame)
+	assert_eq(design.current_dir, "left")
+	world.tick_count = 11
+	design.sync_player(player, world, [], 0.0)
+	assert_eq(design.current_anim, "idle")
+	assert_eq(design.current_dir, "left")
+	var strike: Dictionary = {"type": "swing_strike", "entity": 1, "swing_id": 7, "tick": 11, "facing": "left", "hit": false}
+	design.sync_player(player, world, [strike, strike], 0.0)
+	assert_gt(design.extra_slashes.size(), 0)
+	var deadline: float = design.slash_until
+	design.sync_player(player, world, [strike], 0.0)
+	assert_eq(design.slash_until, deadline)
+	design.reset_design()
+	assert_eq(design.extra_slashes.size(), 0)
+
+
+func test_player_design_samples_exact_attack_timeline() -> void:
+	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
+	assert_true(design.setup())
+	var world := WorldSim.new(null, null)
+	var player := Entity.new()
+	player.swing_phase = "attacking"
+	player.swing_facing = "up"
+	player.swing_start_tick = 0
+	for sample in [[0.0, "attack", 0], [0.149, "attack", 1], [0.15, "attack", 2], [0.449, "attack", 5], [0.45, "recovery", 0], [0.649, "recovery", 2]]:
+		world._accumulator = sample[0]
+		design.sync_player(player, world, [], 0.0)
+		assert_eq(design.current_anim, sample[1])
+		assert_eq(design.current_frame, sample[2])
+		assert_eq(design.current_dir, "up")
+
+
+func test_player_design_sparse_strike_and_death_clear() -> void:
+	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
+	assert_true(design.setup())
+	var world := WorldSim.new(null, null)
+	var player := Entity.new()
+	player.id = 1
+	world.tick_count = 30
+	var old_strike: Dictionary = {"type": "swing_strike", "entity": 1, "swing_id": 1, "tick": 1, "facing": "right"}
+	var new_strike: Dictionary = {"type": "swing_strike", "entity": 1, "swing_id": 2, "tick": 30, "facing": "left"}
+	design.sync_player(player, world, [old_strike, new_strike], 0.0)
+	assert_eq(design.last_strike_id, 2)
+	assert_gt(design.extra_slashes.size(), 0)
+	player.dead = true
+	design.sync_player(player, world, [], 0.0)
+	assert_eq(design.extra_slashes.size(), 0)
+	assert_eq(design.current_anim, "death")
+
+
+func test_player_design_octant_boundaries_and_stillness() -> void:
+	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
+	assert_true(design.setup())
+	var world := WorldSim.new(null, null)
+	var player := Entity.new()
+	world.tick_count = 1
+	player.walking_tick = 1
+	var cases := [[22.4, "right"], [22.6, "right"], [67.4, "right"], [67.6, "down"], [112.4, "down"], [112.6, "left"], [157.4, "left"], [157.6, "left"], [202.4, "left"], [202.6, "left"], [247.4, "left"], [247.6, "up"], [292.4, "up"], [292.6, "right"], [337.4, "right"], [337.6, "right"]]
+	for sample in cases:
+		player.facing_dir = Vector2.RIGHT.rotated(deg_to_rad(sample[0]))
+		design.sync_player(player, world, [], 0.0)
+		assert_eq(design.current_dir, sample[1])
+	var last_dir: String = design.current_dir
+	world.tick_count += 1
+	design.idle_time = 0.001
+	for i in range(5):
+		design.sync_player(player, world, [], 0.24)
+		assert_eq(design.current_anim, "idle")
+		assert_eq(design.current_dir, last_dir)
+		assert_eq(design.current_frame, (i + 1) % 5)
+
+
+func test_player_design_reactions_do_not_override_swing_or_death() -> void:
+	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
+	assert_true(design.setup())
+	var world := WorldSim.new(null, null)
+	var player := Entity.new()
+	player.id = 1
+	world.tick_count = 1
+	player.swing_phase = "attacking"
+	player.swing_start_tick = 1
+	player.swing_facing = "right"
+	var events: Array[Dictionary] = [{"type": "damage", "target": 1, "tick": 1}, {"type": "skill_cast", "source": 1, "tick": 1}]
+	design.sync_player(player, world, events, 0.0)
+	assert_eq(design.current_anim, "attack")
+	assert_eq(design.current_frame, 0)
+	player.swing_phase = ""
+	design.sync_player(player, world, [], 0.0)
+	assert_eq(design.current_frame, 1)
+	var dash: Array[Dictionary] = [{"type": "dash", "entity": 1, "tick": 1}]
+	design.sync_player(player, world, dash, 0.0)
+	assert_eq(design.current_anim, "recovery")
+	player.dead = true
+	design.sync_player(player, world, events, 0.0)
+	assert_eq(design.current_anim, "death")
+	assert_eq(design.extra_slashes.size(), 0)
+
+
+func test_player_design_tracks_walking_distance_around_obstacles() -> void:
+	var map := "#####\n#...#\n#...#\n#...#\n#####"
+	var legend := {"entry": [2, 2], "legend": {"#": {"walkable": false}, ".": {"walkable": true}}}
+	var world := WorldSim.new(Zone.load_from_strings(map, legend), null)
+	var player := world.spawn("player", Vector2i(2, 2), 4.0)
+	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
+	assert_true(design.setup())
+	world.submit(Commands.move_to(player.id, Vector2i(3, 2)))
+	world.step(world.tick_length)
+	var walked := player.walking_distance
+	assert_gt(walked, 0.0)
+	design.sync_player(player, world, [], 0.0)
+	assert_eq(design.current_anim, "walk")
+	player.path.clear()
+	player.path.append(Vector2i(4, 2))
+	player.path_index = 0
+	player.path_goal = Vector2.INF
+	world.step(world.tick_length)
+	design.sync_player(player, world, [], 0.0)
+	assert_eq(player.walking_distance, walked)
+	assert_eq(design.current_anim, "idle")
+	player.pos = Vector2(1.5, 1.5)
+	world.step(world.tick_length)
+	design.sync_player(player, world, [], 0.0)
+	assert_eq(player.walking_distance, walked)
+	assert_eq(design.current_anim, "idle")
+
+
+func test_player_design_batched_distinct_strikes_and_reset() -> void:
+	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
+	assert_true(design.setup())
+	var world := WorldSim.new(null, null)
+	var player := Entity.new()
+	player.id = 1
+	world.tick_count = 100
+	var events: Array[Dictionary] = [
+		{"type": "swing_strike", "entity": 1, "swing_id": 3, "tick": 1, "facing": "left", "hit": false},
+		{"type": "swing_strike", "entity": 1, "swing_id": 4, "tick": 2, "facing": "up", "hit": true},
+	]
+	design.sync_player(player, world, events, 0.0)
+	assert_eq(design.extra_slashes.size(), 2)
+	design.sync_player(player, world, events, 0.0)
+	assert_eq(design.extra_slashes.size(), 2)
+	design.reset_design()
+	assert_eq(design.extra_slashes.size(), 0)
+	assert_true(design.seen_strikes.is_empty())
+
+
+func test_player_design_rejects_incomplete_frames() -> void:
+	var path := "user://jgt166_incomplete.json"
+	var metadata := CharacterAppearance.load_json("res://assets/characters/player_design/locomotion/frames.json")
+	metadata["directions"]["west"]["walk"]["frames"].pop_back()
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(metadata))
+	file.close()
+	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
+	assert_false(design.setup(path))
+	DirAccess.remove_absolute(path)

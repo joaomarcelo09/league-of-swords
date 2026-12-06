@@ -107,3 +107,19 @@ func test_view_layer_still_holds_effect_containers() -> void:
 	assert_eq(layer.floating_texts_root.get_parent(), layer)
 	assert_eq(layer.telegraphs_root.z_index, 0, "telegraphs stay under sprites")
 	assert_eq(layer.floating_texts_root.z_index, 10, "floating texts stay above sprites")
+
+
+func test_player_design_children_share_actor_sort_depth() -> void:
+	var root := _make_entities_root()
+	var marker := Node2D.new()
+	root.add_child(marker)
+	var design = load("res://src/view/player_design_sprite.gd").new()
+	marker.add_child(design)
+	assert_true(design.setup())
+	for direction in ["up", "down", "left", "right"]:
+		for action in ["idle", "walk", "attack", "recovery", "death"]:
+			design._draw_pose(action, direction, 0)
+			for child in [design.body, design.sword, design.grip]:
+				assert_eq(child.z_index, 0)
+				assert_eq(child.get_parent(), design)
+	assert_eq(marker.get_parent(), root)

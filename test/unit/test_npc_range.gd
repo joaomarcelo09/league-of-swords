@@ -386,3 +386,26 @@ func test_tavi_hand_in_after_loading_diamond_held_version_one_save() -> void:
 		assert_eq(restored.inventory.def_id_of(items[0]), "ruin_sword")
 		assert_true(restored.inventory.equip("character:1", items[0]))
 		assert_almost_eq(restored.inventory.equipped_stats(p.stats, "character:1").atk, p.stats.atk + 5.0, 0.001)
+
+
+func test_overlapping_player_npc_and_enemy_keep_input_priority() -> void:
+	var sim := _sim()
+	var player := _player(sim, _center())
+	var enemy := sim.spawn("enemy", NPC_TILE, 0.0)
+	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
+	assert_true(design.setup())
+	design.sync_player(player, sim, [], 0.0)
+	var input := PlayerInput.new()
+	add_child_autofree(input)
+	input.setup(player.id, sim, null, _registry)
+	watch_signals(input)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	assert_null(input.handle_input(click, _center()))
+	assert_signal_emitted_with_parameters(input, "npc_interact", [NPC_ID])
+	input.attack_target_mode = true
+	var command := input.handle_input(click, _center())
+	assert_true(command is Commands.AttackTarget)
+	assert_eq((command as Commands.AttackTarget).target_id, enemy.id)
+	assert_eq(player.pos, _center())
