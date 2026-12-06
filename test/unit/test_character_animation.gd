@@ -507,3 +507,28 @@ func test_player_design_rejects_incomplete_frames() -> void:
 	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
 	assert_false(design.setup(path))
 	DirAccess.remove_absolute(path)
+
+
+func test_player_design_reaction_reuse_in_every_direction() -> void:
+	for direction in ["up", "down", "left", "right"]:
+		var design = autofree(load("res://src/view/player_design_sprite.gd").new())
+		assert_true(design.setup())
+		var world := WorldSim.new(null, null)
+		var player := Entity.new()
+		player.id = 1
+		design.facing = direction
+		var damage: Array[Dictionary] = [{"type": "damage", "target": 1, "tick": 0}]
+		design.sync_player(player, world, damage, 0.0)
+		assert_eq(design.current_anim, "recovery")
+		assert_eq(design.current_frame, 0)
+		assert_eq(design.current_dir, direction)
+		var skill: Array[Dictionary] = [{"type": "skill_cast", "source": 1, "tick": 0}]
+		design.sync_player(player, world, skill, 0.0)
+		assert_eq(design.current_anim, "idle")
+		assert_eq(design.current_frame, 0)
+		assert_eq(design.body.modulate, Color(0.55, 0.85, 1.0))
+		player.dead = true
+		design.sync_player(player, world, [], 0.0)
+		assert_eq(design.current_anim, "death")
+		assert_eq(design.current_frame, 0)
+		assert_eq(design.current_dir, direction)

@@ -116,3 +116,35 @@ func test_each_action_grip_has_a_hand_in_the_body_art() -> void:
 						if pixel.a > 0.0 and pixel.r > 0.47 and pixel.r > pixel.g * 1.25 and pixel.g > pixel.b * 1.12:
 							has_hand = true
 				assert_true(has_hand, direction + " " + action + " frame " + str(index) + " needs a hand at its grip")
+
+
+func test_staged_action_set_matches_standing_and_idle() -> void:
+	for direction in ["north", "south", "east", "west"]:
+		var standing := Image.load_from_file("res://docs/img/jgt-167/standing/" + direction + ".png")
+		var idle := Image.load_from_file("res://docs/img/jgt-168/idle/" + direction + ".png")
+		var recovery := Image.load_from_file("res://docs/img/jgt-169/recovery/" + direction + ".png")
+		if standing == null or idle == null or recovery == null:
+			fail_test("Staged standing, idle and recovery images must load")
+			continue
+		assert_eq(recovery.get_region(Rect2i(128, 0, 64, 64)).get_data(), standing.get_data())
+		assert_eq(idle.get_region(Rect2i(0, 0, 64, 64)).get_data(), standing.get_data())
+		for action in ["attack", "recovery", "death"]:
+			var count := 1
+			if action == "attack":
+				count = 6
+			elif action == "recovery":
+				count = 3
+			var sheet := Image.load_from_file("res://docs/img/jgt-169/" + action + "/" + direction + ".png")
+			if sheet == null:
+				fail_test("Staged action image must load")
+				continue
+			assert_eq(sheet.get_size(), Vector2i(64 * count, 64))
+			for index in range(count):
+				assert_false(sheet.get_region(Rect2i(index * 64, 0, 64, 60)).is_invisible())
+				assert_true(sheet.get_region(Rect2i(index * 64, 60, 64, 4)).is_invisible())
+				var hard_edges := true
+				for y in range(64):
+					for x in range(64):
+						var alpha := sheet.get_pixel(index * 64 + x, y).a
+						hard_edges = hard_edges and (alpha == 0.0 or alpha == 1.0)
+				assert_true(hard_edges, direction + " " + action + " has hard alpha edges")
