@@ -64,6 +64,13 @@ def walk(standing, direction, index):
     draw.rectangle((18, 40, 46, 59), fill=(0, 0, 0, 0))
     a, b = POSES[index]
     if direction in ('east', 'west'):
+        if index >= 4:
+            a, b = (
+                ((-4, 0), (4, 0)),
+                ((-2, 2), (4, 0)),
+                ((0, 4), (4, 0)),
+                ((2, 2), (-1, 0)),
+            )[index - 4]
         sign = -1 if direction == 'west' else 1
         legs = [(32, 32 + b[0] * sign, b[1], False),
                 (32, 32 + a[0] * sign, a[1], True)]
