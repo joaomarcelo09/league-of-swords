@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>JGT-173 locomotion review</title>
+<style>
+body { background: #292b32; color: #eee; font-family: sans-serif; margin: 24px; }
+section { display: flex; flex-wrap: wrap; gap: 20px; margin: 20px 0 36px; }
+figure { margin: 0; }
+figcaption { margin-bottom: 8px; }
+img { image-rendering: pixelated; background: #c8bead; }
+</style>
+</head>
+<body>
+<h1>JGT-173 timed locomotion review</h1>
+<p>Review each loop, start and stop, and quick turn at both sizes. In side views, planted feet should move backward relative to the body while lifted feet swing forward. Inspect the right-hand grip, clipped sword tip, free-arm swing and shoulder joins in every direction; the south-facing right hand is on screen left. The user accepted this timed visual preview; these assets remain staged and are not active at runtime.</p>
+<div id="reviews"></div>
+<script>
+const reviews = document.querySelector('#reviews');
+for (const action of ['idle', 'walk', 'start-stop']) {
+  const heading = document.createElement('h2');
+  heading.textContent = action;
+  reviews.append(heading);
+  const section = document.createElement('section');
+  for (const direction of ['south', 'north', 'east', 'west']) {
+    for (const size of ['game', 'enlarged']) {
+      const figure = document.createElement('figure');
+      const caption = document.createElement('figcaption');
+      caption.textContent = `${direction} ${size}`;
+      const image = document.createElement('img');
+      image.src = `${direction}-${action}-${size}.gif`;
+      image.alt = `${direction} ${action} ${size} animation`;
+      figure.append(caption, image);
+      section.append(figure);
+    }
+  }
+  reviews.append(section);
+}
+const heading = document.createElement('h2');
+heading.textContent = 'Quick turns';
+reviews.append(heading);
+const section = document.createElement('section');
+for (const size of ['game', 'enlarged']) {
+  const figure = document.createElement('figure');
+  const caption = document.createElement('figcaption');
+  caption.textContent = size;
+  const image = document.createElement('img');
+  image.src = `turns-${size}.gif`;
+  image.alt = `quick turns ${size} animation`;
+  figure.append(caption, image);
+  section.append(figure);
+}
+reviews.append(section);
+</script>
+</body>
+</html>

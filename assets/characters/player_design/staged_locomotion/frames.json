@@ -1,0 +1,1551 @@
+{
+  "canvas": [
+    128,
+    128
+  ],
+  "ground_anchor": [
+    64,
+    120
+  ],
+  "world_scale": 0.5,
+  "sampling": "nearest",
+  "weapon_hand": "right",
+  "directions": {
+    "south": {
+      "idle": {
+        "frame_count": 5,
+        "frame_duration_ms": 240,
+        "sheets": {
+          "far_leg": "idle/south-far_leg.png",
+          "near_leg": "idle/south-near_leg.png",
+          "body": "idle/south-body.png",
+          "free_arm": "idle/south-free_arm.png",
+          "sword_arm": "idle/south-sword_arm.png",
+          "sword": "idle/south-sword.png",
+          "hand": "idle/south-hand.png",
+          "composite": "idle/south-composite.png"
+        },
+        "frames": [
+          {
+            "grip": [
+              51,
+              78
+            ],
+            "sword_pivot": [
+              51,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 0,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              51,
+              78
+            ],
+            "sword_pivot": [
+              51,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 0,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              51,
+              77
+            ],
+            "sword_pivot": [
+              51,
+              77
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 1,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              51,
+              78
+            ],
+            "sword_pivot": [
+              51,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 0,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              51,
+              78
+            ],
+            "sword_pivot": [
+              51,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 0,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          }
+        ]
+      },
+      "walk": {
+        "frame_count": 8,
+        "frame_duration_ms": 100,
+        "sheets": {
+          "far_leg": "walk/south-far_leg.png",
+          "near_leg": "walk/south-near_leg.png",
+          "body": "walk/south-body.png",
+          "free_arm": "walk/south-free_arm.png",
+          "sword_arm": "walk/south-sword_arm.png",
+          "sword": "walk/south-sword.png",
+          "hand": "walk/south-hand.png",
+          "composite": "walk/south-composite.png"
+        },
+        "frames": [
+          {
+            "grip": [
+              51,
+              78
+            ],
+            "sword_pivot": [
+              51,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 0,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              50,
+              78
+            ],
+            "sword_pivot": [
+              50,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 1,
+            "sword_arm_offset": -1,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              49,
+              77
+            ],
+            "sword_pivot": [
+              49,
+              77
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 2,
+            "sword_arm_offset": -2,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              50,
+              78
+            ],
+            "sword_pivot": [
+              50,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 1,
+            "sword_arm_offset": -1,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              51,
+              78
+            ],
+            "sword_pivot": [
+              51,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 0,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              52,
+              78
+            ],
+            "sword_pivot": [
+              52,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": -1,
+            "sword_arm_offset": 1,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              53,
+              77
+            ],
+            "sword_pivot": [
+              53,
+              77
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": -2,
+            "sword_arm_offset": 2,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              52,
+              78
+            ],
+            "sword_pivot": [
+              52,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": -1,
+            "sword_arm_offset": 1,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          }
+        ]
+      }
+    },
+    "north": {
+      "idle": {
+        "frame_count": 5,
+        "frame_duration_ms": 240,
+        "sheets": {
+          "far_leg": "idle/north-far_leg.png",
+          "near_leg": "idle/north-near_leg.png",
+          "body": "idle/north-body.png",
+          "free_arm": "idle/north-free_arm.png",
+          "sword_arm": "idle/north-sword_arm.png",
+          "sword": "idle/north-sword.png",
+          "hand": "idle/north-hand.png",
+          "composite": "idle/north-composite.png"
+        },
+        "frames": [
+          {
+            "grip": [
+              79,
+              79
+            ],
+            "sword_pivot": [
+              79,
+              79
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 0,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              79,
+              79
+            ],
+            "sword_pivot": [
+              79,
+              79
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 0,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              79,
+              78
+            ],
+            "sword_pivot": [
+              79,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 1,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              79,
+              79
+            ],
+            "sword_pivot": [
+              79,
+              79
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 0,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              79,
+              79
+            ],
+            "sword_pivot": [
+              79,
+              79
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 0,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          }
+        ]
+      },
+      "walk": {
+        "frame_count": 8,
+        "frame_duration_ms": 100,
+        "sheets": {
+          "far_leg": "walk/north-far_leg.png",
+          "near_leg": "walk/north-near_leg.png",
+          "body": "walk/north-body.png",
+          "free_arm": "walk/north-free_arm.png",
+          "sword_arm": "walk/north-sword_arm.png",
+          "sword": "walk/north-sword.png",
+          "hand": "walk/north-hand.png",
+          "composite": "walk/north-composite.png"
+        },
+        "frames": [
+          {
+            "grip": [
+              79,
+              79
+            ],
+            "sword_pivot": [
+              79,
+              79
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 0,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              78,
+              79
+            ],
+            "sword_pivot": [
+              78,
+              79
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 1,
+            "sword_arm_offset": -1,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              77,
+              78
+            ],
+            "sword_pivot": [
+              77,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 2,
+            "sword_arm_offset": -2,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              78,
+              79
+            ],
+            "sword_pivot": [
+              78,
+              79
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 1,
+            "sword_arm_offset": -1,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              79,
+              79
+            ],
+            "sword_pivot": [
+              79,
+              79
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 0,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              80,
+              79
+            ],
+            "sword_pivot": [
+              80,
+              79
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": -1,
+            "sword_arm_offset": 1,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              81,
+              78
+            ],
+            "sword_pivot": [
+              81,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": -2,
+            "sword_arm_offset": 2,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              80,
+              79
+            ],
+            "sword_pivot": [
+              80,
+              79
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": -1,
+            "sword_arm_offset": 1,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          }
+        ]
+      }
+    },
+    "east": {
+      "idle": {
+        "frame_count": 5,
+        "frame_duration_ms": 240,
+        "sheets": {
+          "far_leg": "idle/east-far_leg.png",
+          "near_leg": "idle/east-near_leg.png",
+          "body": "idle/east-body.png",
+          "free_arm": "idle/east-free_arm.png",
+          "sword_arm": "idle/east-sword_arm.png",
+          "sword": "idle/east-sword.png",
+          "hand": "idle/east-hand.png",
+          "composite": "idle/east-composite.png"
+        },
+        "frames": [
+          {
+            "grip": [
+              62,
+              78
+            ],
+            "sword_pivot": [
+              62,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 0,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "free_arm",
+              "body",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              62,
+              78
+            ],
+            "sword_pivot": [
+              62,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 0,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "free_arm",
+              "body",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              62,
+              77
+            ],
+            "sword_pivot": [
+              62,
+              77
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 1,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "free_arm",
+              "body",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              62,
+              78
+            ],
+            "sword_pivot": [
+              62,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 0,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "free_arm",
+              "body",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              62,
+              78
+            ],
+            "sword_pivot": [
+              62,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 0,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "free_arm",
+              "body",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          }
+        ]
+      },
+      "walk": {
+        "frame_count": 8,
+        "frame_duration_ms": 100,
+        "sheets": {
+          "far_leg": "walk/east-far_leg.png",
+          "near_leg": "walk/east-near_leg.png",
+          "body": "walk/east-body.png",
+          "free_arm": "walk/east-free_arm.png",
+          "sword_arm": "walk/east-sword_arm.png",
+          "sword": "walk/east-sword.png",
+          "hand": "walk/east-hand.png",
+          "composite": "walk/east-composite.png"
+        },
+        "frames": [
+          {
+            "grip": [
+              62,
+              78
+            ],
+            "sword_pivot": [
+              62,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 0,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "free_arm",
+              "body",
+              "sword",
+              "sword_arm",
+              "hand"
+            ],
+            "feet": {
+              "near": {
+                "sole_reference": [
+                  63,
+                  120
+                ],
+                "planted": true
+              },
+              "far": {
+                "sole_reference": [
+                  63,
+                  115
+                ],
+                "planted": false
+              }
+            }
+          },
+          {
+            "grip": [
+              61,
+              78
+            ],
+            "sword_pivot": [
+              61,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 2,
+            "sword_arm_offset": -1,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "free_arm",
+              "body",
+              "sword",
+              "sword_arm",
+              "hand"
+            ],
+            "feet": {
+              "near": {
+                "sole_reference": [
+                  58,
+                  120
+                ],
+                "planted": true
+              },
+              "far": {
+                "sole_reference": [
+                  68,
+                  116
+                ],
+                "planted": false
+              }
+            }
+          },
+          {
+            "grip": [
+              60,
+              77
+            ],
+            "sword_pivot": [
+              60,
+              77
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 5,
+            "sword_arm_offset": -2,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "free_arm",
+              "body",
+              "sword",
+              "sword_arm",
+              "hand"
+            ],
+            "feet": {
+              "near": {
+                "sole_reference": [
+                  52,
+                  120
+                ],
+                "planted": true
+              },
+              "far": {
+                "sole_reference": [
+                  74,
+                  120
+                ],
+                "planted": true
+              }
+            }
+          },
+          {
+            "grip": [
+              61,
+              78
+            ],
+            "sword_pivot": [
+              61,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 2,
+            "sword_arm_offset": -1,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "free_arm",
+              "body",
+              "sword",
+              "sword_arm",
+              "hand"
+            ],
+            "feet": {
+              "near": {
+                "sole_reference": [
+                  58,
+                  116
+                ],
+                "planted": false
+              },
+              "far": {
+                "sole_reference": [
+                  68,
+                  120
+                ],
+                "planted": true
+              }
+            }
+          },
+          {
+            "grip": [
+              62,
+              78
+            ],
+            "sword_pivot": [
+              62,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 0,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "free_arm",
+              "body",
+              "sword",
+              "sword_arm",
+              "hand"
+            ],
+            "feet": {
+              "near": {
+                "sole_reference": [
+                  63,
+                  115
+                ],
+                "planted": false
+              },
+              "far": {
+                "sole_reference": [
+                  63,
+                  120
+                ],
+                "planted": true
+              }
+            }
+          },
+          {
+            "grip": [
+              63,
+              78
+            ],
+            "sword_pivot": [
+              63,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": -2,
+            "sword_arm_offset": 1,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "free_arm",
+              "body",
+              "sword",
+              "sword_arm",
+              "hand"
+            ],
+            "feet": {
+              "near": {
+                "sole_reference": [
+                  68,
+                  116
+                ],
+                "planted": false
+              },
+              "far": {
+                "sole_reference": [
+                  58,
+                  120
+                ],
+                "planted": true
+              }
+            }
+          },
+          {
+            "grip": [
+              64,
+              77
+            ],
+            "sword_pivot": [
+              64,
+              77
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": -5,
+            "sword_arm_offset": 2,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "free_arm",
+              "body",
+              "sword",
+              "sword_arm",
+              "hand"
+            ],
+            "feet": {
+              "near": {
+                "sole_reference": [
+                  74,
+                  120
+                ],
+                "planted": true
+              },
+              "far": {
+                "sole_reference": [
+                  52,
+                  120
+                ],
+                "planted": true
+              }
+            }
+          },
+          {
+            "grip": [
+              63,
+              78
+            ],
+            "sword_pivot": [
+              63,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": -2,
+            "sword_arm_offset": 1,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "free_arm",
+              "body",
+              "sword",
+              "sword_arm",
+              "hand"
+            ],
+            "feet": {
+              "near": {
+                "sole_reference": [
+                  68,
+                  120
+                ],
+                "planted": true
+              },
+              "far": {
+                "sole_reference": [
+                  58,
+                  116
+                ],
+                "planted": false
+              }
+            }
+          }
+        ]
+      }
+    },
+    "west": {
+      "idle": {
+        "frame_count": 5,
+        "frame_duration_ms": 240,
+        "sheets": {
+          "far_leg": "idle/west-far_leg.png",
+          "near_leg": "idle/west-near_leg.png",
+          "body": "idle/west-body.png",
+          "free_arm": "idle/west-free_arm.png",
+          "sword_arm": "idle/west-sword_arm.png",
+          "sword": "idle/west-sword.png",
+          "hand": "idle/west-hand.png",
+          "composite": "idle/west-composite.png"
+        },
+        "frames": [
+          {
+            "grip": [
+              52,
+              78
+            ],
+            "sword_pivot": [
+              52,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 0,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "sword",
+              "sword_arm",
+              "body",
+              "free_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              52,
+              78
+            ],
+            "sword_pivot": [
+              52,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 0,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "sword",
+              "sword_arm",
+              "body",
+              "free_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              52,
+              77
+            ],
+            "sword_pivot": [
+              52,
+              77
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 1,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "sword",
+              "sword_arm",
+              "body",
+              "free_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              52,
+              78
+            ],
+            "sword_pivot": [
+              52,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 0,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "sword",
+              "sword_arm",
+              "body",
+              "free_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              52,
+              78
+            ],
+            "sword_pivot": [
+              52,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 0,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "sword",
+              "sword_arm",
+              "body",
+              "free_arm",
+              "hand"
+            ]
+          }
+        ]
+      },
+      "walk": {
+        "frame_count": 8,
+        "frame_duration_ms": 100,
+        "sheets": {
+          "far_leg": "walk/west-far_leg.png",
+          "near_leg": "walk/west-near_leg.png",
+          "body": "walk/west-body.png",
+          "free_arm": "walk/west-free_arm.png",
+          "sword_arm": "walk/west-sword_arm.png",
+          "sword": "walk/west-sword.png",
+          "hand": "walk/west-hand.png",
+          "composite": "walk/west-composite.png"
+        },
+        "frames": [
+          {
+            "grip": [
+              52,
+              78
+            ],
+            "sword_pivot": [
+              52,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 0,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "sword",
+              "sword_arm",
+              "body",
+              "free_arm",
+              "hand"
+            ],
+            "feet": {
+              "near": {
+                "sole_reference": [
+                  63,
+                  120
+                ],
+                "planted": true
+              },
+              "far": {
+                "sole_reference": [
+                  63,
+                  115
+                ],
+                "planted": false
+              }
+            }
+          },
+          {
+            "grip": [
+              53,
+              78
+            ],
+            "sword_pivot": [
+              53,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": -2,
+            "sword_arm_offset": 1,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "sword",
+              "sword_arm",
+              "body",
+              "free_arm",
+              "hand"
+            ],
+            "feet": {
+              "near": {
+                "sole_reference": [
+                  68,
+                  120
+                ],
+                "planted": true
+              },
+              "far": {
+                "sole_reference": [
+                  58,
+                  116
+                ],
+                "planted": false
+              }
+            }
+          },
+          {
+            "grip": [
+              54,
+              77
+            ],
+            "sword_pivot": [
+              54,
+              77
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": -5,
+            "sword_arm_offset": 2,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "sword",
+              "sword_arm",
+              "body",
+              "free_arm",
+              "hand"
+            ],
+            "feet": {
+              "near": {
+                "sole_reference": [
+                  74,
+                  120
+                ],
+                "planted": true
+              },
+              "far": {
+                "sole_reference": [
+                  52,
+                  120
+                ],
+                "planted": true
+              }
+            }
+          },
+          {
+            "grip": [
+              53,
+              78
+            ],
+            "sword_pivot": [
+              53,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": -2,
+            "sword_arm_offset": 1,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "sword",
+              "sword_arm",
+              "body",
+              "free_arm",
+              "hand"
+            ],
+            "feet": {
+              "near": {
+                "sole_reference": [
+                  68,
+                  116
+                ],
+                "planted": false
+              },
+              "far": {
+                "sole_reference": [
+                  58,
+                  120
+                ],
+                "planted": true
+              }
+            }
+          },
+          {
+            "grip": [
+              52,
+              78
+            ],
+            "sword_pivot": [
+              52,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 0,
+            "sword_arm_offset": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "sword",
+              "sword_arm",
+              "body",
+              "free_arm",
+              "hand"
+            ],
+            "feet": {
+              "near": {
+                "sole_reference": [
+                  63,
+                  115
+                ],
+                "planted": false
+              },
+              "far": {
+                "sole_reference": [
+                  63,
+                  120
+                ],
+                "planted": true
+              }
+            }
+          },
+          {
+            "grip": [
+              51,
+              78
+            ],
+            "sword_pivot": [
+              51,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 2,
+            "sword_arm_offset": -1,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "sword",
+              "sword_arm",
+              "body",
+              "free_arm",
+              "hand"
+            ],
+            "feet": {
+              "near": {
+                "sole_reference": [
+                  58,
+                  116
+                ],
+                "planted": false
+              },
+              "far": {
+                "sole_reference": [
+                  68,
+                  120
+                ],
+                "planted": true
+              }
+            }
+          },
+          {
+            "grip": [
+              50,
+              77
+            ],
+            "sword_pivot": [
+              50,
+              77
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 5,
+            "sword_arm_offset": -2,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "sword",
+              "sword_arm",
+              "body",
+              "free_arm",
+              "hand"
+            ],
+            "feet": {
+              "near": {
+                "sole_reference": [
+                  52,
+                  120
+                ],
+                "planted": true
+              },
+              "far": {
+                "sole_reference": [
+                  74,
+                  120
+                ],
+                "planted": true
+              }
+            }
+          },
+          {
+            "grip": [
+              51,
+              78
+            ],
+            "sword_pivot": [
+              51,
+              78
+            ],
+            "sword_rotation_degrees": 0,
+            "free_arm_offset": 2,
+            "sword_arm_offset": -1,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "sword",
+              "sword_arm",
+              "body",
+              "free_arm",
+              "hand"
+            ],
+            "feet": {
+              "near": {
+                "sole_reference": [
+                  58,
+                  120
+                ],
+                "planted": true
+              },
+              "far": {
+                "sole_reference": [
+                  68,
+                  116
+                ],
+                "planted": false
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

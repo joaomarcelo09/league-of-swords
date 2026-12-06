@@ -1,0 +1,13 @@
+# JGT-173 locomotion handoff
+
+The user reviewed the timed preview and accepted the current visual result, including arm motion and the taller black sword with a clipped tip. The sword is held in the character's anatomical right hand, which appears on screen left in the south-facing view and screen right in the north-facing view. This decision supersedes the earlier screen-right front-facing placement and shorter sword.
+
+The artwork is staged under `assets/characters/player_design/staged_locomotion` and is not active at runtime. `frames.json` records the 128×128 canvas, ground anchor `(64, 120)`, world scale `0.5`, nearest sampling, right-hand grip, frame-local layer order and side-view foot pose references. Idle has five frames at 240 ms each; walk has eight frames at 100 ms each. East and west planted feet move backward relative to the body during stance.
+
+Each directional PNG sheet contains a horizontal row of frames, starting with frame zero on the left. The body, free arm, right arm, gripping hand, sword, near leg and far leg are separate editable layers; composite sheets show the resulting frame. Idle leg layers are transparent because the standing legs remain in the idle body. The frame data's `sheets` paths are relative to the staged locomotion directory; its `order` lists compositing order from back to front, and grip coordinates are frame-local pixels.
+
+The generator uses the JGT-172 standing layers and their frame data in `assets/characters/player_design/staged_standing`. It draws the sword from each frame's right-hand grip and moves both with the right-arm pose. The original hand artwork is mirrored for the frontal and rear views; side-view obscured arms are reconstructed, including a drawn west far arm and an east far free arm derived from the near arm.
+
+To regenerate, make Pillow 13.0.0 available in Python and run `python tools/jgt_173_locomotion.py` from the repository root. This overwrites the generated PNG sheets, JSON, GIFs and contact sheets, so preserve any manual sheet edits before regenerating. The generator leaves `docs/img/jgt-173/review.html` in place. Open that page to replay idle, walk, starts, stops and turns at game zoom and enlarged. The `*-arms.png` files show each arm and grip pose; `*-continuity-*` compares idle, walk, seam and stop poses; stride tracks mark near and far foot references in orange and blue.
+
+The user accepted the timed visual preview as a whole. The author inspected idle and walk arm sheets and representative start, stop and seam frames as stills; the author did not independently observe continuous playback in this environment. The preview remains available for future reviewers to inspect specific loops, quick turns and overlaps.
