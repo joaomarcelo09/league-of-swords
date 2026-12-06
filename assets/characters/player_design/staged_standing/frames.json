@@ -1,0 +1,87 @@
+{
+  "canvas": [
+    128,
+    128
+  ],
+  "ground_anchor": [
+    64,
+    120
+  ],
+  "world_scale": 0.5,
+  "sampling": "nearest",
+  "weapon_hand": "left",
+  "directions": {
+    "south": {
+      "socket": [
+        76,
+        77
+      ],
+      "sword_pivot": [
+        76,
+        77
+      ],
+      "body": "south-body.png",
+      "sword": "south-sword.png",
+      "hand_mask": "south-hand.png",
+      "order": [
+        "body",
+        "sword",
+        "hand"
+      ]
+    },
+    "north": {
+      "socket": [
+        51,
+        78
+      ],
+      "sword_pivot": [
+        51,
+        78
+      ],
+      "body": "north-body.png",
+      "sword": "north-sword.png",
+      "hand_mask": "north-hand.png",
+      "order": [
+        "body",
+        "sword",
+        "hand"
+      ]
+    },
+    "east": {
+      "socket": [
+        71,
+        78
+      ],
+      "sword_pivot": [
+        71,
+        78
+      ],
+      "body": "east-body.png",
+      "sword": "east-sword.png",
+      "hand_mask": "east-hand.png",
+      "order": [
+        "sword",
+        "body",
+        "hand"
+      ]
+    },
+    "west": {
+      "socket": [
+        61,
+        78
+      ],
+      "sword_pivot": [
+        61,
+        78
+      ],
+      "body": "west-body.png",
+      "sword": "west-sword.png",
+      "hand_mask": "west-hand.png",
+      "order": [
+        "body",
+        "sword",
+        "hand"
+      ]
+    }
+  }
+}
