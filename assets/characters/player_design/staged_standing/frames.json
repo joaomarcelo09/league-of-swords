@@ -49,11 +49,11 @@
     },
     "east": {
       "socket": [
-        68,
+        71,
         78
       ],
       "sword_pivot": [
-        68,
+        71,
         78
       ],
       "body": "east-body.png",
@@ -61,7 +61,8 @@
       "hand_mask": "east-hand.png",
       "order": [
         "sword",
-        "body"
+        "body",
+        "hand"
       ]
     },
     "west": {
