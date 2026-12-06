@@ -1,0 +1,11 @@
+# Staged locomotion body study
+
+The body-only sheets in `img/jgt-168/idle/` and `img/jgt-168/walk/` build on the staged JGT-167 standing drawings. They are not wired into the game and should remain staged until the corresponding recovery set and attachment integration are ready. `tools/jgt_168_locomotion.py` reproduces the sheets and review images with Pillow. Runtime artwork, sword, attachment metadata, animation timing and movement logic are unchanged.
+
+Each direction has five 64×64 idle cells and eight 64×64 walk cells at ground anchor (32, 60). Idle frame 0 and walk frame 0 use the standing body; the idle's small shirt highlights suggest breathing without moving the feet, head or hands. The walk uses two distinct contact poses and alternating raised passing legs, retaining the standing upper body and grip hand. Frames 1–2 and 5–6 hold the supporting foot at a fixed cell position; the other intermediate frames transfer weight. Review the change from standing legs into the drawn walk legs, the loop and the ground contacts in playback.
+
+The native-size GIFs use 240 ms idle and 100 ms walk frames. `walk-turns.gif` changes direction every five frames while retaining the walk phase. Labeled native and 3× contact sheets, 4× grip crops and standing/idle/walk transition sheets are included. The sequential stills and grip crops were inspected; live timed motion was not available in this session and must be reviewed, including all four directions and turns. All eight body sheets were inspected for dimensions, binary alpha and four transparent rows below the ground line.
+
+The frozen grip conflicts described in JGT-167 remain in every east and west idle frame (0–4) and walk frame (0–7): the east socket is at x=40 while the visible hand is near x=31; the west socket is at x=44 while the visible hand is near x=33. North and south retain the standing hands with the frozen changing grip height; verify seating in playback, especially idle frame 4 and walk frames 6–7. Resolve profile attachment conflicts through JGT-171 if needed, alongside the JGT-169 recovery set.
+
+The standing model retains the JGT-167 proportion tradeoffs: an estimated 4.36 anatomical head heights, with the head, torso and leg percentage targets departing from the requested ranges. Run the focused locomotion asset and player animation checks in CI when publishing.
