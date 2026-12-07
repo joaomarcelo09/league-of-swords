@@ -1,0 +1,949 @@
+{
+  "canvas": [
+    128,
+    128
+  ],
+  "ground_anchor": [
+    64,
+    120
+  ],
+  "world_scale": 0.5,
+  "sampling": "nearest",
+  "weapon_hand": "right",
+  "attack_duration_ms": 450,
+  "recovery_duration_ms": 200,
+  "contact_ms": 150,
+  "slash_duration_ms": 75,
+  "facing": "committed",
+  "source": "source",
+  "directions": {
+    "south": {
+      "attack": {
+        "frame_count": 6,
+        "duration_ms": 450,
+        "sheets": {
+          "far_leg": "attack/south-far_leg.png",
+          "near_leg": "attack/south-near_leg.png",
+          "body": "attack/south-body.png",
+          "free_arm": "attack/south-free_arm.png",
+          "sword": "attack/south-sword.png",
+          "sword_arm": "attack/south-sword_arm.png",
+          "hand": "attack/south-hand.png",
+          "composite": "attack/south-composite.png"
+        },
+        "frames": [
+          {
+            "grip": [
+              59,
+              77
+            ],
+            "sword_pivot": [
+              59,
+              77
+            ],
+            "rotation_degrees": 20,
+            "torso_offset_x": 2,
+            "stance_spread": 1,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              65,
+              75
+            ],
+            "sword_pivot": [
+              65,
+              75
+            ],
+            "rotation_degrees": 50,
+            "torso_offset_x": 4,
+            "stance_spread": 2,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              61,
+              73
+            ],
+            "sword_pivot": [
+              61,
+              73
+            ],
+            "rotation_degrees": 95,
+            "torso_offset_x": -2,
+            "stance_spread": 4,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              56,
+              75
+            ],
+            "sword_pivot": [
+              56,
+              75
+            ],
+            "rotation_degrees": 105,
+            "torso_offset_x": -5,
+            "stance_spread": 5,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              57,
+              75
+            ],
+            "sword_pivot": [
+              57,
+              75
+            ],
+            "rotation_degrees": 70,
+            "torso_offset_x": -4,
+            "stance_spread": 4,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              56,
+              76
+            ],
+            "sword_pivot": [
+              56,
+              76
+            ],
+            "rotation_degrees": 25,
+            "torso_offset_x": -2,
+            "stance_spread": 2,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          }
+        ]
+      },
+      "recovery": {
+        "frame_count": 3,
+        "duration_ms": 200,
+        "sheets": {
+          "far_leg": "recovery/south-far_leg.png",
+          "near_leg": "recovery/south-near_leg.png",
+          "body": "recovery/south-body.png",
+          "free_arm": "recovery/south-free_arm.png",
+          "sword": "recovery/south-sword.png",
+          "sword_arm": "recovery/south-sword_arm.png",
+          "hand": "recovery/south-hand.png",
+          "composite": "recovery/south-composite.png"
+        },
+        "frames": [
+          {
+            "grip": [
+              53,
+              78
+            ],
+            "sword_pivot": [
+              53,
+              78
+            ],
+            "rotation_degrees": 10,
+            "torso_offset_x": -1,
+            "stance_spread": 1,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              51,
+              78
+            ],
+            "sword_pivot": [
+              51,
+              78
+            ],
+            "rotation_degrees": 5,
+            "torso_offset_x": -1,
+            "stance_spread": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              51,
+              78
+            ],
+            "sword_pivot": [
+              51,
+              78
+            ],
+            "rotation_degrees": 0,
+            "torso_offset_x": 0,
+            "stance_spread": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          }
+        ]
+      }
+    },
+    "north": {
+      "attack": {
+        "frame_count": 6,
+        "duration_ms": 450,
+        "sheets": {
+          "far_leg": "attack/north-far_leg.png",
+          "near_leg": "attack/north-near_leg.png",
+          "body": "attack/north-body.png",
+          "free_arm": "attack/north-free_arm.png",
+          "sword": "attack/north-sword.png",
+          "sword_arm": "attack/north-sword_arm.png",
+          "hand": "attack/north-hand.png",
+          "composite": "attack/north-composite.png"
+        },
+        "frames": [
+          {
+            "grip": [
+              71,
+              78
+            ],
+            "sword_pivot": [
+              71,
+              78
+            ],
+            "rotation_degrees": -20,
+            "torso_offset_x": -2,
+            "stance_spread": 1,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              65,
+              76
+            ],
+            "sword_pivot": [
+              65,
+              76
+            ],
+            "rotation_degrees": -50,
+            "torso_offset_x": -4,
+            "stance_spread": 2,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              69,
+              74
+            ],
+            "sword_pivot": [
+              69,
+              74
+            ],
+            "rotation_degrees": -95,
+            "torso_offset_x": 2,
+            "stance_spread": 4,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              74,
+              76
+            ],
+            "sword_pivot": [
+              74,
+              76
+            ],
+            "rotation_degrees": -105,
+            "torso_offset_x": 5,
+            "stance_spread": 5,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              73,
+              76
+            ],
+            "sword_pivot": [
+              73,
+              76
+            ],
+            "rotation_degrees": -70,
+            "torso_offset_x": 4,
+            "stance_spread": 4,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              74,
+              77
+            ],
+            "sword_pivot": [
+              74,
+              77
+            ],
+            "rotation_degrees": -25,
+            "torso_offset_x": 2,
+            "stance_spread": 2,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          }
+        ]
+      },
+      "recovery": {
+        "frame_count": 3,
+        "duration_ms": 200,
+        "sheets": {
+          "far_leg": "recovery/north-far_leg.png",
+          "near_leg": "recovery/north-near_leg.png",
+          "body": "recovery/north-body.png",
+          "free_arm": "recovery/north-free_arm.png",
+          "sword": "recovery/north-sword.png",
+          "sword_arm": "recovery/north-sword_arm.png",
+          "hand": "recovery/north-hand.png",
+          "composite": "recovery/north-composite.png"
+        },
+        "frames": [
+          {
+            "grip": [
+              77,
+              79
+            ],
+            "sword_pivot": [
+              77,
+              79
+            ],
+            "rotation_degrees": -10,
+            "torso_offset_x": 1,
+            "stance_spread": 1,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              79,
+              79
+            ],
+            "sword_pivot": [
+              79,
+              79
+            ],
+            "rotation_degrees": -5,
+            "torso_offset_x": 1,
+            "stance_spread": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              79,
+              79
+            ],
+            "sword_pivot": [
+              79,
+              79
+            ],
+            "rotation_degrees": 0,
+            "torso_offset_x": 0,
+            "stance_spread": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          }
+        ]
+      }
+    },
+    "east": {
+      "attack": {
+        "frame_count": 6,
+        "duration_ms": 450,
+        "sheets": {
+          "far_leg": "attack/east-far_leg.png",
+          "near_leg": "attack/east-near_leg.png",
+          "body": "attack/east-body.png",
+          "free_arm": "attack/east-free_arm.png",
+          "sword": "attack/east-sword.png",
+          "sword_arm": "attack/east-sword_arm.png",
+          "hand": "attack/east-hand.png",
+          "composite": "attack/east-composite.png"
+        },
+        "frames": [
+          {
+            "grip": [
+              60,
+              77
+            ],
+            "sword_pivot": [
+              60,
+              77
+            ],
+            "rotation_degrees": -20,
+            "torso_offset_x": -2,
+            "stance_spread": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              60,
+              73
+            ],
+            "sword_pivot": [
+              60,
+              73
+            ],
+            "rotation_degrees": -50,
+            "torso_offset_x": -4,
+            "stance_spread": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              71,
+              69
+            ],
+            "sword_pivot": [
+              71,
+              69
+            ],
+            "rotation_degrees": -95,
+            "torso_offset_x": 2,
+            "stance_spread": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              77,
+              73
+            ],
+            "sword_pivot": [
+              77,
+              73
+            ],
+            "rotation_degrees": -105,
+            "torso_offset_x": 5,
+            "stance_spread": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              73,
+              77
+            ],
+            "sword_pivot": [
+              73,
+              77
+            ],
+            "rotation_degrees": -70,
+            "torso_offset_x": 4,
+            "stance_spread": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              68,
+              79
+            ],
+            "sword_pivot": [
+              68,
+              79
+            ],
+            "rotation_degrees": -25,
+            "torso_offset_x": 2,
+            "stance_spread": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          }
+        ]
+      },
+      "recovery": {
+        "frame_count": 3,
+        "duration_ms": 200,
+        "sheets": {
+          "far_leg": "recovery/east-far_leg.png",
+          "near_leg": "recovery/east-near_leg.png",
+          "body": "recovery/east-body.png",
+          "free_arm": "recovery/east-free_arm.png",
+          "sword": "recovery/east-sword.png",
+          "sword_arm": "recovery/east-sword_arm.png",
+          "hand": "recovery/east-hand.png",
+          "composite": "recovery/east-composite.png"
+        },
+        "frames": [
+          {
+            "grip": [
+              65,
+              79
+            ],
+            "sword_pivot": [
+              65,
+              79
+            ],
+            "rotation_degrees": -10,
+            "torso_offset_x": 1,
+            "stance_spread": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              64,
+              78
+            ],
+            "sword_pivot": [
+              64,
+              78
+            ],
+            "rotation_degrees": -5,
+            "torso_offset_x": 1,
+            "stance_spread": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              62,
+              78
+            ],
+            "sword_pivot": [
+              62,
+              78
+            ],
+            "rotation_degrees": 0,
+            "torso_offset_x": 0,
+            "stance_spread": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "free_arm",
+              "body",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          }
+        ]
+      }
+    },
+    "west": {
+      "attack": {
+        "frame_count": 6,
+        "duration_ms": 450,
+        "sheets": {
+          "far_leg": "attack/west-far_leg.png",
+          "near_leg": "attack/west-near_leg.png",
+          "body": "attack/west-body.png",
+          "free_arm": "attack/west-free_arm.png",
+          "sword": "attack/west-sword.png",
+          "sword_arm": "attack/west-sword_arm.png",
+          "hand": "attack/west-hand.png",
+          "composite": "attack/west-composite.png"
+        },
+        "frames": [
+          {
+            "grip": [
+              55,
+              77
+            ],
+            "sword_pivot": [
+              55,
+              77
+            ],
+            "rotation_degrees": 20,
+            "torso_offset_x": 2,
+            "stance_spread": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              61,
+              74
+            ],
+            "sword_pivot": [
+              61,
+              74
+            ],
+            "rotation_degrees": 50,
+            "torso_offset_x": 4,
+            "stance_spread": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              57,
+              70
+            ],
+            "sword_pivot": [
+              57,
+              70
+            ],
+            "rotation_degrees": 95,
+            "torso_offset_x": -2,
+            "stance_spread": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              54,
+              73
+            ],
+            "sword_pivot": [
+              54,
+              73
+            ],
+            "rotation_degrees": 105,
+            "torso_offset_x": -5,
+            "stance_spread": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              54,
+              76
+            ],
+            "sword_pivot": [
+              54,
+              76
+            ],
+            "rotation_degrees": 70,
+            "torso_offset_x": -4,
+            "stance_spread": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              54,
+              78
+            ],
+            "sword_pivot": [
+              54,
+              78
+            ],
+            "rotation_degrees": 25,
+            "torso_offset_x": -2,
+            "stance_spread": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          }
+        ]
+      },
+      "recovery": {
+        "frame_count": 3,
+        "duration_ms": 200,
+        "sheets": {
+          "far_leg": "recovery/west-far_leg.png",
+          "near_leg": "recovery/west-near_leg.png",
+          "body": "recovery/west-body.png",
+          "free_arm": "recovery/west-free_arm.png",
+          "sword": "recovery/west-sword.png",
+          "sword_arm": "recovery/west-sword_arm.png",
+          "hand": "recovery/west-hand.png",
+          "composite": "recovery/west-composite.png"
+        },
+        "frames": [
+          {
+            "grip": [
+              53,
+              78
+            ],
+            "sword_pivot": [
+              53,
+              78
+            ],
+            "rotation_degrees": 10,
+            "torso_offset_x": -1,
+            "stance_spread": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              52,
+              78
+            ],
+            "sword_pivot": [
+              52,
+              78
+            ],
+            "rotation_degrees": 5,
+            "torso_offset_x": -1,
+            "stance_spread": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "body",
+              "free_arm",
+              "sword",
+              "sword_arm",
+              "hand"
+            ]
+          },
+          {
+            "grip": [
+              52,
+              78
+            ],
+            "sword_pivot": [
+              52,
+              78
+            ],
+            "rotation_degrees": 0,
+            "torso_offset_x": 0,
+            "stance_spread": 0,
+            "order": [
+              "far_leg",
+              "near_leg",
+              "sword",
+              "sword_arm",
+              "body",
+              "free_arm",
+              "hand"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
