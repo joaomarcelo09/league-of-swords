@@ -6,73 +6,128 @@
 body { background: #242126; color: #f1e8db; font: 16px sans-serif; margin: 2rem; }
 .row { display: flex; flex-wrap: wrap; gap: 1rem; }
 figure { margin: 0; background: #c2b9aa; color: #211d20; text-align: center; }
-canvas { display: block; image-rendering: pixelated; }
-.small { width: 64px; height: 64px; }
-.large { width: 256px; height: 256px; }
+canvas { display: block; image-rendering: pixelated; width: 192px; height: 192px; }
+table { border-spacing: 1rem; text-align: center; }
+td { background: #c2b9aa; color: #211d20; }
 </style>
 <h1>Held death and reaction review</h1>
-<p>Choose an entry. Each loop shows the source pose, then the held death pose. Hurt uses recovery frame 0; skill cue uses tinted idle frame 0, matching the runtime. No effect sprites are shown.</p>
+<p>The animated entries use the runtime 64×64 body sheets, legacy sword and grip, sockets, rotations, and depth order. Death is the runtime held pose. The comparison below shows the staged 128×128 references separately. This is a canvas reconstruction, not an in-game capture; it excludes effects, clips to the 64×64 body area, and does not reproduce engine pixel snapping.</p>
+<p>When there is no swing, a skill cue selects idle frame 0 and tints body, sword, and grip for 0.12 seconds; hurt selects recovery frame 0 for 0.12 seconds. Swing takes priority over both, and skill cue takes priority over hurt. The loop holds each entry longer for inspection, not as a timing demonstration.</p>
 <label>Entry <select id="entry"><option value="walk">Walk to death</option><option value="attack">Attack to death</option><option value="recovery">Recovery to death</option><option value="hurt">Hurt to death</option><option value="skill">Skill cue to death</option></select></label>
 <p id="clock"></p>
 <div class="row" id="previews"></div>
+<h2>Reaction attachments and staged references</h2>
+<p>Each row compares staged standing and staged recovery frame 0 with the runtime-selected skill cue and hurt. Front-facing anatomical right is screen-left. The staged standing and recovery references are separately authored artwork and are not the runtime body sheets. The legacy sword follows the staged downward direction; the west blade passes behind the body with a foreground grip.</p>
+<table id="comparison"><tr><th>Direction</th><th>Staged standing</th><th>Runtime skill cue<br>idle frame 0</th><th>Staged recovery frame 0</th><th>Runtime hurt<br>recovery frame 0</th></tr></table>
+<img hidden data-path="assets/characters/player_design/action/attack/east.png" src="../../../assets/characters/player_design/action/attack/east.png">
+<img hidden data-path="assets/characters/player_design/action/attack/north.png" src="../../../assets/characters/player_design/action/attack/north.png">
+<img hidden data-path="assets/characters/player_design/action/attack/south.png" src="../../../assets/characters/player_design/action/attack/south.png">
+<img hidden data-path="assets/characters/player_design/action/attack/west.png" src="../../../assets/characters/player_design/action/attack/west.png">
+<img hidden data-path="assets/characters/player_design/action/death/east.png" src="../../../assets/characters/player_design/action/death/east.png">
+<img hidden data-path="assets/characters/player_design/action/death/north.png" src="../../../assets/characters/player_design/action/death/north.png">
+<img hidden data-path="assets/characters/player_design/action/death/south.png" src="../../../assets/characters/player_design/action/death/south.png">
+<img hidden data-path="assets/characters/player_design/action/death/west.png" src="../../../assets/characters/player_design/action/death/west.png">
+<img hidden data-path="assets/characters/player_design/action/recovery/east.png" src="../../../assets/characters/player_design/action/recovery/east.png">
+<img hidden data-path="assets/characters/player_design/action/recovery/north.png" src="../../../assets/characters/player_design/action/recovery/north.png">
+<img hidden data-path="assets/characters/player_design/action/recovery/south.png" src="../../../assets/characters/player_design/action/recovery/south.png">
+<img hidden data-path="assets/characters/player_design/action/recovery/west.png" src="../../../assets/characters/player_design/action/recovery/west.png">
+<img hidden data-path="assets/characters/player_design/locomotion/idle/east.png" src="../../../assets/characters/player_design/locomotion/idle/east.png">
+<img hidden data-path="assets/characters/player_design/locomotion/idle/north.png" src="../../../assets/characters/player_design/locomotion/idle/north.png">
+<img hidden data-path="assets/characters/player_design/locomotion/idle/south.png" src="../../../assets/characters/player_design/locomotion/idle/south.png">
+<img hidden data-path="assets/characters/player_design/locomotion/idle/west.png" src="../../../assets/characters/player_design/locomotion/idle/west.png">
+<img hidden data-path="assets/characters/player_design/locomotion/walk/east.png" src="../../../assets/characters/player_design/locomotion/walk/east.png">
+<img hidden data-path="assets/characters/player_design/locomotion/walk/north.png" src="../../../assets/characters/player_design/locomotion/walk/north.png">
+<img hidden data-path="assets/characters/player_design/locomotion/walk/south.png" src="../../../assets/characters/player_design/locomotion/walk/south.png">
+<img hidden data-path="assets/characters/player_design/locomotion/walk/west.png" src="../../../assets/characters/player_design/locomotion/walk/west.png">
+<img hidden data-path="assets/characters/player_design/staged_action/recovery/east-composite.png" src="../../../assets/characters/player_design/staged_action/recovery/east-composite.png">
+<img hidden data-path="assets/characters/player_design/staged_action/recovery/north-composite.png" src="../../../assets/characters/player_design/staged_action/recovery/north-composite.png">
+<img hidden data-path="assets/characters/player_design/staged_action/recovery/south-composite.png" src="../../../assets/characters/player_design/staged_action/recovery/south-composite.png">
+<img hidden data-path="assets/characters/player_design/staged_action/recovery/west-composite.png" src="../../../assets/characters/player_design/staged_action/recovery/west-composite.png">
+<img hidden data-path="assets/characters/player_design/staged_locomotion/idle/east-composite.png" src="../../../assets/characters/player_design/staged_locomotion/idle/east-composite.png">
+<img hidden data-path="assets/characters/player_design/staged_locomotion/idle/north-composite.png" src="../../../assets/characters/player_design/staged_locomotion/idle/north-composite.png">
+<img hidden data-path="assets/characters/player_design/staged_locomotion/idle/south-composite.png" src="../../../assets/characters/player_design/staged_locomotion/idle/south-composite.png">
+<img hidden data-path="assets/characters/player_design/staged_locomotion/idle/west-composite.png" src="../../../assets/characters/player_design/staged_locomotion/idle/west-composite.png">
+<img hidden data-path="assets/characters/player_design/weapons/grip.png" src="../../../assets/characters/player_design/weapons/grip.png">
+<img hidden data-path="assets/characters/player_design/weapons/steel.png" src="../../../assets/characters/player_design/weapons/steel.png">
+<script src="runtime-data.js"></script>
 <script>
 const directions = ['south', 'north', 'east', 'west'];
-const root = '../../../assets/characters/player_design/';
-const images = {};
+const root = '../../../';
+const images = Object.fromEntries([...document.querySelectorAll("img[data-path]")].map(image => [image.dataset.path, image]));
+function load(path) {
+  if (!images[path]) { images[path] = new Image(); images[path].src = root + path; }
+  return images[path];
+}
+function ready(image) { return image.complete && image.naturalWidth; }
+function canvas() { const element = document.createElement('canvas'); element.width = element.height = 128; return element; }
+function runtime(ctx, direction, action, frame, cue) {
+  const source = ['idle', 'walk'].includes(action) ? runtimeData.locomotion : runtimeData.action;
+  const entry = source.directions[direction][action];
+  const pose = entry.frames[frame];
+  const body = load(entry.sheet);
+  const sword = load(runtimeData.action.weapon);
+  const grip = load(runtimeData.action.grip_mask);
+  if (![body, sword, grip].every(ready)) return;
+  const layer = document.createElement('canvas'); layer.width = layer.height = 128;
+  const context = layer.getContext('2d'); context.imageSmoothingEnabled = false; context.scale(2, 2);
+  for (const part of pose.order) {
+    if (part === 'body') context.drawImage(body, frame * 64, 0, 64, 64, 0, 0, 64, 64);
+    else {
+      context.save();
+      context.translate(...pose.grip);
+      context.rotate(pose.rotation_degrees * Math.PI / 180);
+      context.drawImage(part === 'sword' ? sword : grip, -runtimeData.action.weapon_pivot[0], -runtimeData.action.weapon_pivot[1]);
+      context.restore();
+    }
+  }
+  if (cue) {
+    const mask = document.createElement('canvas'); mask.width = mask.height = 128;
+    mask.getContext('2d').drawImage(layer, 0, 0);
+    context.globalCompositeOperation = 'multiply';
+    context.fillStyle = 'rgb(140, 217, 255)'; context.fillRect(0, 0, 64, 64);
+    context.globalCompositeOperation = 'destination-in'; context.drawImage(mask, 0, 0, 64, 64);
+    context.globalCompositeOperation = 'source-over';
+  }
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(layer, 0, 0);
+}
+function reference(ctx, direction, action) {
+  const group = action === 'idle' ? 'locomotion' : 'action';
+  const image = load(`assets/characters/player_design/staged_${group}/${action}/${direction}-composite.png`);
+  if (ready(image)) ctx.drawImage(image, 0, 0, 128, 128, 0, 0, 128, 128);
+}
 for (const direction of directions) {
-  images[direction] = {};
-  for (const action of ['walk', 'idle', 'attack', 'recovery', 'death']) {
-    const image = new Image();
-    image.src = action === 'death' ? `${root}staged_death/${direction}-composite.png` : `${root}staged_${['walk', 'idle'].includes(action) ? 'locomotion' : 'action'}/${action}/${direction}-composite.png`;
-    images[direction][action] = image;
-  }
   const figure = document.createElement('figure');
-  const title = document.createElement('figcaption');
-  title.textContent = direction;
-  figure.append(title);
-  for (const scale of ['small', 'large']) {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 128;
-    canvas.className = scale;
-    canvas.dataset.direction = direction;
-    figure.append(canvas);
-  }
+  const title = document.createElement('figcaption'); title.textContent = direction; figure.append(title);
+  const preview = canvas(); preview.dataset.direction = direction; figure.append(preview);
   document.querySelector('#previews').append(figure);
+  const row = document.querySelector('#comparison').insertRow(); row.insertCell().textContent = direction;
+  for (const kind of ['standing', 'skill', 'recovery', 'hurt']) {
+    const c = canvas(); c.dataset.direction = direction; c.dataset.kind = kind; row.insertCell().append(c);
+  }
 }
 let start = performance.now();
 document.querySelector('#entry').addEventListener('change', () => { start = performance.now(); });
 function draw(now) {
   const elapsed = (now - start) % 1800;
   const entry = document.querySelector('#entry').value;
-  let action = 'death';
-  let frame = 0;
+  let action = 'death', frame = 0;
   if (elapsed < 800) {
-    action = entry;
+    action = entry === 'hurt' ? 'recovery' : entry === 'skill' ? 'idle' : entry;
     if (entry === 'walk') frame = Math.floor(elapsed / 100) % 8;
     if (entry === 'attack') frame = Math.min(5, Math.floor((elapsed % 450) / 75));
     if (entry === 'recovery') frame = Math.min(2, Math.floor((elapsed % 200) * 3 / 200));
-    if (entry === 'hurt') action = 'recovery';
-    if (entry === 'skill') action = 'idle';
   }
-  document.querySelector('#clock').textContent = action === 'death' ? 'held death' : `${entry} frame ${frame}`;
-  for (const canvas of document.querySelectorAll('canvas')) {
-    const context = canvas.getContext('2d');
-    context.clearRect(0, 0, 128, 128);
-    const image = images[canvas.dataset.direction][action];
-    if (image.complete && image.naturalWidth) {
-      context.drawImage(image, frame * 128, 0, 128, 128, 0, 0, 128, 128);
-      if (entry === 'skill' && action !== 'death') {
-        context.globalCompositeOperation = 'multiply';
-        context.fillStyle = 'rgb(140, 217, 255)';
-        context.fillRect(0, 0, 128, 128);
-        context.globalCompositeOperation = 'destination-in';
-        context.drawImage(image, 0, 0, 128, 128, 0, 0, 128, 128);
-        context.globalCompositeOperation = 'source-over';
-      }
-    }
+  document.querySelector('#clock').textContent = action === 'death' ? 'runtime held death' : `runtime ${action} frame ${frame}${entry === 'skill' ? ' (skill tint)' : ''}`;
+  for (const c of document.querySelectorAll('canvas')) {
+    const ctx = c.getContext('2d'); ctx.clearRect(0, 0, 128, 128);
+    const kind = c.dataset.kind;
+    if (!kind) runtime(ctx, c.dataset.direction, action, frame, entry === 'skill' && action !== 'death');
+    else if (kind === 'standing' || kind === 'recovery') reference(ctx, c.dataset.direction, kind === 'standing' ? 'idle' : 'recovery');
+    else runtime(ctx, c.dataset.direction, kind === 'skill' ? 'idle' : 'recovery', 0, kind === 'skill');
   }
   requestAnimationFrame(draw);
 }
-requestAnimationFrame(draw);
+window.addEventListener("load", () => draw(performance.now()));
 </script>
 </html>

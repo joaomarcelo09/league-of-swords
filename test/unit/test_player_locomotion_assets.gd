@@ -40,13 +40,14 @@ func test_locomotion_sheets_and_attachment_contract() -> void:
 				assert_lt(int(grip[0]), 64)
 				assert_gt(int(grip[1]), 0)
 				assert_lt(int(grip[1]), 64)
-				assert_eq(int(pose["rotation_degrees"]), 0)
+				var ready_angle := -135 if direction in ["south", "west"] else 135
+				assert_eq(int(pose["rotation_degrees"]), ready_angle)
 				if direction == "west":
-					assert_eq(pose["order"], ["sword", "body"])
-					assert_eq(pose["visibility"], "body_mask")
+					assert_eq(int(grip[0]), 22)
+					assert_eq(pose["order"], ["sword", "body", "grip"])
 				else:
 					assert_eq(pose["order"], ["body", "sword", "grip"])
-					assert_eq(pose["visibility"], "foreground_grip")
+				assert_eq(pose["visibility"], "foreground_grip")
 				var opaque := false
 				var transparent := false
 				var hard_edges := true

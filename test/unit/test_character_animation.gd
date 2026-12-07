@@ -522,11 +522,22 @@ func test_player_design_reaction_reuse_in_every_direction() -> void:
 		assert_eq(design.current_anim, "recovery")
 		assert_eq(design.current_frame, 0)
 		assert_eq(design.current_dir, direction)
+		var name: String = design.DIRECTIONS[direction]
+		var hurt_pose: Dictionary = design.data["recovery"][name]["frames"][0]
+		assert_eq(design.sword.position, Vector2(hurt_pose["grip"][0] - 32, hurt_pose["grip"][1] - 60))
+		assert_eq(design.sword.rotation_degrees, float(hurt_pose["rotation_degrees"]))
+		assert_eq(design.grip.visible, hurt_pose["order"].has("grip"))
 		var skill: Array[Dictionary] = [{"type": "skill_cast", "source": 1, "tick": 0}]
 		design.sync_player(player, world, skill, 0.0)
 		assert_eq(design.current_anim, "idle")
 		assert_eq(design.current_frame, 0)
 		assert_eq(design.body.modulate, Color(0.55, 0.85, 1.0))
+		assert_eq(design.sword.modulate, design.body.modulate)
+		assert_eq(design.grip.modulate, design.body.modulate)
+		var skill_pose: Dictionary = design.data["idle"][name]["frames"][0]
+		assert_eq(design.sword.position, Vector2(skill_pose["grip"][0] - 32, skill_pose["grip"][1] - 60))
+		assert_eq(design.sword.rotation_degrees, float(skill_pose["rotation_degrees"]))
+		assert_eq(design.grip.visible, skill_pose["order"].has("grip"))
 		player.dead = true
 		design.sync_player(player, world, [], 0.0)
 		assert_eq(design.current_anim, "death")
