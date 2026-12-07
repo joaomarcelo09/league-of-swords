@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Held death and reaction review</title>
+<style>
+body { background: #242126; color: #f1e8db; font: 16px sans-serif; margin: 2rem; }
+.row { display: flex; flex-wrap: wrap; gap: 1rem; }
+figure { margin: 0; background: #c2b9aa; color: #211d20; text-align: center; }
+canvas { display: block; image-rendering: pixelated; }
+.small { width: 64px; height: 64px; }
+.large { width: 256px; height: 256px; }
+</style>
+<h1>Held death and reaction review</h1>
+<p>Choose an entry. Each loop shows the source pose, then the held death pose. Hurt uses recovery frame 0; skill cue uses tinted idle frame 0, matching the runtime. No effect sprites are shown.</p>
+<label>Entry <select id="entry"><option value="walk">Walk to death</option><option value="attack">Attack to death</option><option value="recovery">Recovery to death</option><option value="hurt">Hurt to death</option><option value="skill">Skill cue to death</option></select></label>
+<p id="clock"></p>
+<div class="row" id="previews"></div>
+<script>
+const directions = ['south', 'north', 'east', 'west'];
+const root = '../../../assets/characters/player_design/';
+const images = {};
+for (const direction of directions) {
+  images[direction] = {};
+  for (const action of ['walk', 'idle', 'attack', 'recovery', 'death']) {
+    const image = new Image();
+    image.src = action === 'death' ? `${root}staged_death/${direction}-composite.png` : `${root}staged_${['walk', 'idle'].includes(action) ? 'locomotion' : 'action'}/${action}/${direction}-composite.png`;
+    images[direction][action] = image;
+  }
+  const figure = document.createElement('figure');
+  const title = document.createElement('figcaption');
+  title.textContent = direction;
+  figure.append(title);
+  for (const scale of ['small', 'large']) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    canvas.className = scale;
+    canvas.dataset.direction = direction;
+    figure.append(canvas);
+  }
+  document.querySelector('#previews').append(figure);
+}
+let start = performance.now();
+document.querySelector('#entry').addEventListener('change', () => { start = performance.now(); });
+function draw(now) {
+  const elapsed = (now - start) % 1800;
+  const entry = document.querySelector('#entry').value;
+  let action = 'death';
+  let frame = 0;
+  if (elapsed < 800) {
+    action = entry;
+    if (entry === 'walk') frame = Math.floor(elapsed / 100) % 8;
+    if (entry === 'attack') frame = Math.min(5, Math.floor((elapsed % 450) / 75));
+    if (entry === 'recovery') frame = Math.min(2, Math.floor((elapsed % 200) * 3 / 200));
+    if (entry === 'hurt') action = 'recovery';
+    if (entry === 'skill') action = 'idle';
+  }
+  document.querySelector('#clock').textContent = action === 'death' ? 'held death' : `${entry} frame ${frame}`;
+  for (const canvas of document.querySelectorAll('canvas')) {
+    const context = canvas.getContext('2d');
+    context.clearRect(0, 0, 128, 128);
+    const image = images[canvas.dataset.direction][action];
+    if (image.complete && image.naturalWidth) {
+      context.drawImage(image, frame * 128, 0, 128, 128, 0, 0, 128, 128);
+      if (entry === 'skill' && action !== 'death') {
+        context.globalCompositeOperation = 'multiply';
+        context.fillStyle = 'rgb(140, 217, 255)';
+        context.fillRect(0, 0, 128, 128);
+        context.globalCompositeOperation = 'destination-in';
+        context.drawImage(image, 0, 0, 128, 128, 0, 0, 128, 128);
+        context.globalCompositeOperation = 'source-over';
+      }
+    }
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script>
+</html>
