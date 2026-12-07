@@ -75,7 +75,8 @@ func test_weapon_stays_inside_each_pose_canvas() -> void:
 						inside = inside and point.x >= 0.0 and point.x < 64.0 and point.y >= 0.0 and point.y < 64.0
 				assert_true(inside, direction + " " + action + " sword must fit its canvas")
 				if direction == "west":
-					assert_eq(pose["order"], ["sword", "body"])
+					var order := ["sword", "body"] if action == "death" else ["sword", "body", "grip"]
+					assert_eq(pose["order"], order)
 				else:
 					assert_eq(pose["order"], ["body", "sword", "grip"])
 
@@ -148,3 +149,73 @@ func test_staged_action_set_matches_standing_and_idle() -> void:
 						var alpha := sheet.get_pixel(index * 64 + x, y).a
 						hard_edges = hard_edges and (alpha == 0.0 or alpha == 1.0)
 				assert_true(hard_edges, direction + " " + action + " has hard alpha edges")
+
+
+func test_staged_death_layers_and_sockets() -> void:
+	var root := "res://assets/characters/player_design/staged_death/"
+	var metadata := CharacterAppearance.load_json(root + "frames.json")
+	assert_eq(metadata.get("canvas"), [128.0, 128.0])
+	assert_eq(metadata.get("ground_anchor"), [64.0, 120.0])
+	assert_eq(float(metadata.get("world_scale", 0)), 0.5)
+	assert_eq(metadata.get("sampling"), "nearest")
+	assert_eq(metadata.get("weapon_hand"), "right")
+	for direction in ["south", "north", "east", "west"]:
+		var pose: Dictionary = metadata["directions"][direction]
+		var composite := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+		var hand: Image
+		var sword: Image
+		for layer in pose["order"]:
+			var image := Image.load_from_file(root + str(pose["layers"][layer]))
+			assert_not_null(image)
+			if image == null:
+				continue
+			assert_eq(image.get_size(), Vector2i(128, 128))
+			assert_true(image.get_region(Rect2i(0, 120, 128, 8)).is_invisible())
+			assert_true(image.get_region(Rect2i(0, 0, 1, 128)).is_invisible())
+			assert_true(image.get_region(Rect2i(127, 0, 1, 128)).is_invisible())
+			composite.blend_rect(image, Rect2i(0, 0, 128, 128), Vector2i.ZERO)
+			if layer == "hand":
+				hand = image
+			if layer == "sword":
+				sword = image
+		var expected := Image.load_from_file(root + str(pose["composite"]))
+		assert_not_null(expected)
+		if expected != null:
+			assert_eq(composite.get_data(), expected.get_data())
+		assert_eq(pose["grip"], pose["sword_pivot"])
+		if hand != null and sword != null:
+			var socket: Array = pose["grip"]
+			var area := Rect2i(int(socket[0]) - 3, int(socket[1]) - 3, 7, 7)
+			assert_false(hand.get_region(area).is_invisible(), direction + " hand at socket")
+			assert_false(sword.get_region(area).is_invisible(), direction + " sword at socket")
+
+
+func test_ready_attack_and_recovery_attachments_transition() -> void:
+	var actions := CharacterAppearance.load_json(METADATA_PATH)
+	var locomotion := CharacterAppearance.load_json("res://assets/characters/player_design/locomotion/frames.json")
+	for direction in ["north", "south", "east", "west"]:
+		var idle: Dictionary = locomotion["directions"][direction]["idle"]["frames"][0]
+		var walk: Dictionary = locomotion["directions"][direction]["walk"]["frames"][0]
+		var attack: Array = actions["directions"][direction]["attack"]["frames"]
+		var recovery: Array = actions["directions"][direction]["recovery"]["frames"]
+		assert_eq(idle["grip"], walk["grip"])
+		assert_eq(idle["rotation_degrees"], walk["rotation_degrees"])
+		assert_eq(idle["grip"], recovery[2]["grip"])
+		assert_eq(idle["rotation_degrees"], recovery[2]["rotation_degrees"])
+		assert_lt(absf(float(idle["rotation_degrees"]) - float(attack[0]["rotation_degrees"])), 40.0)
+		assert_lt(absf(float(attack[5]["rotation_degrees"]) - float(recovery[0]["rotation_degrees"])), 20.0)
+		assert_lt(absf(float(recovery[0]["rotation_degrees"]) - float(idle["rotation_degrees"])), 15.0)
+
+
+func test_reaction_review_uses_current_runtime_metadata() -> void:
+	var file := FileAccess.open("res://docs/img/jgt-175/runtime-data.js", FileAccess.READ)
+	assert_not_null(file)
+	if file == null:
+		return
+	var text := file.get_as_text().trim_prefix("const runtimeData = ").strip_edges().trim_suffix(";")
+	var review: Variant = JSON.parse_string(text)
+	assert_true(review is Dictionary)
+	if not (review is Dictionary):
+		return
+	assert_eq(review["action"], CharacterAppearance.load_json(METADATA_PATH))
+	assert_eq(review["locomotion"], CharacterAppearance.load_json("res://assets/characters/player_design/locomotion/frames.json"))

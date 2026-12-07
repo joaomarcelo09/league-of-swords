@@ -28,7 +28,7 @@
               23,
               33
             ],
-            "rotation_degrees": 35,
+            "rotation_degrees": -115,
             "order": [
               "body",
               "sword",
@@ -41,7 +41,7 @@
               24,
               30
             ],
-            "rotation_degrees": 55,
+            "rotation_degrees": -110,
             "order": [
               "body",
               "sword",
@@ -54,7 +54,7 @@
               23,
               35
             ],
-            "rotation_degrees": -65,
+            "rotation_degrees": -200,
             "order": [
               "body",
               "sword",
@@ -67,7 +67,7 @@
               20,
               39
             ],
-            "rotation_degrees": -40,
+            "rotation_degrees": -165,
             "order": [
               "body",
               "sword",
@@ -80,7 +80,7 @@
               21,
               41
             ],
-            "rotation_degrees": -20,
+            "rotation_degrees": -150,
             "order": [
               "body",
               "sword",
@@ -93,7 +93,7 @@
               22,
               40
             ],
-            "rotation_degrees": -8,
+            "rotation_degrees": -143,
             "order": [
               "body",
               "sword",
@@ -113,7 +113,7 @@
               22,
               39
             ],
-            "rotation_degrees": -5,
+            "rotation_degrees": -140,
             "order": [
               "body",
               "sword",
@@ -126,7 +126,7 @@
               22,
               39
             ],
-            "rotation_degrees": 0,
+            "rotation_degrees": -135,
             "order": [
               "body",
               "sword",
@@ -139,7 +139,7 @@
               22,
               39
             ],
-            "rotation_degrees": 0,
+            "rotation_degrees": -135,
             "order": [
               "body",
               "sword",
@@ -193,7 +193,7 @@
               40,
               33
             ],
-            "rotation_degrees": -35,
+            "rotation_degrees": 110,
             "order": [
               "body",
               "sword",
@@ -206,7 +206,7 @@
               39,
               30
             ],
-            "rotation_degrees": -50,
+            "rotation_degrees": 85,
             "order": [
               "body",
               "sword",
@@ -219,7 +219,7 @@
               42,
               33
             ],
-            "rotation_degrees": 0,
+            "rotation_degrees": 135,
             "order": [
               "body",
               "sword",
@@ -232,7 +232,7 @@
               43,
               35
             ],
-            "rotation_degrees": 35,
+            "rotation_degrees": 170,
             "order": [
               "body",
               "sword",
@@ -245,7 +245,7 @@
               44,
               39
             ],
-            "rotation_degrees": 45,
+            "rotation_degrees": 160,
             "order": [
               "body",
               "sword",
@@ -258,7 +258,7 @@
               43,
               40
             ],
-            "rotation_degrees": 25,
+            "rotation_degrees": 160,
             "order": [
               "body",
               "sword",
@@ -278,7 +278,7 @@
               42,
               39
             ],
-            "rotation_degrees": 12,
+            "rotation_degrees": 147,
             "order": [
               "body",
               "sword",
@@ -291,7 +291,7 @@
               42,
               39
             ],
-            "rotation_degrees": 0,
+            "rotation_degrees": 135,
             "order": [
               "body",
               "sword",
@@ -304,7 +304,7 @@
               42,
               39
             ],
-            "rotation_degrees": 0,
+            "rotation_degrees": 135,
             "order": [
               "body",
               "sword",
@@ -358,7 +358,7 @@
               36,
               33
             ],
-            "rotation_degrees": -35,
+            "rotation_degrees": 100,
             "order": [
               "body",
               "sword",
@@ -371,7 +371,7 @@
               34,
               30
             ],
-            "rotation_degrees": -45,
+            "rotation_degrees": 90,
             "order": [
               "body",
               "sword",
@@ -384,7 +384,7 @@
               39,
               34
             ],
-            "rotation_degrees": 55,
+            "rotation_degrees": 190,
             "order": [
               "body",
               "sword",
@@ -397,7 +397,7 @@
               39,
               38
             ],
-            "rotation_degrees": 60,
+            "rotation_degrees": 195,
             "order": [
               "body",
               "sword",
@@ -410,7 +410,7 @@
               38,
               40
             ],
-            "rotation_degrees": 35,
+            "rotation_degrees": 160,
             "order": [
               "body",
               "sword",
@@ -423,7 +423,7 @@
               39,
               40
             ],
-            "rotation_degrees": 20,
+            "rotation_degrees": 155,
             "order": [
               "body",
               "sword",
@@ -443,7 +443,7 @@
               40,
               39
             ],
-            "rotation_degrees": 10,
+            "rotation_degrees": 145,
             "order": [
               "body",
               "sword",
@@ -456,7 +456,7 @@
               40,
               39
             ],
-            "rotation_degrees": 0,
+            "rotation_degrees": 135,
             "order": [
               "body",
               "sword",
@@ -469,7 +469,7 @@
               40,
               39
             ],
-            "rotation_degrees": 0,
+            "rotation_degrees": 135,
             "order": [
               "body",
               "sword",
@@ -520,75 +520,81 @@
         "frames": [
           {
             "grip": [
-              39,
+              25,
               33
             ],
-            "rotation_degrees": 35,
+            "rotation_degrees": -110,
             "order": [
               "sword",
-              "body"
+              "body",
+              "grip"
             ],
-            "visibility": "body_mask"
+            "visibility": "foreground_grip"
           },
           {
             "grip": [
-              38,
+              24,
               30
             ],
-            "rotation_degrees": 45,
+            "rotation_degrees": -110,
             "order": [
               "sword",
-              "body"
+              "body",
+              "grip"
             ],
-            "visibility": "body_mask"
+            "visibility": "foreground_grip"
           },
           {
             "grip": [
-              28,
+              23,
               34
             ],
-            "rotation_degrees": -55,
+            "rotation_degrees": -190,
             "order": [
               "sword",
-              "body"
+              "body",
+              "grip"
             ],
-            "visibility": "body_mask"
+            "visibility": "foreground_grip"
           },
           {
             "grip": [
-              27,
+              23,
               38
             ],
-            "rotation_degrees": -60,
+            "rotation_degrees": -195,
             "order": [
               "sword",
-              "body"
+              "body",
+              "grip"
             ],
-            "visibility": "body_mask"
+            "visibility": "foreground_grip"
           },
           {
             "grip": [
-              29,
+              23,
               40
             ],
-            "rotation_degrees": -35,
+            "rotation_degrees": -155,
             "order": [
               "sword",
-              "body"
+              "body",
+              "grip"
             ],
-            "visibility": "body_mask"
+            "visibility": "foreground_grip"
           },
           {
             "grip": [
-              37,
+              24,
               40
             ],
-            "rotation_degrees": -20,
+            "rotation_degrees": -155,
             "order": [
               "sword",
-              "body"
+              "body",
+              "grip"
             ],
-            "visibility": "body_mask"
+            "visibility": "foreground_grip"
           }
         ]
       },
@@ -599,39 +605,42 @@
         "frames": [
           {
             "grip": [
-              42,
+              22,
               39
             ],
-            "rotation_degrees": -10,
+            "rotation_degrees": -145,
             "order": [
               "sword",
-              "body"
+              "body",
+              "grip"
             ],
-            "visibility": "body_mask"
+            "visibility": "foreground_grip"
           },
           {
             "grip": [
-              44,
+              22,
               39
             ],
-            "rotation_degrees": 0,
+            "rotation_degrees": -135,
             "order": [
               "sword",
-              "body"
+              "body",
+              "grip"
             ],
-            "visibility": "body_mask"
+            "visibility": "foreground_grip"
           },
           {
             "grip": [
-              44,
+              22,
               39
             ],
-            "rotation_degrees": 0,
+            "rotation_degrees": -135,
             "order": [
               "sword",
-              "body"
+              "body",
+              "grip"
             ],
-            "visibility": "body_mask"
+            "visibility": "foreground_grip"
           }
         ]
       },

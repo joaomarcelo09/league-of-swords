@@ -1,0 +1,136 @@
+{
+  "canvas": [
+    128,
+    128
+  ],
+  "ground_anchor": [
+    64,
+    120
+  ],
+  "world_scale": 0.5,
+  "sampling": "nearest",
+  "weapon_hand": "right",
+  "source": "../staged_action/source",
+  "directions": {
+    "south": {
+      "grip": [
+        51,
+        88
+      ],
+      "sword_pivot": [
+        51,
+        88
+      ],
+      "rotation_degrees": 90,
+      "order": [
+        "far_leg",
+        "near_leg",
+        "body",
+        "free_arm",
+        "sword",
+        "sword_arm",
+        "hand"
+      ],
+      "layers": {
+        "far_leg": "south-far_leg.png",
+        "near_leg": "south-near_leg.png",
+        "body": "south-body.png",
+        "free_arm": "south-free_arm.png",
+        "sword": "south-sword.png",
+        "sword_arm": "south-sword_arm.png",
+        "hand": "south-hand.png"
+      },
+      "composite": "south-composite.png"
+    },
+    "north": {
+      "grip": [
+        51,
+        113
+      ],
+      "sword_pivot": [
+        51,
+        113
+      ],
+      "rotation_degrees": 180,
+      "order": [
+        "far_leg",
+        "near_leg",
+        "body",
+        "free_arm",
+        "sword",
+        "sword_arm",
+        "hand"
+      ],
+      "layers": {
+        "far_leg": "north-far_leg.png",
+        "near_leg": "north-near_leg.png",
+        "body": "north-body.png",
+        "free_arm": "north-free_arm.png",
+        "sword": "north-sword.png",
+        "sword_arm": "north-sword_arm.png",
+        "hand": "north-hand.png"
+      },
+      "composite": "north-composite.png"
+    },
+    "east": {
+      "grip": [
+        51,
+        101
+      ],
+      "sword_pivot": [
+        51,
+        101
+      ],
+      "rotation_degrees": 180,
+      "order": [
+        "far_leg",
+        "near_leg",
+        "free_arm",
+        "body",
+        "sword",
+        "sword_arm",
+        "hand"
+      ],
+      "layers": {
+        "far_leg": "east-far_leg.png",
+        "near_leg": "east-near_leg.png",
+        "body": "east-body.png",
+        "free_arm": "east-free_arm.png",
+        "sword": "east-sword.png",
+        "sword_arm": "east-sword_arm.png",
+        "hand": "east-hand.png"
+      },
+      "composite": "east-composite.png"
+    },
+    "west": {
+      "grip": [
+        51,
+        90
+      ],
+      "sword_pivot": [
+        51,
+        90
+      ],
+      "rotation_degrees": 90,
+      "order": [
+        "far_leg",
+        "near_leg",
+        "sword",
+        "sword_arm",
+        "body",
+        "free_arm",
+        "hand"
+      ],
+      "layers": {
+        "far_leg": "west-far_leg.png",
+        "near_leg": "west-near_leg.png",
+        "body": "west-body.png",
+        "free_arm": "west-free_arm.png",
+        "sword": "west-sword.png",
+        "sword_arm": "west-sword_arm.png",
+        "hand": "west-hand.png"
+      },
+      "composite": "west-composite.png"
+    }
+  }
+}
