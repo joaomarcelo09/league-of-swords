@@ -526,3 +526,26 @@ func test_tavi_house_quest_and_old_diamond_save() -> void:
 	panel._on_quest_pressed()
 	assert_eq(completed.world.quest_flags.get("diamond_quest"), "completed")
 	assert_eq(completed.inventory.items_of(completed_owner).size(), items.size() + 1)
+
+
+func test_candidate_art_loads_for_new_and_continue() -> void:
+	LaunchRequest.mode = "new"
+	var first := autofree(MainView.new()) as MainView
+	first.save_root = TEST_ROOT
+	first.save_slot = "candidate"
+	first.character_128_candidate = true
+	first._ready()
+	assert_eq(first.player_sprite_source, "player_design_128")
+	assert_not_null(first.player_sprite)
+	var character_id := first.character_state.id
+	assert_true(first.save_now().get("ok", false))
+	LaunchRequest.mode = "continue"
+	LaunchRequest.character_id = character_id
+	var resumed := autofree(MainView.new()) as MainView
+	resumed.save_root = TEST_ROOT
+	resumed.save_slot = "candidate"
+	resumed.character_128_candidate = true
+	resumed._ready()
+	assert_eq(resumed.character_state.id, character_id)
+	assert_eq(resumed.player_sprite_source, "player_design_128")
+	assert_not_null(resumed.player_sprite)

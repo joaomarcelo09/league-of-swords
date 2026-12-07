@@ -15,6 +15,7 @@ const DEFAULT_PLAYER_NAME: String = "Hero"
 const APPEARANCES_PATH: String = "res://data/appearances.json"
 const PLAYER_APPEARANCE_ID: String = "player_default"
 const PlayerDesignSprite = preload("res://src/view/player_design_sprite.gd")
+const PlayerDesignCandidate = preload("res://src/view/player_design_candidate.gd")
 
 @export var zone_map_path: String = ZONE_MAP_PATH
 @export var zone_json_path: String = ZONE_JSON_PATH
@@ -41,6 +42,7 @@ var player_marker: Node2D = null
 var player_sprite: LayeredSprite = null
 ## "placeholder" or "none" (diamond marker) - which art the player uses.
 var player_sprite_source: String = CharacterAppearance.SOURCE_NONE
+var character_128_candidate: bool = false
 var player_animator: CharacterAnimator = CharacterAnimator.new()
 var entity_layer: EntityLayer = null
 var hud: HUD = null
@@ -790,6 +792,16 @@ func _create_player_marker() -> void:
 
 ## Returns a LayeredSprite for the player appearance, or null if no art could be loaded.
 func _build_player_sprite() -> LayeredSprite:
+	if character_128_candidate or OS.get_cmdline_user_args().has("--character-128"):
+		var candidate := PlayerDesignCandidate.new()
+		if candidate.setup_candidate():
+			candidate.name = "PlayerSprite"
+			player_sprite_source = "player_design_128"
+			return candidate
+		candidate.free()
+		push_error("MainView: 128px character candidate failed to load")
+		get_tree().quit(1)
+		return null
 	var redesigned := PlayerDesignSprite.new()
 	if redesigned.setup():
 		redesigned.name = "PlayerSprite"
