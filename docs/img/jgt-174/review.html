@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Attack and recovery review</title>
+<style>
+body { background: #242126; color: #f1e8db; font: 16px sans-serif; margin: 2rem; }
+.row { display: flex; flex-wrap: wrap; gap: 1rem; }
+figure { margin: 0; background: #c2b9aa; color: #211d20; text-align: center; }
+canvas { display: block; image-rendering: pixelated; }
+.small { width: 64px; height: 64px; }
+.large { width: 256px; height: 256px; }
+</style>
+<h1>Attack and recovery</h1>
+<p>Each direction holds idle for 300 ms, attacks for 450 ms, recovers for 200 ms, then returns to idle. Contact and slash begin at 150 ms; the slash lasts 75 ms. Effects are omitted from this body and weapon review.</p>
+<p id="clock"></p>
+<div class="row" id="previews"></div>
+<script>
+const directions = ['south', 'north', 'east', 'west'];
+const root = '../../../assets/characters/player_design/staged_action/';
+const images = {};
+for (const direction of directions) {
+  images[direction] = {};
+  for (const action of ['attack', 'recovery']) {
+    const image = new Image();
+    image.src = `${root}${action}/${direction}-composite.png`;
+    images[direction][action] = image;
+  }
+  const figure = document.createElement('figure');
+  const title = document.createElement('figcaption');
+  title.textContent = direction;
+  figure.append(title);
+  for (const scale of ['small', 'large']) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    canvas.className = scale;
+    canvas.dataset.direction = direction;
+    figure.append(canvas);
+  }
+  document.querySelector('#previews').append(figure);
+}
+const start = performance.now();
+function draw(now) {
+  const elapsed = (now - start) % 950;
+  let action = 'recovery';
+  let frame = 2;
+  let label = 'idle';
+  if (elapsed >= 300 && elapsed < 750) {
+    action = 'attack';
+    frame = Math.floor((elapsed - 300) / 75);
+    label = `attack ${frame + 1}${elapsed >= 450 && elapsed < 525 ? ' — contact / slash' : ''}`;
+  } else if (elapsed >= 750) {
+    frame = Math.min(2, Math.floor((elapsed - 750) * 3 / 200));
+    label = `recovery ${frame + 1}`;
+  }
+  document.querySelector('#clock').textContent = label;
+  for (const canvas of document.querySelectorAll('canvas')) {
+    const context = canvas.getContext('2d');
+    context.clearRect(0, 0, 128, 128);
+    const image = images[canvas.dataset.direction][action];
+    if (image.complete && image.naturalWidth) context.drawImage(image, frame * 128, 0, 128, 128, 0, 0, 128, 128);
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script>
+</html>
