@@ -663,6 +663,15 @@ func submit_held_move(cmd: Commands.MoveTo) -> bool:
 	var entity := get_entity(cmd.entity_id)
 	if entity == null or entity.dead or zone == null:
 		return false
+	for pending: Commands.Command in _command_queue:
+		if pending.entity_id != cmd.entity_id:
+			continue
+		if pending is Commands.CastSkill or pending is Commands.Dash:
+			return false
+		if pending is Commands.AttackTarget:
+			var target := get_entity((pending as Commands.AttackTarget).target_id)
+			if target != null and not target.dead:
+				return false
 	if zone.find_path(entity.tile(), cmd.target).is_empty():
 		return false
 	if _held_moves.has(cmd.entity_id):

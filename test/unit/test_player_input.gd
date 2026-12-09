@@ -199,6 +199,53 @@ func test_held_movement_coalesces_changed_destinations_and_stops_on_release() ->
 	assert_eq((_player.command as Commands.MoveTo).point, latest)
 
 
+func test_pending_skill_takes_priority_over_held_movement() -> void:
+	var p_input: PlayerInput = autofree(PlayerInput.new())
+	p_input.setup(_player.id, _sim, null, _registry)
+	var mouse_down := InputEventMouseButton.new()
+	mouse_down.button_index = MOUSE_BUTTON_RIGHT
+	mouse_down.pressed = true
+	p_input.handle_input(mouse_down, Vector2(2.5, 1.5))
+	var skill := InputEventAction.new()
+	skill.action = "skill_q"
+	skill.pressed = true
+	assert_true(p_input.handle_input(skill, Vector2(4.5, 1.5)) is Commands.CastSkill)
+	var destination := Vector2(3.5, 1.5)
+	assert_null(p_input.handle_process(0.01, destination))
+	_sim.step(_sim.tick_length)
+	assert_true(_player.command is Commands.CastSkill)
+	var resolved := false
+	var movement_resumed := false
+	for i in range(20):
+		var move := p_input.handle_process(0.01, destination)
+		_sim.step(_sim.tick_length)
+		if move is Commands.MoveTo and _player.command is Commands.MoveTo:
+			movement_resumed = (_player.command as Commands.MoveTo).point == destination
+		for event in _sim.drain_events():
+			if event.get("type") == "skill_cast" and event.get("slot") == "Q":
+				resolved = true
+	assert_true(resolved)
+	assert_true(movement_resumed)
+
+
+func test_pending_enemy_attack_takes_priority_over_held_ground() -> void:
+	var p_input: PlayerInput = autofree(PlayerInput.new())
+	p_input.setup(_player.id, _sim, null, _registry)
+	var enemy := _sim.spawn("enemy", Vector2i(3, 1), 2.0)
+	var mouse_down := InputEventMouseButton.new()
+	mouse_down.button_index = MOUSE_BUTTON_RIGHT
+	mouse_down.pressed = true
+	assert_true(p_input.handle_input(mouse_down, enemy.pos) is Commands.AttackTarget)
+	var destination := Vector2(2.5, 1.5)
+	assert_null(p_input.handle_process(0.01, destination))
+	_sim.step(_sim.tick_length)
+	assert_true(_player.command is Commands.AttackTarget)
+	assert_eq((_player.command as Commands.AttackTarget).target_id, enemy.id)
+	assert_true(p_input.handle_process(0.01, destination) is Commands.MoveTo)
+	_sim.step(_sim.tick_length)
+	assert_true(_player.command is Commands.MoveTo)
+
+
 func test_synthetic_input_map_actions() -> void:
 	var zv: ZoneView = autofree(ZoneView.new())
 	zv.setup(_registry)
