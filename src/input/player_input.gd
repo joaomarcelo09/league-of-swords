@@ -4,6 +4,7 @@ extends Node
 signal attack_mode_changed(active: bool)
 signal ground_move_requested(pos: Vector2)
 signal ledger_interact
+signal tool_interact
 ## Right-click on a zone NPC while within `npc_interact_range`; the view opens its UI.
 signal npc_interact(npc_id: String)
 
@@ -146,6 +147,13 @@ func handle_input(event: InputEvent, override_mouse_pos: Vector2 = Vector2.INF) 
 	var mouse_pos := override_mouse_pos if override_mouse_pos.is_finite() else get_mouse_entity_position()
 	var player_pos := player.pos
 
+	if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode == KEY_F or event.keycode == KEY_F):
+		if not attack_target_mode and world != null and world.zone is ChunkedZone:
+			var tool_pos := Vector2(72.5, 58.5)
+			if player_pos.distance_to(tool_pos) <= world.npc_interact_range():
+				tool_interact.emit()
+				return null
+
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		if event.pressed:
 			if attack_target_mode:
@@ -155,6 +163,15 @@ func handle_input(event: InputEvent, override_mouse_pos: Vector2 = Vector2.INF) 
 					world.submit(cmd)
 				return cmd
 			else:
+				if tool_available():
+					var tool_pos := Vector2(72.5, 58.5)
+					if mouse_pos.distance_to(tool_pos) <= npc_pick_radius and player_pos.distance_to(tool_pos) <= world.npc_interact_range():
+						is_holding_right = false
+						hold_timer = 0.0
+						held_destination = Vector2.INF
+						world.stop_movement(player_id)
+						tool_interact.emit()
+						return null
 				if _ledger_available():
 					var ledger_pos := Vector2(44.5, 60.5)
 					if mouse_pos.distance_to(ledger_pos) <= npc_pick_radius and player_pos.distance_to(ledger_pos) <= world.npc_interact_range():
@@ -247,6 +264,31 @@ func _ledger_available() -> bool:
 		if str(item.get("def_id", "")) == "q03_ledger":
 			return false
 	return true
+
+
+func tool_available() -> bool:
+	if world == null or not world.zone is ChunkedZone or world.inventory == null:
+		return false
+	if str(world.quest_flags.get("q03_tool.state", "not_started")) != "active":
+		return false
+	var items: Dictionary = world.inventory.to_dict()["items"]
+	for item: Dictionary in items.values():
+		if str(item.get("def_id", "")) == "q03_tool":
+			return false
+	return true
+
+
+func tool_message() -> String:
+	if world == null:
+		return "The tool is unavailable."
+	var state := str(world.quest_flags.get("q03_tool.state", "not_started"))
+	if state == "completed":
+		return "Orrin's tool has already been returned."
+	if state != "active":
+		return "Ask Orrin about this tool first."
+	if not tool_available():
+		return "The tool is elsewhere. Check the ground, your inventory, or Tavi's recovery stock."
+	return ""
 
 
 func handle_process(_delta: float, override_mouse_pos: Vector2 = Vector2.INF) -> Commands.Command:

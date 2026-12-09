@@ -165,7 +165,7 @@ static func on_player_death(
 			if uid == int(world.flags.get("pending_ruin_sword", 0)):
 				continue
 			var item_owner := merchant_owner
-			if world.inventory.def_id_of(uid) in ["ruin_sword", "q03_ledger"]:
+			if world.inventory.def_id_of(uid) in ["ruin_sword", "q03_ledger", "q03_tool"]:
 				item_owner = "merchant:floor1_city_merchant"
 			var transfer_ok := world.inventory.transfer(uid, item_owner)
 			if not transfer_ok:

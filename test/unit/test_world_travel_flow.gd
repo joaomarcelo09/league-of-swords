@@ -98,13 +98,13 @@ func _make_map() -> WorldMap:
 	return map
 
 
-func _make_session(map: WorldMap) -> GameSession:
+func _make_session(map: WorldMap, spawn_tile: Vector2i = Vector2i(1, 1)) -> GameSession:
 	var chunked := ChunkedWorld.new(map, Callable(self, "_load_chunk_zone"), TOWN_CHUNK)
 	assert_true(chunked.is_valid(), "chunked world must load: %s" % str(chunked.errors))
 	var chunked_zone := ChunkedZone.new(chunked)
 	var session := GameSession.new(chunked_zone, _registry, null, null, null, "floor1")
 	session.zone_loader = Callable(self, "_load_travel_zone")
-	session.spawn_player(Vector2i(1, 1))
+	session.spawn_player(spawn_tile)
 	assert_not_null(session.player, "player must spawn in the town")
 	return session
 
@@ -505,3 +505,98 @@ func _assert_door_inventory(session: GameSession, expected: Array) -> void:
 	assert_eq(session.inventory.to_dict()["items"].size(), expected.size())
 	assert_eq(session.world.quest_flags.get("diamond_quest"), "seeking")
 	assert_has(session.world.bosses_defeated, "floor1_ruin_guardian")
+
+
+func _make_tool_session() -> GameSession:
+	var map: WorldMap = WorldMap.load_from_dict({
+		"chunk_size": [CHUNK_SIZE, CHUNK_SIZE],
+		"load_radius": 1,
+		"chunks": [_chunk(TOWN_CHUNK, [2, 1])],
+		"transitions": [],
+	})
+	return _make_session(map, Vector2i(72, 58))
+
+
+func test_tool_cue_intercepts_only_before_collection() -> void:
+	var session: GameSession = _make_tool_session()
+	session.world.quest_flags["q03_tool.state"] = "active"
+	var input := PlayerInput.new()
+	add_child_autofree(input)
+	input.setup(session.player.id, session.world, null, _registry)
+	watch_signals(input)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	input.handle_input(click, session.player.pos)
+	assert_signal_emitted(input, "tool_interact")
+	var uid := session.inventory.create("q03_tool", "ground:floor1")
+	assert_false(input.tool_available())
+	assert_true(session.inventory.pickup(uid, "character:%d" % session.player.id))
+	assert_false(input.tool_available())
+	assert_true(session.inventory.transfer(uid, "merchant:floor1_city_merchant"))
+	assert_false(input.tool_available())
+
+
+func test_tool_inspection_reports_each_quest_state() -> void:
+	var session: GameSession = _make_tool_session()
+	var input: PlayerInput = PlayerInput.new()
+	add_child_autofree(input)
+	input.setup(session.player.id, session.world, null, _registry)
+	var interactions: Array[int] = [0]
+	input.tool_interact.connect(func() -> void: interactions[0] += 1)
+	var inspect: InputEventKey = InputEventKey.new()
+	inspect.physical_keycode = KEY_F
+	inspect.pressed = true
+	input.handle_input(inspect)
+	assert_eq(interactions[0], 1)
+	assert_eq(input.tool_message(), "Ask Orrin about this tool first.")
+	session.world.quest_flags["q03_tool.state"] = "active"
+	assert_eq(input.tool_message(), "")
+	input.handle_input(inspect)
+	assert_eq(interactions[0], 2)
+	var owner: String = "character:%d" % session.player.id
+	var uid: int = session.inventory.create("q03_tool", "ground:floor1")
+	var elsewhere: String = input.tool_message()
+	assert_true(elsewhere.contains("ground"))
+	assert_true(session.inventory.pickup(uid, owner))
+	assert_eq(input.tool_message(), elsewhere)
+	assert_true(session.inventory.transfer(uid, "merchant:floor1_city_merchant"))
+	assert_eq(input.tool_message(), elsewhere)
+	input.handle_input(inspect)
+	input.handle_input(inspect)
+	assert_eq(interactions[0], 4)
+	assert_eq(session.inventory.to_dict()["items"].size(), 1)
+	session.world.quest_flags["q03_tool.state"] = "completed"
+	assert_true(input.tool_message().contains("already been returned"))
+	input.handle_input(inspect)
+	assert_eq(interactions[0], 5)
+
+
+func test_tool_inspection_preserves_other_input() -> void:
+	var session: GameSession = _make_tool_session()
+	var input: PlayerInput = PlayerInput.new()
+	add_child_autofree(input)
+	input.setup(session.player.id, session.world, null, _registry)
+	watch_signals(input)
+	var click: InputEventMouseButton = InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	var destination: Vector2 = Vector2(71.5, 58.5)
+	assert_true(input.handle_input(click, destination) is Commands.MoveTo)
+	assert_true(input.is_holding_right)
+	var inspect: InputEventKey = InputEventKey.new()
+	inspect.physical_keycode = KEY_F
+	inspect.pressed = true
+	input.handle_input(inspect)
+	assert_signal_emitted(input, "tool_interact")
+	assert_true(input.is_holding_right)
+	assert_true(input.handle_process(0.2, Vector2(70.5, 58.5)) is Commands.MoveTo)
+	input.attack_target_mode = true
+	var interactions: Array[int] = [0]
+	input.tool_interact.connect(func() -> void: interactions[0] += 1)
+	input.handle_input(inspect)
+	assert_eq(interactions[0], 0)
+	input.attack_target_mode = false
+	session.player.pos = Vector2(65.5, 58.5)
+	input.handle_input(inspect)
+	assert_eq(interactions[0], 0)

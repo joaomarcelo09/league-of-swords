@@ -702,3 +702,90 @@ func test_tavi_ledger_ground_ownership_prevents_replacement() -> void:
 	assert_false(main._commit_ledger("collect", owner))
 	assert_true(state.inventory.pickup(ledger, owner))
 	assert_eq(state.inventory.items_of(owner), [ledger])
+
+
+func test_orrin_tool_atomic_quest_and_retry() -> void:
+	var state := WorldState.new()
+	state.inventory = Inventory.new(_item_db)
+	var sim := WorldSim.new(_zone, _registry, state.inventory, _item_db)
+	var player := _player(sim, _center())
+	var owner := "character:%d" % player.id
+	var store := FailingQuestStore.new(TEST_ROOT, _item_db)
+	assert_true(store.save_world("tool", state).get("ok", false))
+	var main := MainView.new()
+	autofree(main)
+	main.world_state = state
+	main.inventory = state.inventory
+	main.item_db = _item_db
+	main.player = player
+	main.save_store = store
+	main.save_slot = "tool"
+	main.character_state = CharacterState.new()
+	main.character_state.id = "char_1"
+	var panel := MerchantPanel.new()
+	add_child_autofree(panel)
+	panel.tool_commit = main._commit_tool
+	panel.open_for({"id": "floor1_smith"}, state.inventory, _item_db, owner, state.flags)
+	assert_true(panel.tool_label.text.contains("paving south and west"))
+	assert_false(panel.ledger_button.visible)
+	assert_false(state.flags.has("q03_ledger.state"))
+	store.fail_write = true
+	panel.tool_button.pressed.emit()
+	assert_false(state.flags.has("q03_tool.state"))
+	assert_true(panel.tool_label.text.contains("try again"))
+	store.fail_write = false
+	panel.tool_button.pressed.emit()
+	assert_eq(state.flags.get("q03_tool.state"), "active")
+	store.fail_write = true
+	assert_false(main._commit_tool("collect", owner))
+	assert_eq(state.inventory.items_of(owner).size(), 0)
+	store.fail_write = false
+	assert_true(main._commit_tool("collect", owner))
+	var tool := state.inventory.items_of(owner)[0]
+	assert_eq(state.inventory.def_id_of(tool), "q03_tool")
+	assert_false(main._commit_tool("collect", owner))
+	var saved: WorldState = store.load_world("tool").get("value")
+	assert_eq(saved.inventory.items_of("character:char_1"), [tool])
+	panel.refresh()
+	store.fail_write = true
+	panel.tool_button.pressed.emit()
+	assert_eq(state.inventory.items_of(owner), [tool])
+	assert_eq(state.flags.get("q03_tool.state"), "active")
+	saved = store.load_world("tool").get("value")
+	assert_eq(saved.inventory.items_of("character:char_1"), [tool])
+	store.fail_write = false
+	panel.tool_button.pressed.emit()
+	assert_eq(state.flags.get("q03_tool.state"), "completed")
+	assert_true(state.inventory.is_consumed(tool))
+	var rewards := state.inventory.items_of(owner)
+	assert_eq(rewards.size(), 1)
+	assert_eq(state.inventory.def_id_of(rewards[0]), "healing_draught")
+	panel.tool_button.pressed.emit()
+	assert_eq(state.inventory.items_of(owner), rewards)
+	saved = store.load_world("tool").get("value")
+	assert_eq(saved.flags.get("q03_tool.state"), "completed")
+	assert_true(saved.inventory.is_consumed(tool))
+	assert_eq(saved.inventory.items_of("character:char_1"), rewards)
+
+
+func test_orrin_tool_ground_ownership_prevents_replacement() -> void:
+	var state := WorldState.new()
+	state.inventory = Inventory.new(_item_db)
+	state.flags["q03_tool.state"] = "active"
+	var sim := WorldSim.new(_zone, _registry, state.inventory, _item_db)
+	var player := _player(sim, _center())
+	var owner := "character:%d" % player.id
+	var tool := state.inventory.create("q03_tool", "ground:floor1")
+	var main := MainView.new()
+	autofree(main)
+	main.world_state = state
+	main.inventory = state.inventory
+	main.item_db = _item_db
+	main.player = player
+	main.save_store = FailingQuestStore.new(TEST_ROOT, _item_db)
+	main.save_slot = "tool_ground"
+	main.character_state = CharacterState.new()
+	main.character_state.id = "char_1"
+	assert_false(main._commit_tool("collect", owner))
+	assert_true(state.inventory.pickup(tool, owner))
+	assert_eq(state.inventory.items_of(owner), [tool])
