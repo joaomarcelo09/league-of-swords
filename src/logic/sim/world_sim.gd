@@ -44,6 +44,7 @@ var _swing_strike_s: float = 0.15
 var _swing_attack_s: float = 0.45
 var _swing_recovery_s: float = 0.2
 var _command_queue: Array[Commands.Command] = []
+var _held_moves: Dictionary = {}
 var _accumulator: float = 0.0
 
 var _begin_handlers: Dictionary = {}
@@ -654,7 +655,30 @@ func get_entity(id: int) -> Entity:
 
 func submit(cmd: Commands.Command) -> void:
 	if cmd != null:
+		_held_moves.erase(cmd.entity_id)
 		_command_queue.append(cmd)
+
+
+func submit_held_move(cmd: Commands.MoveTo) -> bool:
+	var entity := get_entity(cmd.entity_id)
+	if entity == null or entity.dead or zone == null:
+		return false
+	for pending: Commands.Command in _command_queue:
+		if pending.entity_id != cmd.entity_id:
+			continue
+		if pending is Commands.CastSkill or pending is Commands.Dash:
+			return false
+		if pending is Commands.AttackTarget:
+			var target := get_entity((pending as Commands.AttackTarget).target_id)
+			if target != null and not target.dead:
+				return false
+	if zone.find_path(entity.tile(), cmd.target).is_empty():
+		return false
+	if _held_moves.has(cmd.entity_id):
+		_command_queue.erase(_held_moves[cmd.entity_id])
+	_held_moves[cmd.entity_id] = cmd
+	_command_queue.append(cmd)
+	return true
 
 
 func drain_events() -> Array[Dictionary]:
@@ -678,11 +702,15 @@ func _tick() -> void:
 	tick_count += 1
 	var pending: Array[Commands.Command] = _command_queue.duplicate()
 	_command_queue.clear()
+	var held_moves := _held_moves.values()
+	_held_moves.clear()
 	for cmd: Commands.Command in pending:
 		if cmd == null:
 			continue
 		var entity: Entity = get_entity(cmd.entity_id)
 		if entity == null or entity.dead:
+			continue
+		if held_moves.has(cmd) and (zone == null or zone.find_path(entity.tile(), (cmd as Commands.MoveTo).target).is_empty()):
 			continue
 		_apply_command(entity, cmd)
 	for key: Variant in spawn_timers:

@@ -302,3 +302,58 @@ func test_octant_quantization_table() -> void:
 	# Scale does not matter.
 	assert_eq(Facing.octant(Vector2(0.001, 0.001)), Facing.SOUTH_EAST)
 	assert_eq(Facing.octant(Vector2(500, -500)), Facing.NORTH_EAST)
+
+
+func test_held_destinations_turn_on_next_tick_and_continue_after_release() -> void:
+	var zone := Zone.load_from_strings(OPEN_MAP, LEGEND)
+	var sim := WorldSim.new(zone, _registry)
+	var e := sim.spawn("player", Vector2i(5, 5), _speed)
+	var p_input: PlayerInput = autofree(PlayerInput.new())
+	p_input.setup(e.id, sim, null, _registry)
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_RIGHT
+	down.pressed = true
+	p_input.handle_input(down, Vector2(9.5, 5.5))
+	sim.step(sim.tick_length)
+	var targets := [Vector2(5.5, 9.5), Vector2(1.5, 5.5), Vector2(5.5, 1.5), Vector2(9.5, 5.5)]
+	for target: Vector2 in targets:
+		var before := e.pos
+		assert_not_null(p_input.handle_process(0.001, target))
+		sim.step(sim.tick_length)
+		assert_gt((e.pos - before).dot(target - before), 0.0)
+		assert_eq((e.command as Commands.MoveTo).point, target)
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_RIGHT
+	up.pressed = false
+	p_input.handle_input(up, targets.back())
+	var before := e.pos
+	assert_null(p_input.handle_process(0.001, Vector2(1.5, 1.5)))
+	sim.step(sim.tick_length)
+	assert_gt(e.pos.x, before.x)
+	assert_eq((e.command as Commands.MoveTo).point, targets.back())
+
+
+func test_held_blocked_and_unreachable_destinations_keep_latest_valid_path() -> void:
+	var map := """#########
+#...#...#
+#...#...#
+#...#...#
+#########"""
+	var zone := Zone.load_from_strings(map, LEGEND)
+	var sim := WorldSim.new(zone, _registry)
+	var e := sim.spawn("player", Vector2i(1, 1), _speed)
+	var p_input: PlayerInput = autofree(PlayerInput.new())
+	p_input.setup(e.id, sim, null, _registry)
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_RIGHT
+	down.pressed = true
+	p_input.handle_input(down, Vector2(3.5, 1.5))
+	var valid := Vector2(3.5, 3.5)
+	assert_not_null(p_input.handle_process(0.001, valid))
+	assert_null(p_input.handle_process(0.001, Vector2(4.5, 2.5)))
+	assert_null(p_input.handle_process(0.001, Vector2(6.5, 2.5)))
+	sim.step(sim.tick_length)
+	assert_eq((e.command as Commands.MoveTo).point, valid)
+	assert_null(p_input.handle_process(0.001, Vector2(6.5, 2.5)))
+	sim.step(sim.tick_length)
+	assert_eq((e.command as Commands.MoveTo).point, valid)
