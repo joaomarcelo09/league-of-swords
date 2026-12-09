@@ -85,12 +85,12 @@ func test_telegraph_start_event_creates_telegraph_view_progress_0_to_1_and_frees
 	var duration: float = 0.5
 	var event: Dictionary = {
 		"type": "telegraph_start",
-		"tick": 1,
+		"tick": 0,
 		"source": 2,
 		"shape": "cone",
 		"duration": duration,
 		"duration_s": duration,
-		"duration_ticks": 15,
+		"duration_ticks": 10,
 		"origin": Vector2(4.5, 10.5),
 		"dir": Vector2(0.0, -1.0),
 		"range": 2.5,
@@ -107,12 +107,14 @@ func test_telegraph_start_event_creates_telegraph_view_progress_0_to_1_and_frees
 	assert_false(tele.is_queued_for_deletion())
 
 	# Advance 50%
-	tele.advance(duration * 0.5)
+	session.world.step(session.world.tick_length * 5.0)
+	layer.sync()
 	assert_almost_eq(tele.progress, 0.5, 0.01)
 	assert_false(tele.is_queued_for_deletion())
 
 	# Advance remaining 50% -> reaches 1.0 and frees
-	tele.advance(duration * 0.5)
+	session.world.step(session.world.tick_length * 5.0)
+	layer.sync()
 	assert_almost_eq(tele.progress, 1.0, 0.01)
 	assert_true(tele.is_queued_for_deletion(), "TelegraphView must queue_free after duration elapsed")
 
@@ -127,9 +129,9 @@ func test_telegraph_view_line_and_circle_shapes() -> void:
 		"range": 3.0,
 		"width": 1.0,
 		"duration_s": 0.4
-	}, 32, _registry)
+	}, 32, _registry, 0.1)
 	assert_eq(line_tele.shape_type, "line")
-	line_tele.advance(0.2)
+	line_tele.sync_tick(2)
 	assert_almost_eq(line_tele.progress, 0.5, 0.01)
 
 	var circle_tele := TelegraphView.new()
@@ -141,11 +143,62 @@ func test_telegraph_view_line_and_circle_shapes() -> void:
 		"range": 2.0,
 		"radius": 1.5,
 		"duration_s": 0.4
-	}, 32, _registry)
+	}, 32, _registry, 0.1)
 	assert_eq(circle_tele.shape_type, "circle")
-	circle_tele.advance(0.4)
+	circle_tele.sync_tick(4)
 	assert_almost_eq(circle_tele.progress, 1.0, 0.01)
 	assert_true(circle_tele.is_queued_for_deletion())
+
+
+func test_telegraph_follows_batched_simulation_ticks_through_activation() -> void:
+	var sim := WorldSim.new(_zone, _registry)
+	var layer := EntityLayer.new()
+	autofree(layer)
+	layer.setup_world(sim, _zone_view, _registry)
+	var enemy := sim.spawn_enemy("ash_stalker", Vector2i(2, 2))
+	var player := sim.spawn("player", Vector2i(3, 2), 0.0, 100.0)
+	var cfg := _registry.get_entry("enemies", "ash_stalker")
+	var ticks := 8
+	EnemyAI._start_windup(sim, enemy, player, cfg["attack"], ticks * sim.tick_length, ticks)
+	sim.step(sim.tick_length * 2.0)
+	layer.sync()
+	var tele := layer.get_telegraph_views()[0]
+	assert_almost_eq(tele.progress, 0.25, 0.001)
+
+	var before_stall := sim.tick_count
+	sim.step(MainView.clamp_frame_dt(10.0, sim.tick_length * 2.0))
+	layer.sync()
+	assert_eq(sim.tick_count, before_stall + 2)
+	assert_almost_eq(tele.progress, 0.5, 0.001)
+	assert_false(tele.is_queued_for_deletion())
+	assert_eq(player.hp, 100.0)
+
+	sim.step(sim.tick_length * 3.0)
+	layer.sync()
+	assert_almost_eq(tele.progress, 0.875, 0.001)
+	assert_false(tele.is_queued_for_deletion())
+	assert_eq(player.hp, 100.0)
+	sim.step(sim.tick_length)
+	layer.sync()
+	assert_true(tele.is_queued_for_deletion())
+	assert_lt(player.hp, 100.0)
+
+
+func test_telegraph_consumed_after_activation_is_immediately_removed() -> void:
+	var sim := WorldSim.new(_zone, _registry)
+	var layer := EntityLayer.new()
+	autofree(layer)
+	layer.setup_world(sim, _zone_view, _registry)
+	var enemy := sim.spawn_enemy("ash_stalker", Vector2i(2, 2))
+	var player := sim.spawn("player", Vector2i(3, 2), 0.0, 100.0)
+	var cfg := _registry.get_entry("enemies", "ash_stalker")
+	EnemyAI._start_windup(sim, enemy, player, cfg["attack"], 3.0 * sim.tick_length, 3)
+	sim.step(sim.tick_length * 3.0)
+	layer.sync()
+	var tele := layer.get_telegraph_views()[0]
+	assert_true(tele.is_queued_for_deletion())
+	assert_eq(tele.progress, 1.0)
+	assert_lt(player.hp, 100.0)
 
 
 func test_transition_circle_telegraph_grows_from_origin_with_balance_colors() -> void:
@@ -160,7 +213,7 @@ func test_transition_circle_telegraph_grows_from_origin_with_balance_colors() ->
 		"duration_s": 2.0,
 		"phase": 2,
 		"transition": true,
-	}, 32, _registry)
+	}, 32, _registry, 0.1)
 
 	assert_true(tele.transition, "the scream telegraph is flagged as a transition")
 	assert_eq(tele.get_circle_center_px(), Vector2.ZERO, "a transition circle is centred on the origin")
@@ -168,12 +221,12 @@ func test_transition_circle_telegraph_grows_from_origin_with_balance_colors() ->
 	assert_eq(tele.telegraph_fill_color, EntityView.parse_color(_registry.get_balance("view.transition_telegraph_fill_color"), Color.WHITE), "stronger tint comes from balance")
 	assert_ne(tele.telegraph_fill_color, TelegraphView.DEFAULT_TELEGRAPH_FILL_COLOR, "distinct from a normal telegraph")
 
-	tele.advance(1.0)
+	tele.sync_tick(10)
 	assert_almost_eq(tele.progress, 0.5, 0.01)
 	assert_almost_eq(tele.current_circle_radius_px(), 4.0 * 32.0 * 0.5, 0.01, "the fill reaches half the radius at half time")
 	assert_false(tele.is_queued_for_deletion())
 
-	tele.advance(1.0)
+	tele.sync_tick(20)
 	assert_almost_eq(tele.current_circle_radius_px(), 4.0 * 32.0, 0.01, "full radius at impact")
 	assert_true(tele.is_queued_for_deletion())
 

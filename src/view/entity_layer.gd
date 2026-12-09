@@ -174,6 +174,11 @@ func sync() -> void:
 	if world == null:
 		return
 
+	if telegraphs_root != null:
+		for child: Node in telegraphs_root.get_children():
+			if child is TelegraphView:
+				child.sync_tick(world.tick_count)
+
 	var current_living_ids: Dictionary = {}
 	var player_entity: Entity = session.player if session != null else null
 
@@ -322,7 +327,7 @@ func _spawn_telegraph(event: Dictionary) -> void:
 
 	var telegraph := TelegraphView.new()
 	telegraphs_root.add_child(telegraph)
-	telegraph.setup(event, tile_px, registry)
+	telegraph.setup(event, tile_px, registry, world.tick_length)
 
 
 func _spawn_floating_text(event: Dictionary) -> void:
