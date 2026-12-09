@@ -877,6 +877,8 @@ func handle_event(event: Dictionary) -> void:
 	elif event_type == "ruin_diamond_acquired":
 		show_travel_message("Ruin Diamond acquired")
 		refresh_inventory()
+	elif event_type == "ruin_diamond_save_failed":
+		show_travel_message("Could not save the diamond. Defeat the guardian again to retry.")
 
 
 ## Message for a gate/door that is sealed until its boss is defeated.

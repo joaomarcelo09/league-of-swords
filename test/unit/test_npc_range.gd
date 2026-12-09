@@ -24,6 +24,14 @@ class FailingRewardInventory extends Inventory:
 			return false
 		return super.transfer(uid, new_owner)
 
+class FailingQuestStore extends SaveStore:
+	var fail_write := false
+
+	func save_world(slot: String, state: WorldState) -> Dictionary:
+		if fail_write:
+			return {"ok": false, "error": "injected failure"}
+		return super.save_world(slot, state)
+
 var _registry: DataRegistry = null
 var _item_db: ItemDB = null
 var _zone: Zone = null
@@ -438,6 +446,66 @@ func test_tavi_hand_in_after_loading_diamond_held_version_one_save() -> void:
 		assert_eq(restored.inventory.def_id_of(items[0]), "ruin_sword")
 		assert_true(restored.inventory.equip("character:1", items[0]))
 		assert_almost_eq(restored.inventory.equipped_stats(p.stats, "character:1").atk, p.stats.atk + 5.0, 0.001)
+
+
+func test_tavi_quest_save_failure_and_retry() -> void:
+	var state := WorldState.new()
+	state.inventory = Inventory.new(_item_db)
+	var sim := WorldSim.new(_zone, _registry, state.inventory, _item_db)
+	sim.quest_flags = state.flags
+	var player := _player(sim, _center())
+	var owner := "character:%d" % player.id
+	var store := FailingQuestStore.new(TEST_ROOT, _item_db)
+	assert_true(store.save_world("quest", state).get("ok", false))
+	var main := MainView.new()
+	autofree(main)
+	main.world_state = state
+	main.inventory = state.inventory
+	main.item_db = _item_db
+	main.player = player
+	main.save_store = store
+	main.save_slot = "quest"
+	main.character_state = CharacterState.new()
+	main.character_state.id = "char_1"
+	var panel := MerchantPanel.new()
+	add_child_autofree(panel)
+	panel.quest_commit = main._commit_merchant_quest
+	panel.open_for({"id": "floor1_city_merchant"}, state.inventory, _item_db, owner, state.flags)
+	store.fail_write = true
+	panel.quest_button.pressed.emit()
+	assert_false(state.flags.has("diamond_quest"))
+	assert_true(panel.quest_label.text.contains("try again"))
+	store.fail_write = false
+	panel.quest_button.pressed.emit()
+	assert_eq(state.flags.get("diamond_quest"), "seeking")
+	assert_true(panel.quest_label.text.contains("ruin"))
+	var diamond := state.inventory.create("quest_diamond", owner)
+	assert_true(main._commit_merchant_quest(owner))
+	panel.refresh()
+	assert_true(panel.quest_label.text.contains("Hand it over"))
+	store.fail_write = true
+	panel.quest_button.pressed.emit()
+	assert_eq(state.inventory.items_of(owner), [diamond])
+	assert_eq(state.flags.get("diamond_quest"), "seeking")
+	assert_true(panel.quest_label.text.contains("try again"))
+	var previous: WorldState = store.load_world("quest").get("value")
+	assert_eq(previous.flags.get("diamond_quest"), "seeking")
+	assert_eq(previous.inventory.items_of("character:char_1"), [diamond])
+	store.fail_write = false
+	panel.quest_button.pressed.emit()
+	assert_true(panel.quest_label.text.contains("Ruin Sword"))
+	var saved: WorldState = store.load_world("quest").get("value")
+	assert_eq(saved.flags.get("diamond_quest"), "completed")
+	assert_true(saved.inventory.is_consumed(diamond))
+	var rewards := saved.inventory.items_of("character:char_1")
+	assert_eq(rewards.size(), 1)
+	if rewards.size() == 1:
+		assert_eq(saved.inventory.def_id_of(rewards[0]), "ruin_sword")
+	panel.close()
+	panel.open_for({"id": "floor1_city_merchant"}, state.inventory, _item_db, owner, state.flags)
+	assert_true(panel.quest_label.text.contains("Ruin Sword"))
+	panel.quest_button.pressed.emit()
+	assert_eq(state.inventory.items_of(owner).size(), 1)
 
 
 func test_merchant_click_during_swing_stops_pursuit_after_panel_closes() -> void:

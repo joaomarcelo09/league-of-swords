@@ -6,6 +6,14 @@ const ZONES_DIR := "res://data/zones/floor1"
 const DUNGEON_MAP := "res://data/zones/floor1/floor1.map"
 const DUNGEON_JSON := "res://data/zones/floor1/floor1.json"
 
+class FailingWorldStore extends SaveStore:
+	var fail_write := false
+
+	func save_world(slot: String, state: WorldState) -> Dictionary:
+		if fail_write:
+			return {"ok": false, "error": "injected failure"}
+		return super.save_world(slot, state)
+
 var _registry: DataRegistry = null
 var _item_db: ItemDB = null
 var _store: SaveStore = null
@@ -529,6 +537,105 @@ func test_tavi_house_quest_and_old_diamond_save() -> void:
 	panel._on_quest_pressed()
 	assert_eq(completed.world.quest_flags.get("diamond_quest"), "completed")
 	assert_eq(completed.inventory.items_of(completed_owner).size(), items.size() + 1)
+
+
+func test_tavi_guardian_route_save_failure_retry_and_resume() -> void:
+	var root := TEST_ROOT.path_join("tavi_guardian_route")
+	var view := _new_view(root, "slot")
+	var store := FailingWorldStore.new(root, view.item_db)
+	view.save_store = store
+	_enter_tavi_house(view)
+	var panel := _open_tavi(view)
+	panel.quest_button.pressed.emit()
+	assert_eq(view.world.quest_flags.get("diamond_quest"), "seeking")
+	panel.close()
+	view.player.pos = WorldSim.tile_center(Vector2i(5, 6))
+	var travel := view.session.check_world_travel(view.player.id)
+	assert_true(travel.get("ok", false), str(travel))
+	view._handle_travel(travel)
+	var entrance := view.chunked_world.map.chunk_to_world("floor1_x7_y2", Vector2i(15, 14))
+	view.session.update_chunks(entrance)
+	view.player.pos = WorldSim.tile_center(entrance)
+	travel = view.session.check_world_travel(view.player.id)
+	assert_true(travel.get("ok", false), str(travel))
+	view._handle_travel(travel)
+	assert_eq(view.session.zone_id, "guardian_room")
+	var guardian: Entity = null
+	for entity: Entity in view.world.entities.values():
+		if entity.spawn_id == "floor1_ruin_guardian" and not entity.dead:
+			guardian = entity
+	assert_not_null(guardian)
+	if guardian == null:
+		return
+	var owner := "character:%d" % view.player.id
+	var before := view.inventory.to_dict()
+	store.fail_write = true
+	view.world.apply_damage(view.player.id, guardian, guardian.hp + 1.0)
+	assert_false(guardian.dead)
+	assert_false(view.world.bosses_defeated.has("floor1_ruin_guardian"))
+	assert_eq(view.inventory.to_dict(), before)
+	var failed_events: Array[Dictionary] = view.world.drain_events()
+	var saw_failure := false
+	for event: Dictionary in failed_events:
+		assert_ne(event.get("type"), "ruin_diamond_acquired")
+		if event.get("type") == "ruin_diamond_save_failed":
+			saw_failure = true
+			view.hud.handle_event(event)
+	assert_true(saw_failure)
+	assert_true(view.hud.get_travel_message_label().text.contains("retry"))
+	var previous: WorldState = store.load_world("slot").get("value")
+	assert_false(previous.bosses_defeated.has("floor1_ruin_guardian"))
+	store.fail_write = false
+	view.player.pos = guardian.pos + Vector2(0.0, 1.0)
+	view.player.stats.atk = 10000.0
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	var attack := view.player_input.handle_input(click, guardian.pos)
+	assert_true(attack is Commands.AttackTarget)
+	for tick in range(120):
+		view.session.step(view.world.tick_length)
+		if guardian.dead:
+			break
+	assert_true(guardian.dead)
+	var diamonds := view.inventory.items_of(owner)
+	assert_eq(diamonds.size(), 1)
+	if diamonds.size() != 1:
+		return
+	var diamond := diamonds[0]
+	assert_eq(view.inventory.def_id_of(diamond), "quest_diamond")
+	var saved: WorldState = store.load_world("slot").get("value")
+	assert_has(saved.bosses_defeated, "floor1_ruin_guardian")
+	assert_eq(saved.inventory.items_of("character:" + view.character_state.id), [diamond])
+	view.player.pos = WorldSim.tile_center(Vector2i(10, 14))
+	travel = view.session.check_world_travel(view.player.id)
+	assert_true(travel.get("ok", false), str(travel))
+	view._handle_travel(travel)
+	_enter_tavi_house(view)
+	panel = _open_tavi(view)
+	assert_false(panel.quest_button.disabled)
+	panel.quest_button.pressed.emit()
+	assert_true(panel.quest_label.text.contains("Ruin Sword"))
+	assert_true(view.inventory.is_consumed(diamond))
+	owner = "character:%d" % view.player.id
+	var rewards := view.inventory.items_of(owner)
+	assert_eq(rewards.size(), 1)
+	if rewards.size() != 1:
+		return
+	assert_eq(view.inventory.def_id_of(rewards[0]), "ruin_sword")
+	assert_true(view.inventory.equip(owner, rewards[0]))
+	panel._on_quest_pressed()
+	assert_eq(view.inventory.items_of(owner), rewards)
+	var resumed := _new_view(root, "slot")
+	_enter_tavi_house(resumed)
+	panel = _open_tavi(resumed)
+	assert_true(panel.quest_label.text.contains("Ruin Sword"))
+	assert_false(panel.quest_button.visible)
+	owner = "character:%d" % resumed.player.id
+	var resumed_items := resumed.inventory.items_of(owner)
+	assert_eq(resumed_items.size(), 1)
+	if resumed_items.size() == 1:
+		assert_eq(resumed.inventory.def_id_of(resumed_items[0]), "ruin_sword")
 
 
 func test_candidate_art_loads_for_new_and_continue() -> void:

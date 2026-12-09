@@ -283,6 +283,7 @@ func _init_game() -> void:
 	session = GameSession.new(zone, registry, inventory, item_db)
 	session.zone_loader = Callable(self, "_load_travel_zone")
 	world = session.world
+	world.ruin_diamond_commit = _commit_merchant_quest
 	var player_speed: float = float(registry.get_balance("player.move_speed_tiles_per_s", 4.0))
 	var spawn_pos: Variant = zone.entry
 	var saved_pos: Variant = null
@@ -357,6 +358,8 @@ func _init_game() -> void:
 	if not player_input.npc_interact.is_connected(_on_npc_interact):
 		player_input.npc_interact.connect(_on_npc_interact)
 	var m_panel := hud.get_merchant_panel() if hud != null else null
+	if m_panel != null:
+		m_panel.quest_commit = _commit_merchant_quest
 	if m_panel != null and not m_panel.item_taken.is_connected(_on_merchant_item_taken):
 		m_panel.item_taken.connect(_on_merchant_item_taken)
 	if m_panel != null and not m_panel.quest_changed.is_connected(_on_quest_changed):
@@ -596,7 +599,26 @@ func _on_merchant_item_taken(_uid: int) -> void:
 func _on_quest_changed() -> void:
 	if hud != null:
 		hud.refresh_inventory()
-	save_now()
+
+
+func _commit_merchant_quest(owner: String) -> bool:
+	if save_store == null or world_state == null or player == null or player.dead or character_state == null:
+		return false
+	if owner != "character:%d" % player.id or world_state.inventory != inventory:
+		return false
+	var snapshot := WorldState.from_dict(world_state.to_dict(), item_db)
+	if snapshot == null:
+		return false
+	var persistent_owner := character_state.id if character_state.id.begins_with("character:") else "character:" + character_state.id
+	if owner != persistent_owner:
+		var equipped := snapshot.inventory.get_all_equipped(owner)
+		for uid: int in snapshot.inventory.items_of(owner):
+			if not snapshot.inventory.transfer(uid, persistent_owner):
+				return false
+		for slot: Variant in equipped.keys():
+			if not snapshot.inventory.equip(persistent_owner, int(equipped[slot])):
+				return false
+	return bool(save_store.save_world(save_slot, snapshot).get("ok", false))
 
 
 func _create_death_screen() -> void:
@@ -613,8 +635,6 @@ func _create_death_screen() -> void:
 
 
 func _on_event_emitted(ev: Dictionary) -> void:
-	if ev.get("type") == "ruin_diamond_acquired":
-		save_now()
 	if ev.get("type") == "death":
 		var target_id := int(ev.get("target", -1))
 		if player != null and target_id == player.id:
@@ -766,6 +786,7 @@ func _respawn_new_character() -> void:
 	session = GameSession.new(zone, registry, inventory, item_db)
 	session.zone_loader = Callable(self, "_load_travel_zone")
 	world = session.world
+	world.ruin_diamond_commit = _commit_merchant_quest
 
 	var player_speed: float = float(registry.get_balance("player.move_speed_tiles_per_s", 4.0))
 	player = session.spawn_player(zone.entry, player_speed)
@@ -1154,10 +1175,12 @@ func save_now() -> Dictionary:
 	if character_state != null:
 		save_c = save_store.save_character(save_slot, character_state)
 		if not save_c.get("ok", false):
+			_sync_items_to_entity()
 			return save_c
 
 	var save_w := save_store.save_world(save_slot, world_state)
 	if not save_w.get("ok", false):
+		_sync_items_to_entity()
 		return save_w
 
 	if player != null and not player.dead:
