@@ -836,3 +836,49 @@ func test_attack_mode_view_cursor_shape() -> void:
 	view._on_attack_mode_changed(true)
 	view._on_attack_mode_changed(false)
 	pass_test("MainView._on_attack_mode_changed sets cursor shapes cleanly")
+
+
+func test_alternating_ground_and_enemy_clicks_replace_approach_next_tick() -> void:
+	var input: PlayerInput = autofree(PlayerInput.new(_player.id, _sim, null, _registry))
+	var enemy := _sim.spawn("enemy", Vector2i(4, 1), 0.0)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	var ground := Vector2(1.5, 4.5)
+	input.handle_input(click, ground)
+	_sim.step(_sim.tick_length)
+	assert_true(_player.command is Commands.MoveTo)
+	var before_enemy := _player.pos
+	input.handle_input(click, enemy.pos)
+	assert_true(_player.command is Commands.MoveTo)
+	_sim.step(_sim.tick_length)
+	assert_true(_player.command is Commands.AttackTarget)
+	assert_eq((_player.command as Commands.AttackTarget).target_id, enemy.id)
+	assert_gt(_player.pos.x, before_enemy.x)
+	assert_eq(_player.path_goal, Vector2.INF)
+	var before_ground := _player.pos
+	input.handle_input(click, ground)
+	assert_true(_player.command is Commands.AttackTarget)
+	_sim.step(_sim.tick_length)
+	assert_true(_player.command is Commands.MoveTo)
+	assert_eq((_player.command as Commands.MoveTo).point, ground)
+	assert_gt(_player.pos.y, before_ground.y)
+	assert_eq(_player.path_goal, ground)
+
+
+func test_ground_and_enemy_commands_do_not_cancel_committed_cast() -> void:
+	var enemy := _sim.spawn("enemy", Vector2i(4, 1), 0.0)
+	_sim.submit(Commands.cast_skill(_player.id, "Q", enemy.pos))
+	_sim.step(_sim.tick_length)
+	assert_true(_player.command is Commands.CastSkill)
+	_sim.submit(Commands.move_to(_player.id, Vector2i(1, 4)))
+	_sim.submit(Commands.attack_target(_player.id, enemy.id))
+	_sim.step(_sim.tick_length)
+	assert_true(_player.command is Commands.CastSkill)
+	for i in range(10):
+		_sim.step(_sim.tick_length)
+	var casts := 0
+	for event in _sim.drain_events():
+		if event.get("type") == "skill_cast" and event.get("slot") == "Q":
+			casts += 1
+	assert_eq(casts, 1)

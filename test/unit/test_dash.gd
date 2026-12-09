@@ -403,7 +403,7 @@ func test_failed_dash_keeps_walking_moveto_and_mid_cast_running() -> void:
 	assert_eq(cast_events.size(), 1, "Skill should resolve and emit skill_cast")
 
 
-func test_successful_dash_cancels_moveto_attacktarget_castskill() -> void:
+func test_dash_replaces_uncommitted_movement_and_preserves_cast() -> void:
 	var sim := WorldSim.new(_zone, _registry)
 	var player := sim.spawn("player", Vector2i(1, 1), 4.0)
 
@@ -427,7 +427,7 @@ func test_successful_dash_cancels_moveto_attacktarget_castskill() -> void:
 	player.dash_ready_tick = 0.0
 
 	# 2. Cancels AttackTarget
-	var enemy := sim.spawn("enemy", Vector2i(1, 5), 0.0)
+	var enemy := sim.spawn("enemy", Vector2i(4, 1), 0.0)
 	sim.submit(Commands.attack_target(player.id, enemy.id))
 	sim.step(sim.tick_length)
 	assert_true(player.command is Commands.AttackTarget)
@@ -443,7 +443,6 @@ func test_successful_dash_cancels_moveto_attacktarget_castskill() -> void:
 	# Reset cooldown
 	player.dash_ready_tick = 0.0
 
-	# 3. Cancels CastSkill
 	sim.submit(Commands.cast_skill(player.id, "Q", enemy.pos))
 	sim.step(sim.tick_length)
 	assert_true(player.command is Commands.CastSkill)
@@ -451,13 +450,14 @@ func test_successful_dash_cancels_moveto_attacktarget_castskill() -> void:
 	sim.drain_events()
 	sim.submit(Commands.dash(player.id, Vector2(0.0, -1.0)))
 	sim.step(sim.tick_length)
-	assert_true(player.command is Commands.Dash, "Dash replaced CastSkill")
+	assert_true(player.command is Commands.CastSkill, "Committed cast continues")
+	assert_eq(player.dash_ready_tick, 0.0)
 
 	for i in range(10):
 		sim.step(sim.tick_length)
 
 	var cast_events := _find_events(sim.drain_events(), "skill_cast")
-	assert_eq(cast_events.size(), 0, "Canceled CastSkill should never resolve or emit skill_cast")
+	assert_eq(cast_events.size(), 1, "Committed cast resolves")
 
 
 func test_commands_ignored_mid_dash() -> void:

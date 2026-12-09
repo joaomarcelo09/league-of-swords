@@ -737,7 +737,11 @@ func _check_player_exits() -> void:
 func _apply_command(entity: Entity, cmd: Commands.Command) -> void:
 	if entity.command is Commands.Dash:
 		return
-	if not entity.swing_phase.is_empty() and cmd is Commands.AttackTarget and cmd.target_id == entity.swing_target_id:
+	if entity.command is Commands.CastSkill and (cmd is Commands.MoveTo or cmd is Commands.AttackTarget):
+		return
+	if not entity.swing_phase.is_empty() and entity.command is Commands.AttackTarget and cmd is Commands.AttackTarget and cmd.target_id == entity.command.target_id:
+		return
+	if not entity.swing_phase.is_empty() and not (cmd is Commands.MoveTo or cmd is Commands.AttackTarget):
 		return
 	var old_command := entity.command
 	var old_path := entity.path.duplicate()
@@ -755,12 +759,10 @@ func _apply_command(entity: Entity, cmd: Commands.Command) -> void:
 
 	var accepted: bool = handler.call(entity, cmd)
 	if accepted:
-		if not entity.swing_phase.is_empty():
-			_clear_swing(entity)
 		if not entity.enemy_type_id.is_empty():
 			entity.state = "idle"
 			entity.target_id = 0
-	elif not entity.swing_phase.is_empty():
+	elif cmd is Commands.MoveTo or cmd is Commands.AttackTarget or not entity.swing_phase.is_empty():
 		entity.command = old_command
 		entity.path.assign(old_path)
 		entity.path_index = old_path_index
@@ -1009,6 +1011,7 @@ func _begin_attack_target(entity: Entity, cmd: Commands.AttackTarget) -> bool:
 	else:
 		entity.path.clear()
 		entity.path_index = 0
+		entity.path_goal = Vector2.INF
 		cmd.last_target_tile = Vector2i(-1, -1)
 	return true
 
@@ -1330,6 +1333,8 @@ func _begin_cast_skill(entity: Entity, cmd: Commands.CastSkill) -> bool:
 		})
 		return false
 
+	if entity.command is Commands.CastSkill:
+		return false
 	entity.path.clear()
 	entity.path_index = 0
 
@@ -1395,6 +1400,8 @@ func _begin_dash(entity: Entity, cmd: Commands.Dash) -> bool:
 		})
 		return false
 
+	if entity.command is Commands.CastSkill:
+		return false
 	var dash_dict: Dictionary = dash_data as Dictionary
 	var distance_tiles: float = float(dash_dict.get("distance_tiles", 0.0))
 	var duration_s: float = float(dash_dict.get("duration_s", 0.0))
