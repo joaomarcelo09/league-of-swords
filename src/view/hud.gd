@@ -156,7 +156,9 @@ class SkillSlotComponent extends Control:
 		cd_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cd_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		cd_label.add_theme_font_size_override("font_size", 14)
-		cd_label.add_theme_color_override("font_color", Color(1.0, 1.0, 0.3, 1.0))
+		cd_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+		cd_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 1.0))
+		cd_label.add_theme_constant_override("outline_size", 3)
 		cd_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.95))
 		cd_label.add_theme_constant_override("shadow_offset_x", 1)
 		cd_label.add_theme_constant_override("shadow_offset_y", 1)
@@ -188,12 +190,12 @@ class SkillSlotComponent extends Control:
 		queue_redraw()
 
 	func set_cooldown(fraction: float, p_remaining_s: float) -> void:
-		cd_fraction = clampf(fraction, 0.0, 1.0)
 		remaining_s = maxf(0.0, p_remaining_s)
+		cd_fraction = clampf(fraction, 0.0, 1.0) if remaining_s > 0.0 else 0.0
 		var text := HUD.cooldown_remaining_text(remaining_s)
 		if cd_label != null:
 			cd_label.text = text
-			cd_label.visible = cd_fraction > 0.0 and not text.is_empty()
+			cd_label.visible = not text.is_empty()
 		queue_redraw()
 
 	## Applies a HUD.cast_fail_config() dictionary; {} switches the feedback off.
@@ -262,6 +264,11 @@ class SkillSlotComponent extends Control:
 		var inset := clampf(icon_inset, 0.0, slot_size * 0.5)
 		return Rect2(inset, inset, slot_size - inset * 2.0, slot_size - inset * 2.0)
 
+	func current_border_color() -> Color:
+		if remaining_s > 0.0:
+			return border_color
+		return border_color.lerp(Color(0.65, 0.8, 0.72, 1.0), 0.45)
+
 	func _draw() -> void:
 		var r := Rect2(0.0, 0.0, slot_size, slot_size)
 		draw_rect(r, bg_color)
@@ -280,7 +287,7 @@ class SkillSlotComponent extends Control:
 		if fail_flash > 0.0:
 			var fc := fail_flash_color
 			draw_rect(r, Color(fc.r, fc.g, fc.b, fc.a * fail_flash))
-		draw_rect(r, border_color, false, 2.0)
+		draw_rect(r, current_border_color(), false, 2.0)
 
 
 # --- HUD Member Variables ---

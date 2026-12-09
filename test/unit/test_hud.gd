@@ -662,8 +662,12 @@ func test_skill_slots_cooldown_updates() -> void:
 
 	var q_slot: HUD.SkillSlotComponent = slots["Q"]
 	assert_gt(q_slot.cd_fraction, 0.0, "Q slot cooldown fraction should be > 0")
+	assert_eq(q_slot.current_border_color(), q_slot.border_color)
 	assert_eq(q_slot.cd_label.text, "1.0", "Q slot remaining text should display 1.0")
 	assert_true(q_slot.cd_label.visible, "Q slot CD label must be visible on cooldown")
+	assert_gt(q_slot.sweep_color.a, 0.0)
+	assert_lt(q_slot.sweep_color.a, 1.0)
+	assert_eq(q_slot.cd_label.get_theme_constant("outline_size"), 3)
 
 	# Step world past cooldown
 	for _i in range(35):
@@ -672,6 +676,23 @@ func test_skill_slots_cooldown_updates() -> void:
 
 	assert_eq(q_slot.cd_fraction, 0.0, "Cooldown fraction should return to 0 after ready")
 	assert_false(q_slot.cd_label.visible, "CD label should be hidden when ready")
+	assert_eq(q_slot.cd_label.text, "")
+	assert_ne(q_slot.current_border_color(), q_slot.border_color)
+
+
+func test_cooldown_slot_clears_at_ready() -> void:
+	var slot := HUD.SkillSlotComponent.new("Q")
+	autofree(slot)
+	slot.set_cooldown(0.5, 0.01)
+	assert_eq(slot.cd_label.text, "0.1")
+	assert_true(slot.cd_label.visible)
+	slot.set_cooldown(0.5, 0.0)
+	assert_eq(slot.cd_fraction, 0.0)
+	assert_eq(slot.cd_label.text, "")
+	assert_false(slot.cd_label.visible)
+	slot.set_cooldown(0.0, 0.1)
+	assert_true(slot.cd_label.visible)
+	assert_eq(slot.current_border_color(), slot.border_color)
 
 
 func test_locked_travel_event_shows_a_short_message() -> void:
@@ -711,8 +732,12 @@ func test_actual_actions_display_cooldown_until_ready() -> void:
 		assert_gt(ready, float(session.world.tick_count), key)
 		assert_gt(slot.cd_fraction, 0.0, key)
 		assert_true(slot.cd_label.visible, key)
+		assert_eq(slot.cd_label.text, HUD.cooldown_remaining_text((ready - float(session.world.tick_count)) * session.world.tick_length), key)
+		assert_eq(slot.current_border_color(), slot.border_color, key)
 		session.world.tick_count = int(ceil(ready))
 		hud.update_view()
 		assert_eq(slot.cd_fraction, 0.0, key)
 		assert_false(slot.cd_label.visible, key)
+		assert_eq(slot.cd_label.text, "", key)
+		assert_ne(slot.current_border_color(), slot.border_color, key)
 	assert_eq(HUD.cooldown_remaining_text(0.001), "0.1")

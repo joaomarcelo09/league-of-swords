@@ -188,3 +188,19 @@ func test_simulation_cooldown_rejections_show_feedback() -> void:
 		_hud.handle_event(event)
 	assert_eq(_slot("E").fail_label.text, "cooldown")
 	assert_eq(_player.dash_ready_tick, dash_ready)
+
+
+func test_cooldown_and_failure_labels_remain_distinct() -> void:
+	_player.skill_ready_ticks["Q"] = float(_session.world.tick_count) + 30.0
+	_hud.update_view()
+	_hud.handle_event(_cast_failed("Q", "cooldown"))
+	var q := _slot("Q")
+	assert_true(q.cd_label.visible)
+	assert_true(q.is_fail_label_visible())
+	assert_eq(q.cd_label.text, "1.0")
+	assert_eq(q.fail_label.text, "cooldown")
+	assert_lte(q.fail_label.position.y + q.fail_label.size.y, q.cd_label.position.y)
+	assert_gt(q.fail_label.get_theme_constant("outline_size"), 0)
+	q.advance_fail(maxf(_flash_duration(), _label_duration()))
+	assert_false(q.is_fail_label_visible())
+	assert_true(q.cd_label.visible)
