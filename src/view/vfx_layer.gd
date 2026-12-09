@@ -99,8 +99,8 @@ class VfxEffect extends Node2D:
 		var perp := Vector2(-dir.y, dir.x) * half_w
 		var tip := dir * length
 		var poly := PackedVector2Array([perp, tip, -perp])
-		draw_colored_polygon(poly, c)
-		draw_line(Vector2.ZERO, tip, Color(c.r, c.g, c.b, minf(1.0, c.a * 1.2)), maxf(1.0, half_w * 0.4))
+		draw_colored_polygon(poly, Color(c.r, c.g, c.b, c.a * _style("fill_alpha_ratio")))
+		draw_line(Vector2.ZERO, tip, c, maxf(1.0, half_w * 0.4))
 
 	func _draw_cone_fx(c: Color) -> void:
 		var dir: Vector2 = params.get("dir", Vector2.ZERO)

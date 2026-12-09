@@ -186,3 +186,74 @@ func test_dash_event_spawns_trail() -> void:
 	assert_eq(effects[0].params["to"], Vector2(3, 0))
 	layer.handle_event({"type": "dash", "entity": player.id, "from": "bad", "to": null})
 	assert_eq(layer.get_effects().size(), 1, "malformed dash draws nothing")
+
+
+func test_skill_effect_palette_and_lifetime_are_subtle() -> void:
+	var ids: Array[String] = ["vfx_crescent_sweep", "vfx_ember_lance", "vfx_mending_gale", "vfx_shadow_step"]
+	var layer := _layer()
+	for id: String in ids:
+		var fx := layer.spawn_effect(id, Vector2.ZERO, {})
+		assert_gt(fx.color.a, 0.0)
+		assert_lte(fx.color.a, 0.56)
+		assert_gt(fx.duration_s, 0.0)
+		assert_lte(fx.duration_s, 0.5)
+		assert_false(fx.advance(fx.duration_s * 0.5))
+		assert_almost_eq(VfxLayer.fade_alpha(fx.elapsed, fx.duration_s), 0.5, 0.001)
+		fx._process(fx.duration_s * 0.5 + 0.001)
+		assert_true(fx.is_queued_for_deletion())
+	assert_eq(layer.get_effects().size(), 0)
+	assert_almost_eq(float(VfxLayer.vfx_def(_registry, ids[2])["duration_s"]), 0.5, 0.001)
+	var sweep: Color = VfxLayer.vfx_def(_registry, ids[0])["color"]
+	var lance: Color = VfxLayer.vfx_def(_registry, ids[1])["color"]
+	var heal: Color = VfxLayer.vfx_def(_registry, ids[2])["color"]
+	var dash: Color = VfxLayer.vfx_def(_registry, ids[3])["color"]
+	assert_gt(sweep.r, sweep.b)
+	assert_gt(lance.r, lance.b)
+	assert_gt(heal.g, heal.r)
+	assert_gt(heal.g, heal.b)
+	assert_gt(dash.b, dash.r)
+	assert_gt(dash.r, dash.g)
+	assert_lt(float(VfxLayer.style_value(_registry, "fill_alpha_ratio")), 0.5)
+
+
+func test_skill_effect_geometry_uses_world_positions_and_pixel_scale() -> void:
+	var world := _world()
+	var player := world.spawn("player", Vector2i(2, 2), 4.0, 100.0)
+	var target := world.spawn("enemy", Vector2i(4, 2), 1.0, 10.0)
+	var zone_view := ZoneView.new()
+	autofree(zone_view)
+	zone_view.setup(_registry)
+	var layer := VfxLayer.new()
+	add_child_autofree(layer)
+	layer.setup(world, zone_view, _registry)
+	var events: Array[Dictionary] = [
+		{"type": "skill_cast", "source": player.id, "skill": "ember_lance", "tick": 1},
+		{"type": "skill_cast", "source": player.id, "skill": "crescent_sweep", "tick": 2},
+		{"type": "skill_cast", "source": player.id, "skill": "mending_gale", "tick": 3},
+		{"type": "heal", "source": player.id, "target": target.id, "tick": 3},
+		{"type": "dash", "entity": player.id, "from": Vector2(2.5, 2.5), "to": Vector2(4.5, 2.5)},
+	]
+	for event: Dictionary in events:
+		layer.handle_event(event)
+	var effects: Array[VfxLayer.VfxEffect] = layer.get_effects()
+	assert_eq(effects.size(), 5)
+	var scale_px := float(zone_view.tile_px)
+	var lance := VfxLayer.shape_params(_registry, "ember_lance", VfxLayer.KIND_LINE)
+	var sweep := VfxLayer.shape_params(_registry, "crescent_sweep", VfxLayer.KIND_CONE)
+	var heal := VfxLayer.shape_params(_registry, "mending_gale", VfxLayer.KIND_CIRCLE)
+	assert_eq(effects[0].position, zone_view.entity_to_world(player.pos))
+	assert_eq(effects[0].params["dir"], Vector2.RIGHT)
+	assert_almost_eq(float(effects[0].params["length"]), float(lance["length"]) * scale_px, 0.001)
+	assert_almost_eq(float(effects[0].params["width"]), float(lance["width"]) * scale_px, 0.001)
+	assert_eq(effects[1].params["dir"], Vector2.RIGHT)
+	assert_almost_eq(float(effects[1].params["range"]), float(sweep["range"]) * scale_px, 0.001)
+	assert_almost_eq(float(effects[1].params["angle_deg"]), float(sweep["angle_deg"]), 0.001)
+	assert_eq(effects[2].position, zone_view.entity_to_world(player.pos))
+	assert_eq(effects[3].position, zone_view.entity_to_world(target.pos))
+	assert_almost_eq(float(effects[3].params["radius"]), float(heal["radius"]) * scale_px, 0.001)
+	assert_eq(effects[4].position, zone_view.entity_to_world(events[4]["from"]))
+	assert_eq(effects[4].params["to"], Vector2(2.0 * scale_px, 0.0))
+	layer.clear()
+	assert_eq(layer.get_effects().size(), 0)
+	await get_tree().process_frame
+	assert_eq(layer.get_child_count(), 0)
