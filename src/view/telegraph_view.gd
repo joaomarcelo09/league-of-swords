@@ -1,9 +1,11 @@
 class_name TelegraphView
 extends Node2D
 
-const DEFAULT_TELEGRAPH_COLOR := Color(1.0, 0.15, 0.15, 0.35)
-const DEFAULT_TELEGRAPH_FILL_COLOR := Color(1.0, 0.1, 0.1, 0.7)
-const DEFAULT_TELEGRAPH_LINE_COLOR := Color(1.0, 0.2, 0.2, 0.9)
+const DEFAULT_TELEGRAPH_COLOR := Color(1.0, 0.15, 0.15, 0.12)
+const DEFAULT_TELEGRAPH_FILL_COLOR := Color(1.0, 0.1, 0.1, 0.25)
+const DEFAULT_TELEGRAPH_LINE_COLOR := Color(1.0, 0.25, 0.2, 1.0)
+const TELEGRAPH_EDGE_COLOR := Color(0.12, 0.02, 0.02, 0.95)
+const TELEGRAPH_EDGE_WIDTH: float = 5.0
 const DEFAULT_TRANSITION_TELEGRAPH_COLOR := Color(1.0, 0.55, 0.12, 0.16)
 const DEFAULT_TRANSITION_TELEGRAPH_FILL_COLOR := Color(1.0, 0.62, 0.15, 0.32)
 const DEFAULT_TRANSITION_TELEGRAPH_LINE_COLOR := Color(1.0, 0.88, 0.45, 1.0)
@@ -138,10 +140,9 @@ func _draw() -> void:
 			_draw_circle()
 
 
-func _draw_cone() -> void:
-	var r_px := range_val * float(tile_px)
-	if r_px <= 0.0 or angle_deg <= 0.0:
-		return
+func cone_points(radius_px: float) -> PackedVector2Array:
+	if radius_px <= 0.0 or angle_deg <= 0.0:
+		return PackedVector2Array()
 
 	var base_angle: float = dir.angle() if not dir.is_zero_approx() else 0.0
 	var half_angle := deg_to_rad(angle_deg / 2.0)
@@ -150,60 +151,54 @@ func _draw_cone() -> void:
 
 	var segments := 24
 
-	# Background full cone
-	var bg_points := PackedVector2Array()
-	bg_points.append(Vector2.ZERO)
+	var points := PackedVector2Array([Vector2.ZERO])
 	for i in range(segments + 1):
 		var a := start_angle + (end_angle - start_angle) * (float(i) / float(segments))
-		bg_points.append(Vector2(cos(a), sin(a)) * r_px)
+		points.append(Vector2(cos(a), sin(a)) * radius_px)
+	return points
 
-	draw_colored_polygon(bg_points, telegraph_color)
 
-	# Outline
-	var outline_points := bg_points.duplicate()
-	outline_points.append(Vector2.ZERO)
-	draw_polyline(outline_points, telegraph_line_color, 2.0)
+func _draw_cone() -> void:
+	var r_px := range_val * float(tile_px)
+	var points := cone_points(r_px)
+	if points.is_empty():
+		return
 
-	# Filling progress cone
+	draw_colored_polygon(points, telegraph_color)
 	if progress > 0.0:
-		var fill_r := r_px * progress
-		var fill_points := PackedVector2Array()
-		fill_points.append(Vector2.ZERO)
-		for i in range(segments + 1):
-			var a := start_angle + (end_angle - start_angle) * (float(i) / float(segments))
-			fill_points.append(Vector2(cos(a), sin(a)) * fill_r)
-		draw_colored_polygon(fill_points, telegraph_fill_color)
+		draw_colored_polygon(cone_points(r_px * progress), telegraph_fill_color)
+	points.append(Vector2.ZERO)
+	_draw_boundary(points)
 
 
-func _draw_line() -> void:
-	var length_px := range_val * float(tile_px)
+func line_points(length_px: float) -> PackedVector2Array:
 	var width_px := width_val * float(tile_px)
 	if length_px <= 0.0 or width_px <= 0.0:
-		return
+		return PackedVector2Array()
 
 	var d: Vector2 = dir.normalized() if not dir.is_zero_approx() else Vector2.RIGHT
 	var perp := Vector2(-d.y, d.x)
 	var hw := perp * (width_px / 2.0)
+	return PackedVector2Array([-hw, hw, d * length_px + hw, d * length_px - hw])
 
-	# Full background rectangle
-	var p0 := -hw
-	var p1 := hw
-	var p2 := d * length_px + hw
-	var p3 := d * length_px - hw
 
-	var bg_rect := PackedVector2Array([p0, p1, p2, p3])
-	draw_colored_polygon(bg_rect, telegraph_color)
+func _draw_line() -> void:
+	var length_px := range_val * float(tile_px)
+	var points := line_points(length_px)
+	if points.is_empty():
+		return
 
-	var outline := PackedVector2Array([p0, p1, p2, p3, p0])
-	draw_polyline(outline, telegraph_line_color, 2.0)
-
-	# Filling progress rectangle
+	draw_colored_polygon(points, telegraph_color)
 	if progress > 0.0:
-		var fill_len := length_px * progress
-		var fp2 := d * fill_len + hw
-		var fp3 := d * fill_len - hw
-		var fill_rect := PackedVector2Array([p0, p1, fp2, fp3])
-		draw_colored_polygon(fill_rect, telegraph_fill_color)
+		draw_colored_polygon(line_points(length_px * progress), telegraph_fill_color)
+	points.append(points[0])
+	_draw_boundary(points)
+
+
+func _draw_boundary(points: PackedVector2Array) -> void:
+	if not transition:
+		draw_polyline(points, TELEGRAPH_EDGE_COLOR, TELEGRAPH_EDGE_WIDTH)
+	draw_polyline(points, telegraph_line_color, telegraph_line_width)
 
 
 func get_circle_center_px() -> Vector2:
@@ -237,13 +232,12 @@ func _draw_circle() -> void:
 	# Full background circle with an outline at the final radius, so the player can
 	# read the whole danger zone while the fill grows from the centre.
 	draw_circle(center, radius_px, telegraph_color)
-	if not transition:
-		draw_arc(center, radius_px, 0.0, TAU, 48, telegraph_line_color, telegraph_line_width)
 
 	# Filling progress circle
 	if progress > 0.0:
 		draw_circle(center, current_circle_radius_px(), telegraph_fill_color)
 		if transition and progress < 1.0:
 			draw_arc(center, current_circle_radius_px(), 0.0, TAU, 48, telegraph_line_color, maxf(1.0, telegraph_line_width - 1.0))
-	if transition:
-		draw_arc(center, radius_px, 0.0, TAU, 48, telegraph_line_color, telegraph_line_width)
+	if not transition:
+		draw_arc(center, radius_px, 0.0, TAU, 48, TELEGRAPH_EDGE_COLOR, TELEGRAPH_EDGE_WIDTH)
+	draw_arc(center, radius_px, 0.0, TAU, 48, telegraph_line_color, telegraph_line_width)
