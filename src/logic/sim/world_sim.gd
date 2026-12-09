@@ -1706,7 +1706,7 @@ func _handle_entity_death(dead_entity: Entity) -> void:
 		})
 
 	# Roll loot for enemy death
-	if dead_entity.kind == "enemy" and dead_entity.is_boss and inventory != null and rng != null and item_db != null:
+	if dead_entity.kind == "enemy" and inventory != null and rng != null and item_db != null:
 		if not dead_entity.enemy_type_id.is_empty() and item_db.has_loot_table(dead_entity.enemy_type_id):
 			var tile := Vector2i(int(floor(dead_entity.pos.x)), int(floor(dead_entity.pos.y)))
 			var eff_zone := zone_id if not zone_id.is_empty() else "floor1"

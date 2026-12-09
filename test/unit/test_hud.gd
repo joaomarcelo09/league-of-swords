@@ -187,6 +187,25 @@ func test_loot_pickup_removes_marker_and_moves_item_to_owner() -> void:
 	# Marker removed and queued for deletion
 	assert_false(hud.get_loot_markers().has(uid), "Marker must be removed from HUD tracking")
 	assert_true(marker.is_queued_for_deletion(), "Marker must be queued for deletion")
+	assert_false(hud.pickup_loot_item(uid))
+	assert_eq(_inventory.items_of(char_owner).count(uid), 1)
+
+
+func test_loot_pickup_rejects_dead_player_and_unmarked_item() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry, null, _zone_view)
+	var uid := _inventory.create("healing_draught", "ground:floor1")
+	assert_false(hud.pickup_loot_item(uid))
+	hud.spawn_loot_drop({"items": [uid], "tile": player.tile()})
+	player.dead = true
+	assert_false(hud.pickup_loot_item(uid))
+	assert_eq(_inventory.owner_of(uid), "ground:floor1")
+	assert_true(hud.get_loot_markers().has(uid))
+	player.dead = false
+	assert_true(hud.pickup_loot_item(uid))
 
 
 # --- 6. Proximity Pickup ---

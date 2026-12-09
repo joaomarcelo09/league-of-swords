@@ -74,6 +74,8 @@ func test_world_round_trip_equals() -> void:
 	var inv := Inventory.new(_item_db)
 	var smith_item := inv.create("iron_sword", "merchant:floor1_smith")
 	var chest_item := inv.create("leather_vest", "container:chest_1")
+	var loot_item := inv.create("healing_draught", "ground:floor1")
+	assert_true(inv.pickup(loot_item, "character:hero"))
 	assert_gt(smith_item, 0)
 	assert_gt(chest_item, 0)
 	world.inventory = inv
@@ -97,6 +99,8 @@ func test_world_round_trip_equals() -> void:
 	assert_eq(loaded.flags["first_blood"], true)
 	assert_eq(loaded.get_stock("floor1_smith"), [smith_item])
 	assert_eq(loaded.get_container_items("chest_1"), [chest_item])
+	assert_eq(loaded.inventory.owner_of(loot_item), "character:hero")
+	assert_eq(loaded.inventory.items_of("character:hero").count(loot_item), 1)
 
 
 func test_character_round_trip_equals() -> void:

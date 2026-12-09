@@ -107,6 +107,7 @@ func test_milestone1_slice_end_to_end_flow() -> void:
 	# -------------------------------------------------------------------------
 	# Ensure deterministic drop: seed rng so roll succeeds
 	view.world.rng.seed = 1337
+	view.item_db.register_loot_table("ash_stalker", {"roll_count": 1, "entries": [{"item_id": "healing_draught", "chance": 1.0}]})
 	view.world.apply_damage(view.player.id, enemy, 9999.0)
 
 	# Process 1 tick to resolve death and loot drop
@@ -131,10 +132,14 @@ func test_milestone1_slice_end_to_end_flow() -> void:
 	# 4. Pick up the loot
 	# -------------------------------------------------------------------------
 	var player_char_owner := "character:%d" % view.player.id
-	var picked_up := view.inventory.pickup(loot_uid, player_char_owner)
+	assert_true(view.hud.get_loot_markers().has(loot_uid))
+	var picked_up := view.hud.pickup_loot_item(loot_uid)
 	assert_true(picked_up, "Picking up dropped loot must succeed")
 	assert_eq(view.inventory.owner_of(loot_uid), player_char_owner, "Loot owner must now be player")
 	assert_true(view.inventory.items_of(player_char_owner).has(loot_uid), "Player inventory must contain loot")
+	assert_false(view.hud.get_loot_markers().has(loot_uid))
+	assert_false(view.hud.pickup_loot_item(loot_uid))
+	assert_eq(view.inventory.items_of(player_char_owner).count(loot_uid), 1)
 
 	# -------------------------------------------------------------------------
 	# 5. Cast every skill (Q, W, R)
@@ -275,3 +280,40 @@ func test_milestone1_slice_end_to_end_flow() -> void:
 	# Assert merchant still retains items from dead character
 	assert_eq(reloaded_view.inventory.owner_of(loot_uid), merchant_owner, "Reloaded inventory must preserve merchant stock")
 	assert_true(reloaded_view.inventory.items_of(merchant_owner).has(loot_uid), "Reloaded merchant inventory must have loot item")
+
+
+func test_enemy_loot_pickup_survives_continue() -> void:
+	LaunchRequest.mode = "new"
+	var view := MainView.new()
+	view.save_root = TEST_ROOT
+	view.save_slot = TEST_SLOT
+	view._ready()
+	var character_id := view.character_state.id
+	view.item_db.register_loot_table("ash_stalker", {"roll_count": 1, "entries": [{"item_id": "healing_draught", "chance": 1.0}]})
+	var enemy := view.world.spawn_enemy("ash_stalker", view.zone.entry + Vector2i(2, 0))
+	view.world.apply_damage(view.player.id, enemy, 9999.0)
+	_step_ticks(view, 1)
+	var ground_owner := "ground:" + view.world.zone_id
+	var drops := view.inventory.items_of(ground_owner)
+	assert_eq(drops.size(), 1)
+	if drops.is_empty():
+		view.free()
+		return
+	var uid := drops[0]
+	assert_eq(view.inventory.def_id_of(uid), "healing_draught")
+	assert_true(view.hud.get_loot_markers().has(uid))
+	assert_true(view.hud.pickup_loot_item(uid))
+	assert_false(view.hud.pickup_loot_item(uid))
+	assert_true(view.save_now().get("ok", false))
+	view.free()
+	LaunchRequest.mode = "continue"
+	LaunchRequest.character_id = character_id
+	var continued := MainView.new()
+	continued.save_root = TEST_ROOT
+	continued.save_slot = TEST_SLOT
+	autofree(continued)
+	continued._ready()
+	var owner := "character:%d" % continued.player.id
+	assert_eq(continued.inventory.owner_of(uid), owner)
+	assert_eq(continued.inventory.items_of(owner).count(uid), 1)
+	assert_false(continued.hud.get_loot_markers().has(uid))
