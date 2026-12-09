@@ -177,6 +177,11 @@ func sync() -> void:
 	if telegraphs_root != null:
 		for child: Node in telegraphs_root.get_children():
 			if child is TelegraphView:
+				if child.transition and child.source_id != 0:
+					var source: Entity = world.get_entity(child.source_id)
+					if source == null or source.dead or source.state != "scream":
+						child.queue_free()
+						continue
 				child.sync_tick(world.tick_count)
 
 	var current_living_ids: Dictionary = {}

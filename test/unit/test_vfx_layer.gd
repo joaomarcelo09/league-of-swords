@@ -147,10 +147,32 @@ func test_phase_transition_impact_spawns_an_expanding_ring() -> void:
 	var effects := layer.get_effects()
 	assert_eq(effects.size(), 1, "the impact draws one ring")
 	assert_eq(effects[0].kind, VfxLayer.KIND_CIRCLE)
+	assert_eq(effects[0].position, enemy.pos)
 	assert_almost_eq(float(effects[0].params["radius"]), 4.0, 0.001, "ring radius follows the event (tiles -> px)")
 	assert_almost_eq(effects[0].duration_s, float(VfxLayer.transition_impact_params(_registry)["duration_s"]), 0.001)
+	assert_almost_eq(float(effects[0].params["ring_start_scale"]), 1.0, 0.001)
+	assert_false(effects[0].advance(effects[0].duration_s * 0.5))
+	assert_almost_eq(effects[0].progress(), 0.5, 0.001)
+	assert_true(effects[0].advance(effects[0].duration_s * 0.5))
 	layer.handle_event({"type": "phase_transition_impact", "origin": "bad", "radius": 4.0})
 	assert_eq(layer.get_effects().size(), 1, "malformed impacts draw nothing")
+	layer.clear()
+	assert_eq(layer.get_effects().size(), 0)
+
+
+func test_transition_impact_uses_zone_pixel_scale() -> void:
+	var zone_view := ZoneView.new()
+	autofree(zone_view)
+	zone_view.setup(_registry)
+	var layer := VfxLayer.new()
+	add_child_autofree(layer)
+	layer.setup(_world(), zone_view, _registry)
+	var event: Dictionary = {"type": "phase_transition_impact", "origin": Vector2(3.5, 2.5), "radius": 4.0}
+	layer.handle_event(event)
+	var effects: Array[VfxLayer.VfxEffect] = layer.get_effects()
+	assert_eq(effects.size(), 1)
+	assert_eq(effects[0].position, zone_view.entity_to_world(event["origin"]))
+	assert_almost_eq(float(effects[0].params["radius"]), 4.0 * zone_view.tile_px, 0.001)
 
 
 func test_dash_event_spawns_trail() -> void:

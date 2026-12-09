@@ -4,10 +4,10 @@ extends Node2D
 const DEFAULT_TELEGRAPH_COLOR := Color(1.0, 0.15, 0.15, 0.35)
 const DEFAULT_TELEGRAPH_FILL_COLOR := Color(1.0, 0.1, 0.1, 0.7)
 const DEFAULT_TELEGRAPH_LINE_COLOR := Color(1.0, 0.2, 0.2, 0.9)
-const DEFAULT_TRANSITION_TELEGRAPH_COLOR := Color(1.0, 0.55, 0.12, 0.3)
-const DEFAULT_TRANSITION_TELEGRAPH_FILL_COLOR := Color(1.0, 0.62, 0.15, 0.8)
+const DEFAULT_TRANSITION_TELEGRAPH_COLOR := Color(1.0, 0.55, 0.12, 0.16)
+const DEFAULT_TRANSITION_TELEGRAPH_FILL_COLOR := Color(1.0, 0.62, 0.15, 0.32)
 const DEFAULT_TRANSITION_TELEGRAPH_LINE_COLOR := Color(1.0, 0.88, 0.45, 1.0)
-const DEFAULT_TRANSITION_LINE_WIDTH: float = 3.0
+const DEFAULT_TRANSITION_LINE_WIDTH: float = 4.0
 
 var progress: float = 0.0
 var elapsed: float = 0.0
@@ -27,6 +27,7 @@ var tile_px: int = 32
 ## Phase 2 scream charge: a circle charged at the caster, drawn in the stronger
 ## transition tint from balance.json.
 var transition: bool = false
+var source_id: int = 0
 
 var telegraph_color: Color = DEFAULT_TELEGRAPH_COLOR
 var telegraph_fill_color: Color = DEFAULT_TELEGRAPH_FILL_COLOR
@@ -44,6 +45,7 @@ func setup(event: Dictionary, p_tile_px: int, registry: DataRegistry = null, p_t
 	start_tick = int(event.get("tick", 0))
 	duration_ticks = int(event.get("duration_ticks", maxi(1, roundi(duration_s / tick_length))))
 	transition = bool(event.get("transition", false))
+	source_id = int(event.get("source", 0))
 
 	range_val = float(event.get("range", 0.0))
 	width_val = float(event.get("width", 0.0))
@@ -235,10 +237,13 @@ func _draw_circle() -> void:
 	# Full background circle with an outline at the final radius, so the player can
 	# read the whole danger zone while the fill grows from the centre.
 	draw_circle(center, radius_px, telegraph_color)
-	draw_arc(center, radius_px, 0.0, TAU, 48, telegraph_line_color, telegraph_line_width)
+	if not transition:
+		draw_arc(center, radius_px, 0.0, TAU, 48, telegraph_line_color, telegraph_line_width)
 
 	# Filling progress circle
 	if progress > 0.0:
 		draw_circle(center, current_circle_radius_px(), telegraph_fill_color)
 		if transition and progress < 1.0:
 			draw_arc(center, current_circle_radius_px(), 0.0, TAU, 48, telegraph_line_color, maxf(1.0, telegraph_line_width - 1.0))
+	if transition:
+		draw_arc(center, radius_px, 0.0, TAU, 48, telegraph_line_color, telegraph_line_width)
