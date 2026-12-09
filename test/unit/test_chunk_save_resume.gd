@@ -380,7 +380,7 @@ func _check_door_inventory_save_reload(change_id: bool) -> void:
 	var enter := view.session.check_world_travel(view.player.id)
 	assert_true(enter.get("ok", false), str(enter))
 	view._handle_travel(enter)
-	assert_eq(view.player.id != original_id, change_id)
+	assert_ne(view.player.id, original_id)
 	_assert_view_door_inventory(view, expected)
 	assert_true(view.save_now().get("ok", false))
 	_assert_view_door_inventory(view, expected)

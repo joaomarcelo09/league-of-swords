@@ -469,7 +469,9 @@ func _handle_travel(travel: Dictionary) -> void:
 	if bool(travel.get("zone_changed", false)):
 		_rebuild_after_zone_change()
 		return
-	if str(travel.get("kind", "")) == "gate":
+	if bool(travel.get("ok", false)) and (str(travel.get("kind", "")) == "gate" or str(travel.get("kind", "")) == "door"):
+		if player_input != null:
+			player_input.setup(player.id, world, zone_view, registry)
 		_sync_chunk_views()
 		_create_npc_views(true)
 

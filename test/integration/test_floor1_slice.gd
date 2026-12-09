@@ -48,6 +48,71 @@ func after_all() -> void:
 	_clean_dir(TEST_ROOT)
 
 
+func test_door_round_trip_rebinds_the_live_player_view_and_input() -> void:
+	LaunchRequest.reset()
+	var view := autofree(MainView.new()) as MainView
+	view.save_root = TEST_ROOT
+	view.save_slot = TEST_SLOT
+	view._ready()
+	var marker := view.player_marker
+	var original := view.player
+	var owner := "character:%d" % original.id
+	var item := view.inventory.create("quest_diamond", owner)
+	view.player.hp = 77.0
+	view.world.quest_flags["diamond_quest"] = "seeking"
+	view.world.bosses_defeated.append("floor1_warden")
+	var door := view.chunked_world.map.chunk_to_world("floor1_x5_y3", Vector2i(2, 31))
+	view.session.update_chunks(door)
+	view.player.pos = WorldSim.tile_center(door)
+	view.player_input.is_holding_right = true
+	var enter := view.session.check_world_travel(view.player.id)
+	assert_true(enter.get("ok", false), str(enter))
+	view._handle_travel(enter)
+	_assert_live_travel_view(view, marker, item)
+	assert_false(view.player_input.is_holding_right)
+	view.player.pos = WorldSim.tile_center(Vector2i(20, 6))
+	view.session.check_world_travel(view.player.id)
+	view.player.pos = WorldSim.tile_center(Vector2i(20, 7))
+	var leave := view.session.check_world_travel(view.player.id)
+	assert_true(leave.get("ok", false), str(leave))
+	view._handle_travel(leave)
+	_assert_live_travel_view(view, marker, item)
+	var start := view.player.tile()
+	var destination := start
+	for direction: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		if view.zone.is_walkable(start + direction):
+			destination = start + direction
+			break
+	assert_ne(destination, start)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	view.player_input.handle_input(click, WorldSim.tile_center(destination))
+	var before := view.player.pos
+	view.world.step(view.world.tick_length)
+	assert_ne(view.player.pos, before)
+	var target := view.world.spawn("enemy", view.player.tile(), 0.0, 1000.0, Stats.new(1000.0, 0.0, 0.0, 1.0, 1.0, 0.0))
+	view.player_input.attack_target_mode = true
+	view.player_input.handle_input(click, target.pos)
+	view.world.step(view.world.tick_length)
+	assert_eq(view.player.swing_target_id, target.id)
+	assert_eq(view.player.swing_phase, "attacking")
+
+
+func _assert_live_travel_view(view: MainView, marker: Node2D, item: int) -> void:
+	assert_eq(view.player, view.session.player)
+	assert_eq(view.world, view.session.world)
+	assert_eq(view.player_input.world, view.world)
+	assert_eq(view.player_input.player_id, view.player.id)
+	assert_eq(view.entity_layer.world, view.world)
+	assert_eq(view.player_marker, marker)
+	assert_eq(view.entities_root.find_children("PlayerMarker", "", true, false).size(), 1)
+	assert_eq(view.player.hp, 77.0)
+	assert_has(view.inventory.items_of("character:%d" % view.player.id), item)
+	assert_eq(view.world.quest_flags.get("diamond_quest"), "seeking")
+	assert_has(view.world.bosses_defeated, "floor1_warden")
+
+
 func _clean_dir(path: String) -> void:
 	if not DirAccess.dir_exists_absolute(path):
 		return
