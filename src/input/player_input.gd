@@ -22,6 +22,7 @@ var npc_pick_radius: float = DEFAULT_NPC_PICK_RADIUS
 
 var is_holding_right: bool = false
 var hold_timer: float = 0.0
+var held_destination: Vector2 = Vector2.INF
 var attack_target_mode: bool = false
 
 
@@ -112,6 +113,7 @@ func handle_input(event: InputEvent, override_mouse_pos: Vector2 = Vector2.INF) 
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and not event.pressed:
 		is_holding_right = false
 		hold_timer = 0.0
+		held_destination = Vector2.INF
 		return null
 
 	var player := _get_player_entity()
@@ -140,9 +142,12 @@ func handle_input(event: InputEvent, override_mouse_pos: Vector2 = Vector2.INF) 
 					return null
 				is_holding_right = true
 				hold_timer = 0.0
+				held_destination = Vector2.INF
 				var cmd := command_for_right_click(world, player_id, mouse_pos, enemy_pick_radius)
 				if cmd != null and world != null:
 					world.submit(cmd)
+					if cmd is Commands.MoveTo:
+						held_destination = mouse_pos
 				return cmd
 
 	if event.is_echo():
@@ -189,7 +194,7 @@ func handle_input(event: InputEvent, override_mouse_pos: Vector2 = Vector2.INF) 
 	return null
 
 
-func handle_process(delta: float, override_mouse_pos: Vector2 = Vector2.INF) -> Commands.Command:
+func handle_process(_delta: float, override_mouse_pos: Vector2 = Vector2.INF) -> Commands.Command:
 	if not is_holding_right:
 		return null
 
@@ -198,22 +203,19 @@ func handle_process(delta: float, override_mouse_pos: Vector2 = Vector2.INF) -> 
 		return null
 
 	if player.command is Commands.CastSkill or player.command is Commands.Dash:
+		held_destination = Vector2.INF
 		return null
 
-	hold_timer += delta
-	if hold_timer >= move_repeat_s:
-		if move_repeat_s > 0.0:
-			hold_timer -= move_repeat_s
-		else:
-			hold_timer = 0.0
-
-		var mouse_pos := override_mouse_pos if override_mouse_pos.is_finite() else get_mouse_entity_position()
-		var cmd := command_for_right_click(world, player_id, mouse_pos, enemy_pick_radius)
-		if cmd != null and world != null:
-			world.submit(cmd)
-		return cmd
-
-	return null
+	var mouse_pos := override_mouse_pos if override_mouse_pos.is_finite() else get_mouse_entity_position()
+	if mouse_pos == held_destination:
+		return null
+	var cmd := command_for_right_click(world, player_id, mouse_pos, enemy_pick_radius)
+	if not cmd is Commands.MoveTo or world == null:
+		return null
+	if not world.submit_held_move(cmd as Commands.MoveTo):
+		return null
+	held_destination = mouse_pos
+	return cmd
 
 
 # --- Pure helper functions ---
