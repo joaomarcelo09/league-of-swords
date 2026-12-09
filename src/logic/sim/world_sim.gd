@@ -667,6 +667,22 @@ func submit(cmd: Commands.Command) -> void:
 		_command_queue.append(cmd)
 
 
+func stop_movement(entity_id: int) -> void:
+	for cmd: Commands.Command in _command_queue.duplicate():
+		if cmd.entity_id == entity_id and cmd is Commands.MoveTo:
+			_command_queue.erase(cmd)
+	_held_moves.erase(entity_id)
+	_deferred_moves.erase(entity_id)
+	var entity := get_entity(entity_id)
+	if entity == null:
+		return
+	if entity.command is Commands.MoveTo or entity.command is Commands.AttackTarget:
+		entity.command = null
+		entity.path.clear()
+		entity.path_index = 0
+		entity.path_goal = Vector2.INF
+
+
 func submit_held_move(cmd: Commands.MoveTo) -> bool:
 	var entity := get_entity(cmd.entity_id)
 	if entity == null or entity.dead or zone == null:

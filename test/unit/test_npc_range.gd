@@ -106,6 +106,10 @@ func test_boundary() -> void:
 	assert_true(sim.npc_in_range(p.id, NPC_ID), "exactly at range counts")
 	p.pos = _center() + Vector2(-(_range + 0.01), 0.0)
 	assert_false(sim.npc_in_range(p.id, NPC_ID), "just past range does not")
+	p.pos = _center() + Vector2(_range - 0.01, 0.0)
+	assert_eq(PlayerInput.npc_to_interact(sim, p.id, _center(), 0.5), NPC_ID)
+	p.pos = _center() + Vector2(_range + 0.01, 0.0)
+	assert_eq(PlayerInput.npc_to_interact(sim, p.id, _center(), 0.5), "")
 
 
 func test_unknown_npc_and_player() -> void:
@@ -388,13 +392,79 @@ func test_tavi_hand_in_after_loading_diamond_held_version_one_save() -> void:
 		assert_almost_eq(restored.inventory.equipped_stats(p.stats, "character:1").atk, p.stats.atk + 5.0, 0.001)
 
 
+func test_merchant_click_during_swing_stops_pursuit_after_panel_closes() -> void:
+	var sim := _sim()
+	var player := _player(sim, _center() + Vector2.LEFT)
+	player.speed = 4.0
+	var enemy := sim.spawn("enemy", Vector2i(3, 2), 0.0, 1000.0)
+	var inv := Inventory.new(_item_db)
+	var hud := HUD.new()
+	add_child_autofree(hud)
+	hud.setup(null, sim, player, inv, _item_db, _registry)
+	var main := MainView.new()
+	autofree(main)
+	main.hud = hud
+	var input: PlayerInput = autofree(PlayerInput.new(player.id, sim, null, _registry))
+	input.npc_interact.connect(main._on_npc_interact)
+	var interactions: Array[String] = []
+	input.npc_interact.connect(func(id: String) -> void: interactions.append(id))
+	sim.submit(Commands.attack_target(player.id, enemy.id))
+	sim.step(sim.tick_length)
+	assert_false(player.swing_phase.is_empty())
+	assert_true(player.command is Commands.AttackTarget)
+	var swing_id := player.swing_id
+	var stopped := player.pos
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	assert_null(input.handle_input(click, _center()))
+	assert_eq(interactions, [NPC_ID])
+	assert_true(hud.get_merchant_panel().is_shown())
+	assert_null(player.command)
+	assert_true(player.path.is_empty())
+	assert_eq(player.path_index, 0)
+	assert_eq(player.path_goal, Vector2.INF)
+	assert_eq(player.swing_id, swing_id)
+	assert_false(player.swing_phase.is_empty())
+	for i in range(10):
+		sim.step(sim.tick_length)
+	assert_eq(player.pos, stopped)
+	hud.get_merchant_panel().close()
+	assert_false(hud.get_merchant_panel().is_shown())
+	enemy.pos = Vector2(2.5, 2.5)
+	for i in range(30):
+		sim.step(sim.tick_length)
+	assert_eq(player.pos, stopped)
+	assert_true(player.swing_phase.is_empty())
+	assert_null(player.command)
+	enemy.pos = Vector2(3.5, 2.5)
+	for i in range(50):
+		sim.step(sim.tick_length)
+	assert_eq(player.pos, stopped)
+	assert_null(player.command)
+	var starts := 0
+	var strikes := 0
+	for event: Dictionary in sim.drain_events():
+		if event.get("entity") != player.id:
+			continue
+		if event.get("type") == "swing_start":
+			starts += 1
+		if event.get("type") == "swing_strike":
+			strikes += 1
+			assert_eq(event.get("swing_id"), swing_id)
+			assert_true(event.get("hit"))
+	assert_eq(starts, 1)
+	assert_eq(strikes, 1)
+
+
 func test_overlapping_player_npc_and_enemy_keep_input_priority() -> void:
 	var sim := _sim()
 	var player := _player(sim, _center())
 	var enemy := sim.spawn("enemy", NPC_TILE, 0.0)
 	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
 	assert_true(design.setup())
-	design.sync_player(player, sim, [], 0.0)
+	var events: Array[Dictionary] = []
+	design.sync_player(player, sim, events, 0.0)
 	var input := PlayerInput.new()
 	add_child_autofree(input)
 	input.setup(player.id, sim, null, _registry)
@@ -415,10 +485,10 @@ func test_overlapping_player_npc_and_enemy_keep_input_priority() -> void:
 	assert_eq(player.pos, _center())
 
 
-func test_out_of_range_overlapping_npc_and_enemy_attacks_enemy() -> void:
+func test_out_of_range_overlapping_npc_and_enemy_walks_to_ground() -> void:
 	var sim := _sim()
 	var player := _player(sim, Vector2(1.5, 1.5))
-	var enemy := sim.spawn("enemy", NPC_TILE, 0.0)
+	sim.spawn("enemy", NPC_TILE, 0.0)
 	var input := PlayerInput.new()
 	add_child_autofree(input)
 	input.setup(player.id, sim, null, _registry)
@@ -428,6 +498,5 @@ func test_out_of_range_overlapping_npc_and_enemy_attacks_enemy() -> void:
 	click.pressed = true
 	var command := input.handle_input(click, _center())
 	assert_signal_not_emitted(input, "npc_interact")
-	assert_true(command is Commands.AttackTarget)
-	assert_eq((command as Commands.AttackTarget).target_id, enemy.id)
+	assert_true(command is Commands.MoveTo)
 	assert_eq(sim._command_queue.size(), 1)
