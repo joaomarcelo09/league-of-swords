@@ -482,7 +482,6 @@ func _sync_chunk_views() -> void:
 		if chunk_id == "floor1_x2_y1":
 			var cue := ToolCue.new()
 			cue.position = ZoneView.tile_to_world_coords(Vector2i(8, 26), zone_view.tile_px)
-			cue.main_view = self
 			view.add_child(cue)
 		view.position = Vector2(offset) * float(zone_view.tile_px)
 		chunks_root.add_child(view)
@@ -720,6 +719,11 @@ func _commit_ledger(action: String, owner: String) -> bool:
 
 
 func _on_tool_interact() -> void:
+	var message := player_input.tool_message()
+	if not message.is_empty():
+		if hud != null:
+			hud.show_travel_message(message)
+		return
 	if player == null or not _commit_tool("collect", "character:%d" % player.id):
 		if hud != null:
 			hud.show_travel_message("Could not collect the tool. Please try again.")

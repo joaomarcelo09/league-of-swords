@@ -147,6 +147,13 @@ func handle_input(event: InputEvent, override_mouse_pos: Vector2 = Vector2.INF) 
 	var mouse_pos := override_mouse_pos if override_mouse_pos.is_finite() else get_mouse_entity_position()
 	var player_pos := player.pos
 
+	if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode == KEY_F or event.keycode == KEY_F):
+		if not attack_target_mode and world != null and world.zone is ChunkedZone:
+			var tool_pos := Vector2(72.5, 58.5)
+			if player_pos.distance_to(tool_pos) <= world.npc_interact_range():
+				tool_interact.emit()
+				return null
+
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		if event.pressed:
 			if attack_target_mode:
@@ -269,6 +276,19 @@ func tool_available() -> bool:
 		if str(item.get("def_id", "")) == "q03_tool":
 			return false
 	return true
+
+
+func tool_message() -> String:
+	if world == null:
+		return "The tool is unavailable."
+	var state := str(world.quest_flags.get("q03_tool.state", "not_started"))
+	if state == "completed":
+		return "Orrin's tool has already been returned."
+	if state != "active":
+		return "Ask Orrin about this tool first."
+	if not tool_available():
+		return "The tool is elsewhere. Check the ground, your inventory, or Tavi's recovery stock."
+	return ""
 
 
 func handle_process(_delta: float, override_mouse_pos: Vector2 = Vector2.INF) -> Commands.Command:
