@@ -377,6 +377,12 @@ func _check_door_inventory_save_reload(change_id: bool) -> void:
 	assert_eq(stock.size(), 2)
 	assert_eq(view.inventory.def_id_of(stock[0]), "iron_sword")
 	assert_eq(view.inventory.def_id_of(stock[1]), "leather_vest")
+	var tavi_stock := view.world_state.get_stock("floor1_city_merchant")
+	var apothecary_stock := view.world_state.get_stock("floor1_apothecary")
+	assert_eq(tavi_stock.size(), 1)
+	assert_eq(apothecary_stock.size(), 2)
+	for uid: int in tavi_stock + apothecary_stock:
+		assert_eq(view.inventory.def_id_of(uid), "healing_draught")
 	if change_id:
 		view.player = view.session.spawn_player(view.player.tile())
 	var original_id := view.player.id
@@ -396,9 +402,9 @@ func _check_door_inventory_save_reload(change_id: bool) -> void:
 	assert_true(enter.get("ok", false), str(enter))
 	view._handle_travel(enter)
 	assert_ne(view.player.id, original_id)
-	_assert_view_door_inventory(view, expected, stock)
+	_assert_view_door_inventory(view, expected, stock, tavi_stock, apothecary_stock)
 	assert_true(view.save_now().get("ok", false))
-	_assert_view_door_inventory(view, expected, stock)
+	_assert_view_door_inventory(view, expected, stock, tavi_stock, apothecary_stock)
 	var saved_world: WorldState = view.save_store.load_world("slot_door").get("value")
 	assert_eq(saved_world.version, 1)
 	var saved_owner := "character:" + view.character_state.id
@@ -406,9 +412,11 @@ func _check_door_inventory_save_reload(change_id: bool) -> void:
 	assert_eq(saved_world.inventory.get_equipped(saved_owner, "weapon"), sword)
 	assert_eq(saved_world.inventory.get_equipped(saved_owner, "armor"), armor)
 	assert_eq(saved_world.get_stock("floor1_smith"), stock)
-	assert_eq(saved_world.inventory.to_dict()["items"].size(), expected.size() + stock.size() + 1)
+	assert_eq(saved_world.get_stock("floor1_city_merchant"), tavi_stock)
+	assert_eq(saved_world.get_stock("floor1_apothecary"), apothecary_stock)
+	assert_eq(saved_world.inventory.to_dict()["items"].size(), expected.size() + stock.size() + tavi_stock.size() + apothecary_stock.size())
 	var reloaded := _new_view(root, "slot_door")
-	_assert_view_door_inventory(reloaded, expected, stock)
+	_assert_view_door_inventory(reloaded, expected, stock, tavi_stock, apothecary_stock)
 	assert_true(reloaded.in_chunked_mode())
 	assert_eq(reloaded.player.tile(), reloaded.chunked_world.map.chunk_to_world("floor1_x5_y3", Vector2i(2, 29)))
 	view.player.pos = WorldSim.tile_center(Vector2i(20, 6))
@@ -417,21 +425,23 @@ func _check_door_inventory_save_reload(change_id: bool) -> void:
 	var leave := view.session.check_world_travel(view.player.id)
 	assert_true(leave.get("ok", false), str(leave))
 	view._handle_travel(leave)
-	_assert_view_door_inventory(view, expected, stock)
+	_assert_view_door_inventory(view, expected, stock, tavi_stock, apothecary_stock)
 	assert_true(view.save_now().get("ok", false))
 	var returned := _new_view(root, "slot_door")
-	_assert_view_door_inventory(returned, expected, stock)
+	_assert_view_door_inventory(returned, expected, stock, tavi_stock, apothecary_stock)
 	if change_id:
 		assert_true(view.inventory.items_of(owner).is_empty())
 
 
-func _assert_view_door_inventory(view: MainView, expected: Array, stock: Array[int]) -> void:
+func _assert_view_door_inventory(view: MainView, expected: Array, stock: Array[int], tavi_stock: Array[int], apothecary_stock: Array[int]) -> void:
 	var owner := "character:%d" % view.player.id
 	assert_eq(view.inventory.items_of(owner), expected)
 	assert_eq(view.inventory.get_equipped(owner, "weapon"), expected[0])
 	assert_eq(view.inventory.get_equipped(owner, "armor"), expected[1])
 	assert_eq(view.inventory.items_of("merchant:floor1_smith"), stock)
-	assert_eq(view.inventory.to_dict()["items"].size(), expected.size() + stock.size() + 1)
+	assert_eq(view.inventory.items_of("merchant:floor1_city_merchant"), tavi_stock)
+	assert_eq(view.inventory.items_of("merchant:floor1_apothecary"), apothecary_stock)
+	assert_eq(view.inventory.to_dict()["items"].size(), expected.size() + stock.size() + tavi_stock.size() + apothecary_stock.size())
 	assert_eq(view.world.quest_flags.get("diamond_quest"), "seeking")
 	assert_has(view.world.bosses_defeated, "floor1_ruin_guardian")
 
@@ -698,6 +708,9 @@ func test_apothecary_interaction_save_resume_and_exit() -> void:
 	var panel := view.hud.get_merchant_panel()
 	assert_true(panel.is_shown())
 	assert_eq(panel.merchant_id, "floor1_apothecary")
+	var stock := view.world_state.get_stock("floor1_apothecary")
+	assert_eq(stock.size(), 2)
+	assert_true(panel.take(stock[0]))
 	panel.close()
 	assert_true(view.save_now().get("ok", false))
 	var saved: CharacterState = view.save_store.load_character("slot", view.character_state.id).get("value")
@@ -708,6 +721,8 @@ func test_apothecary_interaction_save_resume_and_exit() -> void:
 	assert_eq(resumed.player.tile(), outside)
 	_enter_apothecary_house(resumed)
 	assert_eq(resumed.session.zone_id, "apothecary_house")
+	assert_eq(resumed.world_state.get_stock("floor1_apothecary"), [stock[1]])
+	assert_eq(resumed.inventory.def_id_of(stock[0]), "healing_draught")
 	resumed.player.pos = WorldSim.tile_center(Vector2i(5, 6))
 	var travel := resumed.session.check_world_travel(resumed.player.id)
 	assert_true(travel.get("ok", false), str(travel))
