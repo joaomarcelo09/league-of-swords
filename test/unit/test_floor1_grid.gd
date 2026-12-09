@@ -192,6 +192,10 @@ func test_every_walkable_tile_is_reachable_from_the_entry() -> void:
 			if _walkable(Vector2i(x, y)):
 				walkable += 1
 	assert_eq(seen.size(), walkable, "the whole floor is one connected area")
+	for local_tile: Vector2i in [Vector2i(12, 26), Vector2i(12, 27)]:
+		var cache_approach := world.chunk_to_world("floor1_x1_y1", local_tile)
+		assert_true(_walkable(cache_approach))
+		assert_true(seen.has(cache_approach))
 	var ledger_tile := world.chunk_to_world("floor1_x1_y1", Vector2i(12, 28))
 	assert_true(_walkable(ledger_tile))
 	assert_true(seen.has(ledger_tile))

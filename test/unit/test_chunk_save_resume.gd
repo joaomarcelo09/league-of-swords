@@ -945,3 +945,53 @@ func test_marker_cue_persists_through_quest_states_and_resume() -> void:
 			rewards += 1
 	assert_eq(rewards, 1)
 	assert_false(resumed._commit_marker("hand_in", "character:%d" % resumed.player.id))
+
+
+func test_supply_cache_placement_interaction_and_resume() -> void:
+	var root := TEST_ROOT.path_join("supply_cache")
+	var view := _new_view(root, "slot")
+	var tile := view.chunked_world.map.chunk_to_world("floor1_x1_y1", Vector2i(12, 26))
+	view.session.update_chunks(tile)
+	view._sync_chunk_views()
+	var chunk: ZoneView = view.chunk_views["floor1_x1_y1"]
+	var cue := chunk.get_node_or_null("SupplyCache") as Node2D
+	assert_not_null(cue)
+	if cue == null:
+		return
+	assert_true(cue.visible)
+	assert_eq(cue.position, ZoneView.tile_to_world_coords(Vector2i(12, 26), view.zone_view.tile_px))
+	var calls: Array[int] = []
+	view.player_input.supply_cache_interact.connect(func() -> void: calls.append(1))
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	view.player.pos = WorldSim.tile_center(tile + Vector2i(10, 0))
+	view.player_input.handle_input(click, WorldSim.tile_center(tile))
+	assert_eq(calls.size(), 0)
+	view.player.pos = WorldSim.tile_center(tile + Vector2i(0, 1))
+	view.player_input.attack_target_mode = true
+	view.player_input.handle_input(click, WorldSim.tile_center(tile))
+	assert_eq(calls.size(), 0)
+	var store := FailingWorldStore.new(root, view.item_db)
+	view.save_store = store
+	store.fail_write = true
+	view.player_input.handle_input(click, WorldSim.tile_center(tile))
+	assert_eq(calls.size(), 1)
+	assert_true(view.hud.get_travel_message_label().text.contains("try again"))
+	store.fail_write = false
+	view.player_input.handle_input(click, WorldSim.tile_center(tile))
+	assert_eq(calls.size(), 2)
+	assert_true(view.hud.get_travel_message_label().text.contains("Healing Draught"))
+	view.player_input.handle_input(click, WorldSim.tile_center(tile))
+	assert_eq(calls.size(), 3)
+	assert_true(view.hud.get_travel_message_label().text.contains("empty"))
+	_enter_tavi_house(view)
+	assert_eq(view.session.zone_id, "tavi_house")
+	var resumed := _new_view(root, "slot")
+	assert_true(resumed.world_state.flags.get("q17_supply_cache.claimed", false))
+	var rewards := 0
+	for uid: int in resumed.inventory.items_of("character:%d" % resumed.player.id):
+		if resumed.inventory.def_id_of(uid) == "healing_draught":
+			rewards += 1
+	assert_eq(rewards, 1)
+	assert_false(resumed._claim_supply_cache("character:%d" % resumed.player.id))
