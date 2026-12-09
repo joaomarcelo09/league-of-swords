@@ -22,6 +22,7 @@ var appearance: Dictionary = {}
 var level: int = 1
 var xp: int = 0
 var stats: Stats = null
+var hp: float = -1.0
 var zone: String = ""
 var position: Array = [0.0, 0.0]
 # Chunk id the character is in, or "" for a classic single-zone save.
@@ -48,6 +49,7 @@ func to_dict() -> Dictionary:
 		"level": level,
 		"xp": xp,
 		"stats": stats_dict,
+		"hp": hp if hp >= 0.0 else float(stats_dict.get("max_hp", 0.0)),
 		"zone": zone,
 		"position": pos_arr,
 		"chunk": chunk,
@@ -131,6 +133,10 @@ static func from_dict(dict: Dictionary, arg1: Variant = null, arg2: Variant = nu
 			if num_val < 0.0:
 				return _fail("Stats field '%s' must be >= 0 (got %s)" % [key, str(val)], out_error)
 
+	var hp_value: Variant = dict.get("hp", stats_dict["max_hp"])
+	if not (hp_value is int or hp_value is float) or not is_finite(float(hp_value)) or float(hp_value) < 0.0 or float(hp_value) > float(stats_dict["max_hp"]):
+		return _fail("Invalid 'hp' field (expected a finite value between 0 and max_hp)", out_error)
+
 	if not dict.has("zone"):
 		return _fail("Missing 'zone' field", out_error)
 	if not (dict["zone"] is String):
@@ -162,6 +168,7 @@ static func from_dict(dict: Dictionary, arg1: Variant = null, arg2: Variant = nu
 	cs.level = int(lvl_val)
 	cs.xp = int(xp_val)
 	cs.stats = Stats.from_dict(stats_dict)
+	cs.hp = float(hp_value)
 	cs.zone = str(dict["zone"])
 	cs.position = [float(px), float(py)]
 	cs.chunk = chunk_value
@@ -175,6 +182,8 @@ func equals(other: CharacterState) -> bool:
 	if version != other.version or id != other.id or status != other.status or name != other.name:
 		return false
 	if appearance != other.appearance or level != other.level or xp != other.xp or zone != other.zone or chunk != other.chunk:
+		return false
+	if hp >= 0.0 and other.hp >= 0.0 and hp != other.hp:
 		return false
 	if position != other.position:
 		return false

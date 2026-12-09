@@ -106,6 +106,13 @@ func refresh() -> void:
 		new_world_button.tooltip_text = "Cannot overwrite corrupt world file"
 		name_container.visible = false
 		show_error(str(slot_summary.get("error", "Failed to load world file")))
+	elif not str(slot_summary.get("error", "")).is_empty():
+		info_label.text = "Save file is corrupt or unreadable"
+		continue_button.disabled = true
+		continue_button.tooltip_text = "Character file is corrupt"
+		new_world_button.disabled = true
+		name_container.visible = false
+		show_error(str(slot_summary["error"]))
 	else:
 		# Valid world exists
 		var living_id: String = str(slot_summary.get("living_character_id", ""))
@@ -296,8 +303,8 @@ func _on_continue_pressed() -> void:
 	if new_world_button != null:
 		new_world_button.text = "New World"
 
-	if not slot_summary.get("world_ok", false):
-		show_error("Cannot continue: world file is invalid")
+	if not slot_summary.get("world_ok", false) or not str(slot_summary.get("error", "")).is_empty():
+		show_error(str(slot_summary.get("error", "Cannot continue: world file is invalid")))
 		return
 
 	var living_id: String = str(slot_summary.get("living_character_id", ""))

@@ -609,3 +609,22 @@ func test_logic_purity() -> void:
 				assert_false(token in line, "File %s line %d contains forbidden token '%s'" % [file_path, i + 1, token])
 
 		assert_true("extends RefCounted" in text, "File %s should extend RefCounted" % file_path)
+
+
+func test_character_hp_round_trip_and_legacy_default() -> void:
+	var character := CharacterState.new()
+	character.id = "hp_hero"
+	character.stats = Stats.new(100.0, 10.0, 2.0, 1.0, 1.0, 5.0)
+	character.hp = 37.5
+	assert_true(_store.save_character("slot_hp", character).get("ok", false))
+	var loaded: CharacterState = _store.load_character("slot_hp", character.id).get("value")
+	assert_eq(loaded.hp, 37.5)
+	var legacy := character.to_dict()
+	legacy.erase("hp")
+	assert_eq(CharacterState.from_dict(legacy).hp, 100.0)
+	for invalid in [-1.0, 101.0, "bad"]:
+		var malformed := character.to_dict()
+		malformed["hp"] = invalid
+		var errors: Array = []
+		assert_null(CharacterState.from_dict(malformed, errors))
+		assert_true(str(errors[0]).contains("hp"))
