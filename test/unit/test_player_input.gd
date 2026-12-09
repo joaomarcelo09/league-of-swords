@@ -212,6 +212,53 @@ func test_enemy_ties_broken_by_id() -> void:
 	assert_eq(picked.id, lower_id, "Ties must be broken by lowest entity id")
 
 
+func test_enemy_selection_radius_and_close_distances() -> void:
+	var farther := _sim.spawn("enemy", Vector2i(3, 1), 2.0)
+	var closer := _sim.spawn("enemy", Vector2i(3, 1), 2.0)
+	var cursor := Vector2(2.5, 1.5)
+	farther.pos = Vector2(3.5, 1.5)
+	closer.pos = Vector2(3.4999995, 1.5)
+	assert_eq(PlayerInput.pick_enemy_at(_sim, cursor, 1.0).id, closer.id)
+	closer.dead = true
+	assert_eq(PlayerInput.pick_enemy_at(_sim, cursor, 1.0).id, farther.id)
+	assert_null(PlayerInput.pick_enemy_at(_sim, cursor, 0.9999995))
+
+
+func test_enemy_selection_overlaps_and_invalid_positions() -> void:
+	var first := _sim.spawn("enemy", Vector2i(3, 1), 2.0)
+	var second := _sim.spawn("enemy", Vector2i(3, 1), 2.0)
+	var pos := first.pos
+	_sim.entities.erase(first.id)
+	_sim.entities[first.id] = first
+	assert_eq(PlayerInput.pick_enemy_at(_sim, pos, 0.0).id, first.id)
+	first.dead = true
+	assert_eq(PlayerInput.pick_enemy_at(_sim, pos, 0.0).id, second.id)
+	first.dead = false
+	first.pos = Vector2(NAN, 0.0)
+	assert_eq(PlayerInput.pick_enemy_at(_sim, pos, 0.0).id, second.id)
+	first.pos = Vector2.INF
+	second.pos = Vector2.INF
+	assert_null(PlayerInput.pick_enemy_at(_sim, pos, 1.0))
+	assert_null(PlayerInput.pick_enemy_at(_sim, Vector2.INF, 1.0))
+	assert_null(PlayerInput.pick_enemy_at(_sim, Vector2(NAN, 0.0), 1.0))
+	assert_null(PlayerInput.pick_enemy_at(_sim, pos, NAN))
+
+
+func test_fresh_enemy_click_submits_one_attack() -> void:
+	var enemy := _sim.spawn("enemy", Vector2i(3, 1), 2.0)
+	var input: PlayerInput = autofree(PlayerInput.new())
+	input.setup(_player.id, _sim, null, _registry)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	var cmd := input.handle_input(click, enemy.pos)
+	assert_true(cmd is Commands.AttackTarget)
+	assert_eq((cmd as Commands.AttackTarget).target_id, enemy.id)
+	assert_eq(_sim._command_queue.size(), 1)
+	assert_null(input.handle_process(0.1, enemy.pos))
+	assert_eq(_sim._command_queue.size(), 1)
+
+
 func test_right_click_unwalkable_or_out_of_bounds_returns_null() -> void:
 	# Tile (0, 0) is a wall tile in test_small
 	assert_false(_zone.is_walkable(Vector2i(0, 0)))

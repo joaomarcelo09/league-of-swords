@@ -227,7 +227,7 @@ func handle_process(_delta: float, override_mouse_pos: Vector2 = Vector2.INF) ->
 # --- Pure helper functions ---
 
 static func pick_enemy_at(p_world: WorldSim, entity_pos: Vector2, radius: float) -> Entity:
-	if p_world == null or radius < 0.0:
+	if p_world == null or not entity_pos.is_finite() or not is_finite(radius) or radius < 0.0:
 		return null
 
 	var best_enemy: Entity = null
@@ -236,14 +236,14 @@ static func pick_enemy_at(p_world: WorldSim, entity_pos: Vector2, radius: float)
 	sorted_ids.sort()
 	for e_id: Variant in sorted_ids:
 		var e: Entity = p_world.entities[e_id]
-		if e == null or e.dead or e.kind != "enemy":
+		if e == null or e.dead or e.kind != "enemy" or not e.pos.is_finite():
 			continue
 		var dist: float = e.pos.distance_to(entity_pos)
-		if dist <= radius + 1e-6:
-			if dist < best_dist - 1e-6:
+		if dist <= radius:
+			if dist < best_dist:
 				best_dist = dist
 				best_enemy = e
-			elif absf(dist - best_dist) <= 1e-6:
+			elif dist == best_dist:
 				if best_enemy == null or e.id < best_enemy.id:
 					best_dist = dist
 					best_enemy = e
