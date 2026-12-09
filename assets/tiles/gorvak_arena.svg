@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="32" viewBox="0 0 128 32" shape-rendering="crispEdges">
+  <rect width="128" height="32" fill="#4c4641"/>
+  <path d="M0 0h32M0 16h32M0 31h32M16 0v16M0 16v16M32 16v16" fill="none" stroke="#403b38"/>
+  <path d="M2 2h12M18 2h12M3 18h25" fill="none" stroke="#575049"/>
+  <path d="M32 0h32M32 31h32M32 16h32M48 0v16M32 16v16M64 16v16" fill="none" stroke="#403b38"/>
+  <path d="M32 12h32M32 20h32" stroke="#9b7b5e" stroke-width="2"/>
+  <path d="M32 16h32" stroke="#685546"/>
+  <path d="M64 0h32M64 16h32M64 31h32M80 0v16M64 16v16M96 16v16" fill="none" stroke="#403b38"/>
+  <path d="M76 0v32M84 0v32" stroke="#9b7b5e" stroke-width="2"/>
+  <path d="M80 0v32" stroke="#685546"/>
+  <path d="M96 0h32M96 16h32M96 31h32M112 0v16M96 16v16M128 16v16" fill="none" stroke="#403b38"/>
+  <path d="M96 12h32M96 20h32M108 0v32M116 0v32" stroke="#9b7b5e" stroke-width="2"/>
+  <path d="M108 12h8v8h-8z" fill="#685546" stroke="#b08e69"/>
+</svg>

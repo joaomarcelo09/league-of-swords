@@ -9,6 +9,8 @@ const GUARDIAN_ROOM_SOURCE_ID: int = 2
 const GUARDIAN_ROOM_TEXTURE_PATH: String = "res://assets/tiles/guardian_room.svg"
 const ENTRANCE_SOURCE_ID: int = 3
 const ENTRANCE_TEXTURE_PATH: String = "res://assets/tiles/guardian_entrance.svg"
+const ARENA_SOURCE_ID: int = 4
+const ARENA_TEXTURE_PATH: String = "res://assets/tiles/gorvak_arena.svg"
 const RUIN_LAYER_NAMES := ["Foundation", "Shadow", "Stairs", "Walls", "Pillars", "Decoration"]
 
 ## Tileset JSON read on first build unless load_tileset() was called (tests may point
@@ -75,11 +77,14 @@ func build(zone: Zone) -> void:
 	if zone == null:
 		return
 
+	var arena := _arena_bounds(zone)
 	for y in range(zone.height):
 		for x in range(zone.width):
 			var t := Vector2i(x, y)
 			var type_name := zone.tile_type(t)
 			set_cell(t, ATLAS_SOURCE_ID, tileset.coords_for(type_name, t))
+			if arena.has_point(t) and zone.is_walkable(t):
+				set_cell(t, ARENA_SOURCE_ID, _arena_tile(t, arena))
 			var decor_id := zone.decor_at(t)
 			if decor_id == "guardian_room_wall":
 				set_cell(t, GUARDIAN_ROOM_SOURCE_ID, Vector2i(2, 0))
@@ -100,6 +105,26 @@ func build(zone: Zone) -> void:
 				# Unknown decor id: draw nothing (ground tile still shows), warn once.
 				_warned_decor[decor_id] = true
 				push_warning("ZoneView: decor id '%s' not in tileset %s, skipped" % [decor_id, tileset_path])
+
+
+func _arena_bounds(zone: Zone) -> Rect2i:
+	for spawn: Dictionary in zone.boss_spawns():
+		var bounds: Variant = spawn.get("arena_visual_bounds", [])
+		if bounds is Array and bounds.size() == 4:
+			return Rect2i(int(bounds[0]), int(bounds[1]), int(bounds[2]), int(bounds[3]))
+	return Rect2i()
+
+
+func _arena_tile(t: Vector2i, bounds: Rect2i) -> Vector2i:
+	var horizontal := t.y == bounds.position.y or t.y == bounds.end.y - 1
+	var vertical := t.x == bounds.position.x or t.x == bounds.end.x - 1
+	if horizontal and vertical:
+		return Vector2i(3, 0)
+	if horizontal:
+		return Vector2i(1, 0)
+	if vertical:
+		return Vector2i(2, 0)
+	return Vector2i.ZERO
 
 
 func _build_ruin(entrance: Vector2i) -> void:
@@ -184,6 +209,12 @@ func _ensure_tileset() -> void:
 	entrance_source.texture_region_size = Vector2i(32, 32)
 	entrance_source.create_tile(Vector2i.ZERO)
 	ts.add_source(entrance_source, ENTRANCE_SOURCE_ID)
+	var arena_source := TileSetAtlasSource.new()
+	arena_source.texture = load(ARENA_TEXTURE_PATH) as Texture2D
+	arena_source.texture_region_size = Vector2i(32, 32)
+	for x in range(4):
+		arena_source.create_tile(Vector2i(x, 0))
+	ts.add_source(arena_source, ARENA_SOURCE_ID)
 	tile_set = ts
 
 

@@ -123,6 +123,23 @@ func _floor1_zone() -> Zone:
 	return zone
 
 
+func test_gorvak_arena_ground_is_framed_without_covering_walls_or_decor() -> void:
+	var zone := _floor1_zone()
+	var zv: ZoneView = autofree(ZoneView.new())
+	zv.build(zone)
+	assert_eq(zv.get_cell_source_id(Vector2i(52, 33)), ZoneView.ARENA_SOURCE_ID)
+	assert_eq(zv.get_cell_atlas_coords(Vector2i(52, 33)), Vector2i.ZERO)
+	assert_eq(zv.get_cell_atlas_coords(Vector2i(45, 29)), Vector2i(1, 0))
+	assert_eq(zv.get_cell_atlas_coords(Vector2i(40, 33)), Vector2i(2, 0))
+	assert_eq(zv.get_cell_atlas_coords(Vector2i(40, 29)), Vector2i(3, 0))
+	assert_eq(zv.get_cell_source_id(Vector2i(48, 33)), ZoneView.ATLAS_SOURCE_ID)
+	assert_eq(zv.get_cell_source_id(Vector2i(56, 29)), ZoneView.ATLAS_SOURCE_ID)
+	assert_eq(zv.get_cell_source_id(Vector2i(39, 33)), ZoneView.ATLAS_SOURCE_ID)
+	assert_eq(zv.decor_layer.get_cell_atlas_coords(Vector2i(42, 30)), zv.tileset.decor_coords("bones"))
+	zv.build(Zone.load_files(MAP_PATH, JSON_PATH))
+	assert_eq(zv.get_cell_source_id(Vector2i(52, 33)), -1)
+
+
 func test_variants_are_deterministic_for_same_coord() -> void:
 	var zone := _floor1_zone()
 	var a: ZoneView = autofree(ZoneView.new())
