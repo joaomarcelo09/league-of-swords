@@ -32,6 +32,14 @@ var _registry: DataRegistry = null
 var _speed: float = 0.0
 
 
+class CountingZone extends Zone:
+	var path_calls: int = 0
+
+	func find_path(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
+		path_calls += 1
+		return super.find_path(a, b)
+
+
 func before_each() -> void:
 	_registry = DataRegistry.new()
 	_registry.load_dir("res://data")
@@ -401,3 +409,84 @@ func test_held_blocked_and_unreachable_destinations_keep_latest_valid_path() -> 
 	assert_null(p_input.handle_process(0.001, Vector2(6.5, 2.5)))
 	sim.step(sim.tick_length)
 	assert_eq((e.command as Commands.MoveTo).point, valid)
+
+
+func test_repeated_invalid_held_tiles_are_cached_until_navigation_changes() -> void:
+	var map := """#########
+#...#...#
+#...#...#
+#...#...#
+#########"""
+	var source := Zone.load_from_strings(map, LEGEND)
+	var zone := CountingZone.new()
+	zone.width = source.width
+	zone.height = source.height
+	zone._rows = source._rows.duplicate()
+	zone._legend = source._legend.duplicate(true)
+	zone._init_astar()
+	var sim := WorldSim.new(zone, _registry)
+	var e := sim.spawn("player", Vector2i(1, 1), _speed)
+	for i in range(100):
+		var point := Vector2(6.1 + float(i % 8) * 0.1, 2.5)
+		assert_false(sim.submit_held_move(Commands.move_to_point(e.id, point)))
+		assert_false(sim.submit_held_move(Commands.move_to(e.id, Vector2i(7, 2))))
+		assert_false(sim.submit_held_move(Commands.move_to(e.id, Vector2i(4, 2))))
+	assert_eq(zone.path_calls, 2)
+	zone.navigation_revision += 1
+	assert_false(sim.submit_held_move(Commands.move_to(e.id, Vector2i(6, 2))))
+	assert_eq(zone.path_calls, 3)
+	assert_true(sim.submit_held_move(Commands.move_to(e.id, Vector2i(3, 3))))
+	assert_eq(zone.path_calls, 4)
+
+
+func test_invalid_click_replacements_keep_the_route_around_a_wall() -> void:
+	var map := """##########
+#...#....#
+#...#....#
+#........#
+#...#....#
+##########"""
+	var zone := Zone.load_from_strings(map, LEGEND)
+	var sim := WorldSim.new(zone, _registry)
+	var e := sim.spawn("player", Vector2i(1, 1), _speed)
+	var move := Commands.move_to(e.id, Vector2i(7, 1))
+	sim.submit(move)
+	sim.step(sim.tick_length)
+	var previous := e.pos
+	for i in range(200):
+		if i < 20:
+			sim.submit(Commands.move_to(e.id, Vector2i(4, 1)))
+		sim.step(sim.tick_length)
+		assert_true(DashRules.is_segment_walkable(previous, e.pos, zone))
+		assert_lte(previous.distance_to(e.pos), _speed * sim.tick_length + 0.0001)
+		previous = e.pos
+		if e.command == null:
+			break
+	assert_null(e.command)
+	assert_lte(e.pos.distance_to(WorldSim.tile_center(Vector2i(7, 1))), sim.arrival_epsilon)
+
+
+func test_unreachable_click_replacement_keeps_the_active_destination() -> void:
+	var map := """#########
+#...#...#
+#...#...#
+#...#...#
+#########"""
+	var zone := Zone.load_from_strings(map, LEGEND)
+	var sim := WorldSim.new(zone, _registry)
+	var e := sim.spawn("player", Vector2i(1, 1), _speed)
+	var move := Commands.move_to(e.id, Vector2i(3, 3))
+	sim.submit(move)
+	sim.step(sim.tick_length)
+	var previous := e.pos
+	for i in range(100):
+		if i < 20:
+			sim.submit(Commands.move_to(e.id, Vector2i(6, 2)))
+		sim.step(sim.tick_length)
+		assert_true(DashRules.is_segment_walkable(previous, e.pos, zone))
+		assert_lte(previous.distance_to(e.pos), _speed * sim.tick_length + 0.0001)
+		previous = e.pos
+		if e.command == null:
+			break
+	assert_null(e.command)
+	assert_lte(e.pos.distance_to(WorldSim.tile_center(Vector2i(3, 3))), sim.arrival_epsilon)
