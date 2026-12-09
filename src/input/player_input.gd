@@ -3,6 +3,7 @@ extends Node
 
 signal attack_mode_changed(active: bool)
 signal ground_move_requested(pos: Vector2)
+signal ledger_interact
 ## Right-click on a zone NPC while within `npc_interact_range`; the view opens its UI.
 signal npc_interact(npc_id: String)
 
@@ -154,6 +155,13 @@ func handle_input(event: InputEvent, override_mouse_pos: Vector2 = Vector2.INF) 
 					world.submit(cmd)
 				return cmd
 			else:
+				if world != null and world.zone is ChunkedZone and str(world.quest_flags.get("q03_ledger.state", "not_started")) == "active":
+					var ledger_pos := Vector2(44.5, 60.5)
+					if mouse_pos.distance_to(ledger_pos) <= npc_pick_radius and player_pos.distance_to(ledger_pos) <= world.npc_interact_range():
+						is_holding_right = false
+						world.stop_movement(player_id)
+						ledger_interact.emit()
+						return null
 				var npc_id := npc_to_interact(world, player_id, mouse_pos, npc_pick_radius)
 				if not npc_id.is_empty():
 					is_holding_right = false

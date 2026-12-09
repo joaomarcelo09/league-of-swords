@@ -57,6 +57,14 @@
     "stats": {"atk": 5.0},
     "effects": {}
   },
+  "q03_ledger": {
+    "id": "q03_ledger",
+    "name": "Tavi's Ledger",
+    "type": "quest",
+    "floor_tier": 1,
+    "stats": {},
+    "effects": {}
+  },
   "quest_diamond": {
     "id": "quest_diamond",
     "name": "Ruin Diamond",

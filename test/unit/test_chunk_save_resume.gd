@@ -826,3 +826,31 @@ func test_cartographer_interaction_save_resume_and_exit() -> void:
 		var restored := ChunkResume.resume(view.chunked_world.map, view.chunked_world.loader, _save_and_load(character))
 		var expected := outside if tile == Vector2i(28, 17) else view.chunked_world.map.chunk_to_world("floor1_x1_y1", tile)
 		assert_eq(restored.get("world_tile"), expected)
+
+
+func test_ledger_cue_interaction_requires_active_quest_and_range() -> void:
+	var chunked := _chunked_world()
+	var tile := chunked.chunk_offset("floor1_x1_y1") + Vector2i(12, 28)
+	chunked.update(tile)
+	var zone := ChunkedZone.new(chunked)
+	var inventory := Inventory.new(_item_db)
+	var sim := WorldSim.new(zone, _registry, inventory, _item_db)
+	var player := sim.spawn("player", tile, 0.0)
+	player.pos = WorldSim.tile_center(tile)
+	var input := PlayerInput.new()
+	add_child_autofree(input)
+	input.setup(player.id, sim, null, _registry)
+	var calls: Array[int] = []
+	input.ledger_interact.connect(func() -> void: calls.append(1))
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	input.handle_input(click, WorldSim.tile_center(tile))
+	assert_eq(calls.size(), 0)
+	sim.quest_flags["q03_ledger.state"] = "active"
+	player.pos = WorldSim.tile_center(tile + Vector2i(10, 0))
+	input.handle_input(click, WorldSim.tile_center(tile))
+	assert_eq(calls.size(), 0)
+	player.pos = WorldSim.tile_center(tile)
+	input.handle_input(click, WorldSim.tile_center(tile))
+	assert_eq(calls.size(), 1)
