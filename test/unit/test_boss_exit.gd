@@ -114,6 +114,17 @@ func test_unlocked_exit_after_boss_kill_emits_floor_cleared() -> void:
 	assert_eq(cleared[0]["label"], "Stairs")
 	assert_eq(cleared[0]["tile"], LOCKED_EXIT)
 	assert_eq(_events_of(events, "exit_locked").size(), 0)
+	var hud := HUD.new()
+	add_child_autofree(hud)
+	for event: Dictionary in events:
+		hud.handle_event(event)
+	var panel := hud.get_floor_cleared_panel()
+	assert_true(panel.is_shown())
+	assert_eq(panel.get_message(), "Floor 1 cleared, more floors coming")
+	panel.continue_button.pressed.emit()
+	assert_false(panel.is_shown())
+	assert_true(sim.is_boss_defeated(BOSS_ID))
+	assert_true(sim.is_exit_unlocked(_zone.exits[0]))
 
 
 func test_exit_without_requirement_is_open() -> void:
