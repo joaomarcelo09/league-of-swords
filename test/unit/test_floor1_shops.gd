@@ -35,6 +35,59 @@ const SHOP_ROWS := [
 var _sample: Dictionary = {}
 
 
+func test_storefront_cues_cover_existing_shops_without_covering_doors() -> void:
+	var zones_dir := "res://data/zones/floor1"
+	var world := WorldMap.load_file(zones_dir + "/world.json")
+	var signs := 0
+	var awnings := 0
+	var doors := 0
+	for chunk_id: String in world.chunk_ids():
+		var stem := world.zone_stem(chunk_id)
+		var zone := Zone.load_files(zones_dir.path_join(stem + ".map"), zones_dir.path_join(stem + ".json"))
+		var view := ZoneView.new()
+		view.build(zone)
+		for y in range(zone.height):
+			for x in range(zone.width):
+				var tile := Vector2i(x, y)
+				var decor := zone.decor_at(tile)
+				var source := view.shop_cue_layer.get_cell_source_id(tile)
+				if decor == "shop_parapet_l":
+					signs += 1
+					assert_eq(source, ZoneView.SHOP_CUE_SOURCE_ID)
+					assert_eq(view.shop_cue_layer.get_cell_atlas_coords(tile), Vector2i.ZERO)
+				elif decor.begins_with("shop_awning_"):
+					awnings += 1
+					assert_eq(source, ZoneView.SHOP_CUE_SOURCE_ID)
+					assert_eq(view.shop_cue_layer.get_cell_atlas_coords(tile), Vector2i(1, 0))
+				if decor == "shop_door":
+					doors += 1
+					assert_eq(source, -1)
+					assert_true(zone.is_walkable(tile))
+					assert_eq(view.decor_layer.get_cell_atlas_coords(tile), view.tileset.decor_coords(decor))
+				elif decor.begins_with("house_"):
+					assert_eq(source, -1)
+		view.free()
+	assert_gt(signs, 0)
+	assert_eq(signs, doors)
+	assert_gt(awnings, signs)
+
+
+func test_storefront_cues_clear_when_view_is_rebuilt() -> void:
+	var zone := Zone.load_from_strings("pAd", {
+		"entry": [2, 0],
+		"legend": {
+			"p": {"type": "town_floor", "walkable": false, "decor": "shop_parapet_l"},
+			"A": {"type": "town_floor", "walkable": false, "decor": "shop_awning_m"},
+			"d": {"type": "town_floor", "walkable": true, "decor": "shop_door"},
+		},
+	})
+	var view: ZoneView = autofree(ZoneView.new())
+	view.build(zone)
+	assert_eq(view.shop_cue_layer.get_used_cells().size(), 2)
+	view.build(null)
+	assert_true(view.shop_cue_layer.get_used_cells().is_empty())
+
+
 func test_merchant_panel_requires_a_new_click_after_walking() -> void:
 	var registry := DataRegistry.new()
 	registry.load_dir("res://data")
