@@ -26,6 +26,23 @@ func test_entity_init_and_tile_helper() -> void:
 	assert_null(entity.command)
 
 
+func test_tile_command_moves_on_next_tick_at_each_accumulator_phase() -> void:
+	for phase: float in [0.0, 0.25, 0.75, 0.99]:
+		var sim := WorldSim.new(_zone, _registry)
+		var player := sim.spawn("player", _zone.entry, _player_speed)
+		var start := player.pos
+		sim.step(sim.tick_length * phase)
+		var cmd := PlayerInput.command_for_right_click(sim, player.id, Vector2i(2, 1))
+		assert_true(cmd is Commands.MoveTo)
+		sim.submit(cmd)
+		assert_eq(player.pos, start)
+		assert_eq(sim.tick_count, 0)
+		sim.step(sim.tick_length * (1.0 - phase))
+		assert_eq(sim.tick_count, 1)
+		assert_almost_eq(player.pos.x, start.x + player.speed * sim.tick_length, 0.0001)
+		assert_almost_eq(player.pos.y, start.y, 0.0001)
+
+
 func test_sim_spawn_and_get_entity() -> void:
 	var sim := WorldSim.new(_zone, _registry)
 	var e1 := sim.spawn("player", Vector2i(1, 1), _player_speed)

@@ -319,6 +319,8 @@ func _init_game() -> void:
 		add_child(player_input)
 	if not player_input.attack_mode_changed.is_connected(_on_attack_mode_changed):
 		player_input.attack_mode_changed.connect(_on_attack_mode_changed)
+	if not player_input.ground_move_requested.is_connected(_on_ground_move_requested):
+		player_input.ground_move_requested.connect(_on_ground_move_requested)
 	player_input.setup(player.id, world, zone_view, registry)
 
 	# 10. Setup HUD
@@ -920,6 +922,18 @@ func _on_attack_mode_changed(active: bool) -> void:
 		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 
 
+func _on_ground_move_requested(pos: Vector2) -> void:
+	if vfx_layer == null or zone_view == null:
+		return
+	var fx := VfxLayer.VfxEffect.new()
+	fx.kind = VfxLayer.KIND_CIRCLE
+	fx.color = Color(0.8, 0.9, 1.0, 0.6)
+	fx.duration_s = 0.3
+	fx.params = {"radius": 9.0, "ring_width_px": 1.5, "fill_alpha_ratio": 0.0}
+	fx.position = zone_view.entity_to_world(pos)
+	vfx_layer.add_child(fx)
+
+
 func _process(delta: float) -> void:
 	if TelegraphWindupPreview.is_active or LayeredSpritePreview.is_active or HudPreview.is_active or DeathScreenPreview.is_active or VfxPreview.is_active or HitSequencePreview.is_active:
 		_update_views()
@@ -978,7 +992,9 @@ func _update_views() -> void:
 	if entity_layer != null:
 		entity_layer.sync()
 
-	var events: Array[Dictionary] = entity_layer.last_events if entity_layer != null else []
+	var events: Array[Dictionary] = []
+	if entity_layer != null:
+		events = entity_layer.last_events
 	var player_hit := _player_was_damaged(events)
 	if player_hit:
 		_play_player_hit_feedback()

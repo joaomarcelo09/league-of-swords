@@ -36,6 +36,125 @@ func test_right_click_on_ground_emits_move_to() -> void:
 	assert_eq((cmd_tile as Commands.MoveTo).target, Vector2i(2, 1))
 
 
+func test_ground_move_acknowledgement_only_for_fresh_valid_clicks() -> void:
+	var input: PlayerInput = autofree(PlayerInput.new(_player.id, _sim, null, _registry))
+	var positions: Array[Vector2] = []
+	input.ground_move_requested.connect(func(pos: Vector2) -> void: positions.append(pos))
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	var target := Vector2(2.25, 1.5)
+	var start := _player.pos
+	assert_true(input.handle_input(click, target) is Commands.MoveTo)
+	assert_eq(positions, [target])
+	assert_eq(_player.pos, start)
+	input.handle_process(input.move_repeat_s, target)
+	assert_eq(positions.size(), 1)
+	input.handle_input(click, Vector2(0.5, 0.5))
+	input.handle_input(click, start)
+	var enemy := _sim.spawn("enemy", Vector2i(3, 1), 2.0)
+	input.handle_input(click, enemy.pos)
+	_player.command = Commands.dash(_player.id, Vector2.RIGHT)
+	input.handle_input(click, target)
+	_player.dead = true
+	input.handle_input(click, target)
+	assert_eq(positions.size(), 1)
+
+
+func test_npc_clicks_do_not_acknowledge_ground_movement() -> void:
+	var map := "########\n#......#\n########"
+	var zone := Zone.load_from_strings(map, {
+		"entry": [1, 1],
+		"legend": {"#": {"type": "wall", "walkable": false}, ".": {"type": "floor", "walkable": true}},
+		"npcs": [{"id": "merchant", "kind": "merchant", "tile": [5, 1]}],
+	})
+	var sim := WorldSim.new(zone, _registry)
+	var player := sim.spawn("player", zone.entry, 4.0)
+	var input: PlayerInput = autofree(PlayerInput.new(player.id, sim, null, _registry))
+	watch_signals(input)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	var target := Vector2(5.5, 1.5)
+	assert_true(input.handle_input(click, target) is Commands.MoveTo)
+	assert_signal_not_emitted(input, "ground_move_requested")
+	assert_signal_not_emitted(input, "npc_interact")
+	var start := player.pos
+	sim.step(sim.tick_length)
+	assert_gt(player.pos.x, start.x)
+	player.pos = target
+	assert_null(input.handle_input(click, target))
+	assert_signal_emitted_with_parameters(input, "npc_interact", ["merchant"])
+	assert_signal_not_emitted(input, "ground_move_requested")
+
+
+func test_ground_acknowledgement_uses_reachable_fallback() -> void:
+	var map := "#######\n#...#.#\n#######"
+	var zone := Zone.load_from_strings(map, {
+		"entry": [3, 1],
+		"legend": {"#": {"type": "wall", "walkable": false}, ".": {"type": "floor", "walkable": true}},
+	})
+	var sim := WorldSim.new(zone, _registry)
+	var player := sim.spawn("player", zone.entry, 4.0)
+	var input: PlayerInput = autofree(PlayerInput.new(player.id, sim, null, _registry))
+	var positions: Array[Vector2] = []
+	input.ground_move_requested.connect(func(pos: Vector2) -> void: positions.append(pos))
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	var target := Vector2(5.5, 1.5)
+	var start := player.pos
+	assert_true(input.handle_input(click, target) is Commands.MoveTo)
+	assert_true(positions.is_empty())
+	sim.step(sim.tick_length)
+	assert_eq(player.pos, start)
+	player.pos = Vector2(3.25, 1.5)
+	assert_true(input.handle_input(click, target) is Commands.MoveTo)
+	assert_eq(positions, [target])
+	sim.step(sim.tick_length)
+	assert_gt(player.pos.x, 3.25)
+	positions.clear()
+	player.pos = Vector2(1.5, 1.5)
+	assert_true(input.handle_input(click, target) is Commands.MoveTo)
+	assert_eq(positions, [target])
+	sim.step(sim.tick_length)
+	assert_gt(player.pos.x, 1.5)
+
+
+func test_ground_click_moves_on_next_tick_at_each_accumulator_phase() -> void:
+	for phase: float in [0.0, 0.25, 0.75, 0.99]:
+		var sim := WorldSim.new(_zone, _registry)
+		var player := sim.spawn("player", _zone.entry, 4.0)
+		var input: PlayerInput = autofree(PlayerInput.new(player.id, sim, null, _registry))
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_RIGHT
+		click.pressed = true
+		var start := player.pos
+		sim.step(sim.tick_length * phase)
+		var cmd := input.handle_input(click, Vector2(2.25, 1.5))
+		assert_true(cmd is Commands.MoveTo)
+		assert_eq(player.pos, start)
+		assert_eq(sim.tick_count, 0)
+		sim.step(sim.tick_length * (1.0 - phase))
+		assert_eq(sim.tick_count, 1)
+		assert_almost_eq(player.pos.x, start.x + player.speed * sim.tick_length, 0.0001)
+		assert_almost_eq(player.pos.y, start.y, 0.0001)
+
+
+func test_ground_click_is_ignored_if_player_dies_before_tick() -> void:
+	var input: PlayerInput = autofree(PlayerInput.new(_player.id, _sim, null, _registry))
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	var start := _player.pos
+	assert_true(input.handle_input(click, Vector2(2.25, 1.5)) is Commands.MoveTo)
+	_player.dead = true
+	_sim.step(_sim.tick_length)
+	assert_eq(_player.pos, start)
+	assert_null(_player.command)
+	assert_null(input.handle_input(click, Vector2(2.25, 1.5)))
+
+
 func test_right_click_on_enemy_emits_attack_target() -> void:
 	var enemy := _sim.spawn("enemy", Vector2i(3, 1), 2.0)
 	var mouse_pos := enemy.pos + Vector2(0.1, -0.1)
@@ -178,17 +297,21 @@ func test_mouse_on_player_zero_aim_handled() -> void:
 func test_held_movement_coalesces_changed_destinations_and_stops_on_release() -> void:
 	var p_input: PlayerInput = autofree(PlayerInput.new())
 	p_input.setup(_player.id, _sim, null, _registry)
+	var positions: Array[Vector2] = []
+	p_input.ground_move_requested.connect(func(pos: Vector2) -> void: positions.append(pos))
 	var mouse_down := InputEventMouseButton.new()
 	mouse_down.button_index = MOUSE_BUTTON_RIGHT
 	mouse_down.pressed = true
 	var first := Vector2(2.5, 1.5)
 	assert_true(p_input.handle_input(mouse_down, first) is Commands.MoveTo)
+	assert_eq(positions, [first])
 	assert_null(p_input.handle_process(0.01, first))
 	assert_true(p_input.handle_process(0.01, Vector2(3.5, 1.5)) is Commands.MoveTo)
 	var latest := Vector2(4.5, 1.5)
 	assert_true(p_input.handle_process(0.01, latest) is Commands.MoveTo)
 	for i in range(20):
 		assert_null(p_input.handle_process(0.01, latest))
+	assert_eq(positions, [first])
 	assert_eq(_sim._command_queue.size(), 2)
 	var mouse_up := InputEventMouseButton.new()
 	mouse_up.button_index = MOUSE_BUTTON_RIGHT

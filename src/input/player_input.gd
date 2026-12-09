@@ -2,6 +2,7 @@ class_name PlayerInput
 extends Node
 
 signal attack_mode_changed(active: bool)
+signal ground_move_requested(pos: Vector2)
 ## Right-click on a zone NPC while within `npc_interact_range`; the view opens its UI.
 signal npc_interact(npc_id: String)
 
@@ -148,6 +149,8 @@ func handle_input(event: InputEvent, override_mouse_pos: Vector2 = Vector2.INF) 
 					world.submit(cmd)
 					if cmd is Commands.MoveTo:
 						held_destination = mouse_pos
+						if not player.command is Commands.Dash and world.npc_at(mouse_pos, npc_pick_radius).is_empty() and world.can_move_to(player, cmd):
+							ground_move_requested.emit(mouse_pos)
 				return cmd
 
 	if event.is_echo():
