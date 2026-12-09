@@ -36,6 +36,40 @@ func test_right_click_on_ground_emits_move_to() -> void:
 	assert_eq((cmd_tile as Commands.MoveTo).target, Vector2i(2, 1))
 
 
+func test_ground_click_moves_on_next_tick_at_each_accumulator_phase() -> void:
+	for phase: float in [0.0, 0.25, 0.75, 0.99]:
+		var sim := WorldSim.new(_zone, _registry)
+		var player := sim.spawn("player", _zone.entry, 4.0)
+		var input: PlayerInput = autofree(PlayerInput.new(player.id, sim, null, _registry))
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_RIGHT
+		click.pressed = true
+		var start := player.pos
+		sim.step(sim.tick_length * phase)
+		var cmd := input.handle_input(click, Vector2(2.25, 1.5))
+		assert_true(cmd is Commands.MoveTo)
+		assert_eq(player.pos, start)
+		assert_eq(sim.tick_count, 0)
+		sim.step(sim.tick_length * (1.0 - phase))
+		assert_eq(sim.tick_count, 1)
+		assert_almost_eq(player.pos.x, start.x + player.speed * sim.tick_length, 0.0001)
+		assert_almost_eq(player.pos.y, start.y, 0.0001)
+
+
+func test_ground_click_is_ignored_if_player_dies_before_tick() -> void:
+	var input: PlayerInput = autofree(PlayerInput.new(_player.id, _sim, null, _registry))
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	var start := _player.pos
+	assert_true(input.handle_input(click, Vector2(2.25, 1.5)) is Commands.MoveTo)
+	_player.dead = true
+	_sim.step(_sim.tick_length)
+	assert_eq(_player.pos, start)
+	assert_null(_player.command)
+	assert_null(input.handle_input(click, Vector2(2.25, 1.5)))
+
+
 func test_right_click_on_enemy_emits_attack_target() -> void:
 	var enemy := _sim.spawn("enemy", Vector2i(3, 1), 2.0)
 	var mouse_pos := enemy.pos + Vector2(0.1, -0.1)

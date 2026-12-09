@@ -156,7 +156,7 @@ func test_move_commands_drive_facing_and_return_to_idle() -> void:
 	]
 	for c: Array in cases:
 		var sim := WorldSim.new(Zone.load_from_strings(map, legend), null)
-		var entity := sim.spawn("player", Vector2i(4, 4), 4.0)
+		var entity := sim.spawn("player", Vector2i(4, 4), 4.0, 100.0)
 		var sprite: LayeredSprite = autofree(LayeredSprite.new(LAYOUT_PATH))
 		var anim := CharacterAnimator.new()
 		anim.reset(entity.pos)
@@ -184,11 +184,46 @@ func test_move_commands_drive_facing_and_return_to_idle() -> void:
 		assert_eq(sprite.current_dir, "up")
 
 
+func test_first_view_sync_after_ground_click_shows_movement() -> void:
+	var map := "#####\n#...#\n#...#\n#####"
+	var legend := {"entry": [1, 1], "legend": {"#": {"walkable": false}, ".": {"walkable": true}}}
+	var sim := WorldSim.new(Zone.load_from_strings(map, legend), null)
+	var player := sim.spawn("player", Vector2i(1, 1), 4.0, 100.0)
+	var main: MainView = autofree(MainView.new())
+	main.world = sim
+	main.player = player
+	main.zone_view = autofree(ZoneView.new())
+	main.player_marker = autofree(Node2D.new())
+	main.player_sprite = autofree(LayeredSprite.new(LAYOUT_PATH))
+	main.player_animator.reset(player.pos)
+	main._update_views()
+	var start_view := main.player_marker.position
+	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
+	assert_true(design.setup())
+	var legacy := main.player_sprite
+	main.player_sprite = design
+	var input: PlayerInput = autofree(PlayerInput.new(player.id, sim))
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	assert_true(input.handle_input(click, Vector2(2.25, 1.5)) is Commands.MoveTo)
+	sim.step(sim.tick_length)
+	main._update_views()
+	assert_ne(main.player_marker.position, start_view)
+	assert_eq(main.player_marker.position, main.zone_view.entity_to_world(player.pos))
+	assert_eq(design.current_anim, "walk")
+	assert_eq(design.facing, "right")
+	main.player_sprite = legacy
+	main._update_views()
+	assert_eq(main.player_sprite.current_anim, "walk")
+	assert_eq(main.player_sprite.current_dir, "right")
+
+
 func test_obstructed_movement_returns_to_idle() -> void:
 	var map := "#####\n#...#\n#...#\n#...#\n#####"
 	var legend := {"entry": [2, 2], "legend": {"#": {"walkable": false}, ".": {"walkable": true}}}
 	var sim := WorldSim.new(Zone.load_from_strings(map, legend), null)
-	var entity := sim.spawn("player", Vector2i(2, 2), 4.0)
+	var entity := sim.spawn("player", Vector2i(2, 2), 4.0, 100.0)
 	var sprite: LayeredSprite = autofree(LayeredSprite.new(LAYOUT_PATH))
 	var anim := CharacterAnimator.new()
 	anim.reset(entity.pos)
@@ -453,26 +488,27 @@ func test_player_design_tracks_walking_distance_around_obstacles() -> void:
 	var map := "#####\n#...#\n#...#\n#...#\n#####"
 	var legend := {"entry": [2, 2], "legend": {"#": {"walkable": false}, ".": {"walkable": true}}}
 	var world := WorldSim.new(Zone.load_from_strings(map, legend), null)
-	var player := world.spawn("player", Vector2i(2, 2), 4.0)
+	var player := world.spawn("player", Vector2i(2, 2), 4.0, 100.0)
 	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
 	assert_true(design.setup())
 	world.submit(Commands.move_to(player.id, Vector2i(3, 2)))
 	world.step(world.tick_length)
 	var walked := player.walking_distance
 	assert_gt(walked, 0.0)
-	design.sync_player(player, world, [], 0.0)
+	var events: Array[Dictionary] = []
+	design.sync_player(player, world, events, 0.0)
 	assert_eq(design.current_anim, "walk")
 	player.path.clear()
 	player.path.append(Vector2i(4, 2))
 	player.path_index = 0
 	player.path_goal = Vector2.INF
 	world.step(world.tick_length)
-	design.sync_player(player, world, [], 0.0)
+	design.sync_player(player, world, events, 0.0)
 	assert_eq(player.walking_distance, walked)
 	assert_eq(design.current_anim, "idle")
 	player.pos = Vector2(1.5, 1.5)
 	world.step(world.tick_length)
-	design.sync_player(player, world, [], 0.0)
+	design.sync_player(player, world, events, 0.0)
 	assert_eq(player.walking_distance, walked)
 	assert_eq(design.current_anim, "idle")
 
