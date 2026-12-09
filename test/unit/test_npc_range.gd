@@ -260,6 +260,54 @@ func test_npc_view_label_and_position() -> void:
 	assert_eq(NpcView.display_name_for({"id": "bare"}), "bare")
 
 
+func test_town_figures_keep_names_positions_and_interaction() -> void:
+	var zone := Zone.load_from_strings(MAP, {
+		"legend": LEGEND,
+		"entry": [1, 2],
+		"npcs": [
+			{"id": "smith", "kind": "merchant", "name": "Smith", "visual": "town", "tile": [5, 2]},
+			{"id": "neighbor", "kind": "resident", "name": "Neighbor", "visual": "town", "tile": [7, 2]},
+		],
+	})
+	assert_true(zone.is_valid(), str(zone.errors))
+	var root := Node2D.new()
+	add_child_autofree(root)
+	var views := NpcView.build_all(zone, root)
+	assert_eq(views.size(), 2)
+	assert_true(views[0].town_visual)
+	assert_true(views[1].town_visual)
+	assert_eq(views[0].label.text, "Smith")
+	assert_eq(views[1].label.text, "Neighbor")
+	assert_eq(views[0].position, ZoneView.tile_to_world_coords(Vector2i(5, 2)))
+	assert_eq(views[1].position, ZoneView.tile_to_world_coords(Vector2i(7, 2)))
+	assert_gt(NpcView.TOWN_APRON.size.x, NpcView.TOWN_BODY.size.x)
+	var sim := WorldSim.new(zone, _registry)
+	var player := _player(sim, WorldSim.tile_center(Vector2i(5, 2)))
+	var input := PlayerInput.new(player.id, sim, null, _registry)
+	add_child_autofree(input)
+	var interactions: Array[String] = []
+	input.npc_interact.connect(func(id: String) -> void: interactions.append(id))
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	assert_null(input.handle_input(click, WorldSim.tile_center(Vector2i(5, 2))))
+	assert_eq(interactions.size(), 1)
+	assert_eq(interactions[0], "smith")
+
+
+func test_floor1_merchant_data_selects_town_figures() -> void:
+	var paths: Array[String] = ["floor1", "tavi_house"]
+	for path: String in paths:
+		var zone := Zone.load_files("res://data/zones/floor1/%s.map" % path, "res://data/zones/floor1/%s.json" % path)
+		assert_true(zone.is_valid(), str(zone.errors))
+		assert_eq(zone.npcs.size(), 1)
+		var view := NpcView.new(zone.npcs[0])
+		autofree(view)
+		assert_true(view.town_visual)
+		assert_eq(view.kind, "merchant")
+		assert_eq(view.label.text, str(zone.npcs[0]["name"]))
+
+
 func test_hud_opens_merchant_and_closes_out_of_range() -> void:
 	var sim := _sim()
 	var p := _player(sim, _center() + Vector2(-_range * 0.5, 0.0))
