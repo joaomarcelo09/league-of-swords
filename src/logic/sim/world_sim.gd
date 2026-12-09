@@ -810,6 +810,12 @@ func _update_entities() -> void:
 			_clear_swing(entity)
 			_deferred_moves.erase(entity.id)
 			continue
+		if entity.command is Commands.AttackTarget:
+			var target: Entity = get_entity(entity.command.target_id)
+			if target == null or target.dead:
+				entity.command = null
+				entity.path.clear()
+				entity.path_index = 0
 		if not entity.buffs.is_empty():
 			var active_buffs: Array[Dictionary] = []
 			for buff: Dictionary in entity.buffs:
@@ -1046,7 +1052,7 @@ func _begin_attack_target(entity: Entity, cmd: Commands.AttackTarget) -> bool:
 	var dist: float = entity.pos.distance_to(target.pos)
 	if dist > attack_range + 1e-9:
 		cmd.last_target_tile = target.tile()
-		path_entity_to_tile(entity, cmd.last_target_tile)
+		path_entity_to_tile(entity, cmd.last_target_tile, _attack_path_goal(target))
 	else:
 		entity.path.clear()
 		entity.path_index = 0
@@ -1081,9 +1087,20 @@ func _update_attack_target(entity: Entity, cmd: Commands.AttackTarget) -> void:
 
 	if dist > attack_range + 1e-9:
 		var target_tile := target.tile()
+		var target_goal := _attack_path_goal(target)
 		if cmd.last_target_tile != target_tile:
 			cmd.last_target_tile = target_tile
-			path_entity_to_tile(entity, target_tile)
+			path_entity_to_tile(entity, target_tile, target_goal)
+		elif not entity.path.is_empty() and entity.path[-1] == target_tile:
+			var last_index := entity.path.size() - 1
+			var anchor := entity.pos
+			if entity.path_index < last_index:
+				anchor = tile_center(entity.path[last_index - 1])
+			if _segment_clear(zone, anchor, target.pos, not entity.enemy_type_id.is_empty()):
+				entity.path_goal = target_goal
+				entity.path_index = mini(entity.path_index, last_index)
+			elif entity.path_index >= entity.path.size():
+				path_entity_to_tile(entity, target_tile, target_goal)
 
 		step_entity_along_path(entity, entity.speed * _tick_len)
 		dist = entity.pos.distance_to(target.pos)
@@ -1104,6 +1121,12 @@ func _update_attack_target(entity: Entity, cmd: Commands.AttackTarget) -> void:
 				entity.attack_ready_tick = float(tick_count) + interval_ticks
 			else:
 				entity.attack_ready_tick += interval_ticks
+
+
+func _attack_path_goal(target: Entity) -> Vector2:
+	if target.pos == tile_center(target.tile()):
+		return Vector2.INF
+	return target.pos
 
 
 func _swing_facing(direction: Vector2, fallback: String = "down") -> String:

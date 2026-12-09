@@ -403,6 +403,27 @@ func test_chase_paths_around_walls() -> void:
 	assert_true(goes_through_gap, "Path should route through bottom gap")
 
 
+func test_commanded_enemy_pursues_moving_target_until_death() -> void:
+	var sim := WorldSim.new(_zone, _registry)
+	var enemy := sim.spawn_enemy("ash_stalker", Vector2i(1, 1))
+	var target := sim.spawn("player", Vector2i(4, 1), 0.0, 100.0)
+	sim.submit(Commands.attack_target(enemy.id, target.id))
+	sim.step(sim.tick_length)
+	target.pos = Vector2(4.8, 1.5)
+	for i in range(100):
+		sim.step(sim.tick_length)
+		if target.hp < 100.0:
+			break
+	assert_lt(target.hp, 100.0)
+	sim.apply_damage(enemy.id, target, 10000.0)
+	assert_null(enemy.command)
+	assert_true(enemy.path.is_empty())
+	var hp := target.hp
+	for i in range(20):
+		sim.step(sim.tick_length)
+	assert_eq(target.hp, hp)
+
+
 func test_deterministic_target_selection_with_multiple_players() -> void:
 	var sim := WorldSim.new(_zone, _registry)
 	var enemy := sim.spawn_enemy("ash_stalker", Vector2i(2, 3))
