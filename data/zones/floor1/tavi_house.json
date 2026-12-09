@@ -7,7 +7,7 @@
   },
   "entry": [5, 5],
   "npcs": [
-    {"id": "floor1_city_merchant", "kind": "merchant", "name": "Merchant Tavi", "tile": [5, 2]}
+    {"id": "floor1_city_merchant", "kind": "merchant", "name": "Merchant Tavi", "visual": "town", "tile": [5, 2]}
   ],
   "spawns": [],
   "exits": []

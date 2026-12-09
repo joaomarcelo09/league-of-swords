@@ -75,6 +75,7 @@
       "id": "floor1_smith",
       "kind": "merchant",
       "name": "Smith Orrin",
+      "visual": "town",
       "tile": [
         13,
         6

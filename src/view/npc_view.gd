@@ -1,7 +1,5 @@
 class_name NpcView
 extends Node2D
-## Placeholder drawing of one zone NPC (data from Zone.npcs): a coloured body shape on
-## its tile with a name label above. View-only; it never changes logic state.
 
 const BODY_RADIUS: float = 9.0
 const HEAD_RADIUS: float = 5.0
@@ -13,17 +11,21 @@ const LABEL_COLOR := Color(1.0, 0.92, 0.6, 1.0)
 const LABEL_FONT_SIZE: int = 10
 const LABEL_WIDTH: float = 120.0
 const LABEL_Y: float = -34.0
+const TOWN_BODY := Rect2(-6, -6, 12, 13)
+const TOWN_APRON := Rect2(-7, -2, 14, 11)
 
 var npc_id: String = ""
 var kind: String = ""
 var display_name: String = ""
 var tile: Vector2i = Vector2i.ZERO
 var label: Label = null
+var town_visual: bool = false
 
 
 func _init(npc: Dictionary = {}) -> void:
 	npc_id = str(npc.get("id", ""))
 	kind = str(npc.get("kind", ""))
+	town_visual = str(npc.get("visual", "")) == "town"
 	display_name = display_name_for(npc)
 	var t: Variant = WorldSim.parse_tile_coord(npc.get("tile"))
 	if t != null:
@@ -53,11 +55,34 @@ func place(p_zone_view: ZoneView) -> void:
 
 
 func _draw() -> void:
+	if town_visual:
+		_draw_town_figure()
+		return
 	var body_color := MERCHANT_COLOR if kind == "merchant" else DEFAULT_COLOR
 	draw_circle(Vector2(0.0, 2.0), BODY_RADIUS + 1.5, OUTLINE_COLOR)
 	draw_circle(Vector2(0.0, 2.0), BODY_RADIUS, body_color)
 	draw_circle(Vector2(0.0, -10.0), HEAD_RADIUS + 1.5, OUTLINE_COLOR)
 	draw_circle(Vector2(0.0, -10.0), HEAD_RADIUS, HEAD_COLOR)
+
+
+func _draw_town_figure() -> void:
+	draw_rect(Rect2(-6, 5, 5, 7), OUTLINE_COLOR)
+	draw_rect(Rect2(1, 5, 5, 7), OUTLINE_COLOR)
+	draw_rect(Rect2(-5, 6, 3, 4), Color(0.26, 0.21, 0.18))
+	draw_rect(Rect2(2, 6, 3, 4), Color(0.26, 0.21, 0.18))
+	draw_rect(Rect2(-9, -5, 18, 10), OUTLINE_COLOR)
+	draw_rect(Rect2(-8, -4, 16, 7), HEAD_COLOR)
+	draw_rect(TOWN_BODY, OUTLINE_COLOR)
+	draw_rect(Rect2(-5, -5, 10, 11), MERCHANT_COLOR if kind == "merchant" else DEFAULT_COLOR)
+	if kind == "merchant":
+		draw_rect(TOWN_APRON, OUTLINE_COLOR)
+		draw_rect(Rect2(-6, -1, 12, 9), Color(0.88, 0.82, 0.66))
+		draw_rect(Rect2(-3, 3, 6, 3), Color(0.59, 0.47, 0.34))
+	draw_rect(Rect2(-6, -18, 12, 12), OUTLINE_COLOR)
+	draw_rect(Rect2(-5, -17, 10, 10), HEAD_COLOR)
+	draw_rect(Rect2(-5, -17, 10, 3), Color(0.28, 0.20, 0.15))
+	draw_rect(Rect2(-3, -12, 2, 2), OUTLINE_COLOR)
+	draw_rect(Rect2(2, -12, 2, 2), OUTLINE_COLOR)
 
 
 ## Pure: the label text for an NPC entry: its "name", else its id.
