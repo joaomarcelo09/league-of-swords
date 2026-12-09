@@ -26,6 +26,10 @@ var npc: Dictionary = {}
 var merchant_id: String = ""
 var character_owner: String = ""
 var quest_flags: Dictionary = {}
+var slime_commit: Callable
+var slime_error: String = ""
+var slime_label: Label = null
+var slime_button: Button = null
 var quest_commit: Callable
 var quest_error: String = ""
 var herb_commit: Callable
@@ -86,6 +90,16 @@ func _init() -> void:
 	quest_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
 	quest_button.pressed.connect(_on_quest_pressed)
 	vbox.add_child(quest_button)
+
+	slime_label = Label.new()
+	slime_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	slime_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	vbox.add_child(slime_label)
+
+	slime_button = Button.new()
+	slime_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	slime_button.pressed.connect(_on_slime_pressed)
+	vbox.add_child(slime_button)
 
 	ledger_label = Label.new()
 	ledger_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -153,6 +167,7 @@ func place_center(viewport_size: Vector2) -> void:
 ## ("character:<id>").
 func open_for(p_npc: Dictionary, p_inventory: Inventory, p_item_db: ItemDB, p_character_owner: String, p_quest_flags: Dictionary = {}) -> void:
 	quest_error = ""
+	slime_error = ""
 	ledger_error = ""
 	tool_error = ""
 	herb_error = ""
@@ -185,6 +200,7 @@ func get_title() -> String:
 ## Rebuilds one row (name + Take button) per stock item.
 func refresh() -> void:
 	_refresh_quest()
+	_refresh_slime()
 	_refresh_ledger()
 	_refresh_tool()
 	_refresh_herb()
@@ -251,6 +267,45 @@ func _refresh_quest() -> void:
 			quest_button.visible = false
 	if not quest_error.is_empty():
 		quest_label.text = quest_error
+
+
+func _refresh_slime() -> void:
+	var is_watchkeeper := merchant_id == "floor1_watchkeeper"
+	slime_label.visible = is_watchkeeper
+	slime_button.visible = is_watchkeeper
+	if not is_watchkeeper:
+		return
+	var state := str(quest_flags.get("q12_slime.state", "not_started"))
+	var count := int(quest_flags.get("q12_slime.count", 0))
+	match state:
+		"not_started":
+			slime_label.text = "Defeat 3 bog slimes after accepting. Return for one Healing Draught. Progress: 0/3."
+			slime_button.text = "Accept slime quest"
+			slime_button.disabled = false
+		"active":
+			slime_label.text = "Active: Defeat bog slimes and return for one Healing Draught. Progress: %d/3." % count
+			slime_button.text = "Claim Healing Draught"
+			slime_button.disabled = count < 3
+		"completed":
+			slime_label.text = "Completed: 3/3 bog slimes. Your reward was one Healing Draught."
+			slime_button.visible = false
+	if not slime_error.is_empty():
+		slime_label.text += " " + slime_error
+
+
+func _on_slime_pressed() -> void:
+	if merchant_id != "floor1_watchkeeper" or inventory == null:
+		return
+	var state := str(quest_flags.get("q12_slime.state", "not_started"))
+	if state not in ["not_started", "active"]:
+		return
+	var action := "accept" if state == "not_started" else "hand_in"
+	if not slime_commit.is_valid() or not bool(slime_commit.call(action, character_owner)):
+		slime_error = "That did not work. Please try again."
+	else:
+		slime_error = ""
+		quest_changed.emit()
+	refresh()
 
 
 func _refresh_ledger() -> void:

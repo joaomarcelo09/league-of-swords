@@ -876,3 +876,83 @@ func test_elowen_herb_ground_ownership_prevents_replacement() -> void:
 	assert_false(main._commit_herb("collect", owner))
 	assert_true(state.inventory.pickup(herb, owner))
 	assert_eq(state.inventory.items_of(owner), [herb])
+
+
+func test_watchkeeper_slime_quest_atomic_progress_and_reward() -> void:
+	var state := WorldState.new()
+	state.inventory = Inventory.new(_item_db)
+	var sim := WorldSim.new(_zone, _registry, state.inventory, _item_db)
+	var player := _player(sim, _center())
+	var owner := "character:%d" % player.id
+	var store := FailingQuestStore.new(TEST_ROOT, _item_db)
+	assert_true(store.save_world("slime", state).get("ok", false))
+	var main := MainView.new()
+	autofree(main)
+	main.world_state = state
+	main.inventory = state.inventory
+	main.item_db = _item_db
+	main.player = player
+	main.save_store = store
+	main.save_slot = "slime"
+	main.character_state = CharacterState.new()
+	main.character_state.id = "char_1"
+	sim.quest_flags = state.flags
+	sim.slime_defeat_commit = main._commit_slime_quest
+	var panel := MerchantPanel.new()
+	add_child_autofree(panel)
+	panel.slime_commit = main._commit_slime_quest
+	panel.open_for({"id": "floor1_watchkeeper"}, state.inventory, _item_db, owner, state.flags)
+	assert_true(panel.slime_label.text.contains("0/3"))
+	assert_false(panel.quest_button.visible)
+	var before := sim.spawn_enemy("bog_slime", Vector2i(2, 2))
+	sim.apply_damage(player.id, before, 1000.0)
+	assert_false(state.flags.has("q12_slime.count"))
+	store.fail_write = true
+	panel.slime_button.pressed.emit()
+	assert_false(state.flags.has("q12_slime.state"))
+	assert_true(panel.slime_label.text.contains("try again"))
+	store.fail_write = false
+	panel.slime_button.pressed.emit()
+	assert_eq(state.flags.get("q12_slime.state"), "active")
+	var other := sim.spawn_enemy("ash_stalker", Vector2i(2, 2))
+	sim.apply_damage(player.id, other, 1000.0)
+	var slime := sim.spawn_enemy("bog_slime", Vector2i(2, 2))
+	sim.apply_damage(other.id, slime, 1000.0)
+	assert_eq(state.flags.get("q12_slime.count"), 0)
+	var despawned := sim.spawn_enemy("bog_slime", Vector2i(2, 2))
+	sim._entity_chunks[despawned.id] = "old_chunk"
+	sim._drop_chunk_entities("old_chunk")
+	assert_eq(state.flags.get("q12_slime.count"), 0)
+	var first := sim.spawn_enemy("bog_slime", Vector2i(2, 2))
+	store.fail_write = true
+	sim.apply_damage(player.id, first, 1000.0)
+	assert_false(first.dead)
+	assert_eq(state.flags.get("q12_slime.count"), 0)
+	var saved: WorldState = store.load_world("slime").get("value")
+	assert_eq(saved.flags.get("q12_slime.count"), 0)
+	store.fail_write = false
+	sim.apply_damage(player.id, first, 1000.0)
+	sim.apply_damage(player.id, first, 1000.0)
+	assert_eq(state.flags.get("q12_slime.count"), 1)
+	for i in range(3):
+		var next := sim.spawn_enemy("bog_slime", Vector2i(2, 2))
+		sim.apply_damage(player.id, next, 1000.0)
+	assert_eq(state.flags.get("q12_slime.count"), 3)
+	saved = store.load_world("slime").get("value")
+	assert_eq(saved.flags.get("q12_slime.count"), 3)
+	panel.refresh()
+	assert_false(panel.slime_button.disabled)
+	store.fail_write = true
+	panel.slime_button.pressed.emit()
+	assert_eq(state.flags.get("q12_slime.state"), "active")
+	assert_eq(state.inventory.items_of(owner).size(), 0)
+	store.fail_write = false
+	panel.slime_button.pressed.emit()
+	assert_eq(state.flags.get("q12_slime.state"), "completed")
+	var rewards := state.inventory.items_of(owner)
+	assert_eq(rewards.size(), 1)
+	assert_eq(state.inventory.def_id_of(rewards[0]), "healing_draught")
+	assert_false(main._commit_slime_quest("hand_in", owner))
+	saved = store.load_world("slime").get("value")
+	assert_eq(saved.flags.get("q12_slime.state"), "completed")
+	assert_eq(saved.inventory.items_of("character:char_1"), rewards)
