@@ -771,6 +771,30 @@ func _update_entities() -> void:
 			EnemyAI.update(self, entity)
 
 
+func movement_path(from: Vector2i, target_tile: Vector2i) -> Array[Vector2i]:
+	var path: Array[Vector2i] = []
+	if zone == null:
+		return path
+	path = zone.find_path(from, target_tile)
+	if path.is_empty():
+		var alt_tile: Vector2i = zone.nearest_reachable(from, target_tile)
+		if alt_tile != Vector2i(-1, -1):
+			path = zone.find_path(from, alt_tile)
+	return path
+
+
+func can_move_to(entity: Entity, cmd: Commands.MoveTo) -> bool:
+	var path := movement_path(entity.tile(), cmd.target)
+	if path.is_empty():
+		return false
+	if path.size() > 1:
+		return true
+	var goal := Vector2.INF
+	if cmd.point.is_finite() and _tile_of(cmd.point) == path[0] and zone.is_walkable(path[0]):
+		goal = cmd.point
+	return not entity.pos.is_equal_approx(waypoint_position(path, 0, goal))
+
+
 ## Paths the entity toward target_tile with A* (8-way, no corner cutting),
 ## then string-pulls the tile path so it walks straight segments. When
 ## goal_point is finite, walkable and inside the reached tile, it becomes the
@@ -783,11 +807,7 @@ func path_entity_to_tile(entity: Entity, target_tile: Vector2i, goal_point: Vect
 		entity.command = null
 		return
 
-	var path: Array[Vector2i] = zone.find_path(entity.tile(), target_tile)
-	if path.is_empty():
-		var alt_tile: Vector2i = zone.nearest_reachable(entity.tile(), target_tile)
-		if alt_tile != Vector2i(-1, -1):
-			path = zone.find_path(entity.tile(), alt_tile)
+	var path := movement_path(entity.tile(), target_tile)
 
 	if path.is_empty():
 		entity.path.clear()

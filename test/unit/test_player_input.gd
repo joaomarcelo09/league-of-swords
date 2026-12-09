@@ -61,6 +61,66 @@ func test_ground_move_acknowledgement_only_for_fresh_valid_clicks() -> void:
 	assert_eq(positions.size(), 1)
 
 
+func test_npc_clicks_do_not_acknowledge_ground_movement() -> void:
+	var map := "########\n#......#\n########"
+	var zone := Zone.load_from_strings(map, {
+		"entry": [1, 1],
+		"legend": {"#": {"type": "wall", "walkable": false}, ".": {"type": "floor", "walkable": true}},
+		"npcs": [{"id": "merchant", "kind": "merchant", "tile": [5, 1]}],
+	})
+	var sim := WorldSim.new(zone, _registry)
+	var player := sim.spawn("player", zone.entry, 4.0)
+	var input: PlayerInput = autofree(PlayerInput.new(player.id, sim, null, _registry))
+	watch_signals(input)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	var target := Vector2(5.5, 1.5)
+	assert_true(input.handle_input(click, target) is Commands.MoveTo)
+	assert_signal_not_emitted(input, "ground_move_requested")
+	assert_signal_not_emitted(input, "npc_interact")
+	var start := player.pos
+	sim.step(sim.tick_length)
+	assert_gt(player.pos.x, start.x)
+	player.pos = target
+	assert_null(input.handle_input(click, target))
+	assert_signal_emitted_with_parameters(input, "npc_interact", ["merchant"])
+	assert_signal_not_emitted(input, "ground_move_requested")
+
+
+func test_ground_acknowledgement_uses_reachable_fallback() -> void:
+	var map := "#######\n#...#.#\n#######"
+	var zone := Zone.load_from_strings(map, {
+		"entry": [3, 1],
+		"legend": {"#": {"type": "wall", "walkable": false}, ".": {"type": "floor", "walkable": true}},
+	})
+	var sim := WorldSim.new(zone, _registry)
+	var player := sim.spawn("player", zone.entry, 4.0)
+	var input: PlayerInput = autofree(PlayerInput.new(player.id, sim, null, _registry))
+	var positions: Array[Vector2] = []
+	input.ground_move_requested.connect(func(pos: Vector2) -> void: positions.append(pos))
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	var target := Vector2(5.5, 1.5)
+	var start := player.pos
+	assert_true(input.handle_input(click, target) is Commands.MoveTo)
+	assert_true(positions.is_empty())
+	sim.step(sim.tick_length)
+	assert_eq(player.pos, start)
+	player.pos = Vector2(3.25, 1.5)
+	assert_true(input.handle_input(click, target) is Commands.MoveTo)
+	assert_eq(positions, [target])
+	sim.step(sim.tick_length)
+	assert_gt(player.pos.x, 3.25)
+	positions.clear()
+	player.pos = Vector2(1.5, 1.5)
+	assert_true(input.handle_input(click, target) is Commands.MoveTo)
+	assert_eq(positions, [target])
+	sim.step(sim.tick_length)
+	assert_gt(player.pos.x, 1.5)
+
+
 func test_ground_click_moves_on_next_tick_at_each_accumulator_phase() -> void:
 	for phase: float in [0.0, 0.25, 0.75, 0.99]:
 		var sim := WorldSim.new(_zone, _registry)

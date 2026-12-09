@@ -144,7 +144,7 @@ func handle_input(event: InputEvent, override_mouse_pos: Vector2 = Vector2.INF) 
 				var cmd := command_for_right_click(world, player_id, mouse_pos, enemy_pick_radius)
 				if cmd != null and world != null:
 					world.submit(cmd)
-					if cmd is Commands.MoveTo and not player.command is Commands.Dash and not mouse_pos.is_equal_approx(player.pos):
+					if cmd is Commands.MoveTo and not player.command is Commands.Dash and world.npc_at(mouse_pos, npc_pick_radius).is_empty() and world.can_move_to(player, cmd):
 						ground_move_requested.emit(mouse_pos)
 				return cmd
 
