@@ -871,6 +871,64 @@ func _advance(sim: WorldSim, count: int) -> void:
 		sim.step(sim.tick_length)
 
 
+func test_pursuit_tracks_target_within_same_tile_and_keeps_cadence() -> void:
+	var sim := WorldSim.new(_zone, _registry)
+	var stats := Stats.new(100.0, 10.0, 0.0, 0.1, 1.0, 0.0)
+	var target_stats := Stats.new(1000.0, 0.0, 0.0, 1.0, 1.0, 0.0)
+	var attacker := sim.spawn("enemy", Vector2i(1, 1), 2.0, -1.0, stats)
+	var target := sim.spawn("enemy", Vector2i(3, 1), 0.0, -1.0, target_stats)
+	sim.submit(Commands.attack_target(attacker.id, target.id))
+	_advance(sim, 1)
+	assert_eq(attacker.path_goal, Vector2.INF)
+	target.pos = Vector2(3.9, 1.5)
+	_advance(sim, 1)
+	assert_eq(attacker.path_goal, target.pos)
+	target.pos = WorldSim.tile_center(target.tile())
+	_advance(sim, 1)
+	assert_eq(attacker.path_goal, Vector2.INF)
+	target.pos = Vector2(3.9, 1.5)
+	_advance(sim, 98)
+	var hits: Array[Dictionary] = _events_of_type(sim.drain_events(), "damage")
+	assert_gte(hits.size(), 2)
+	if hits.size() >= 2:
+		assert_almost_eq(float(hits[1].tick - hits[0].tick) * sim.tick_length, 1.0, sim.tick_length)
+	assert_lte(attacker.pos.distance_to(target.pos), 0.1 + 0.001)
+
+
+func test_removed_target_clears_pursuit_during_swing() -> void:
+	var f := _swing_fixture()
+	var sim: WorldSim = f.sim
+	var player: Entity = f.player
+	var target: Entity = f.target
+	sim.submit(Commands.attack_target(player.id, target.id))
+	_advance(sim, 1)
+	sim.entities.erase(target.id)
+	_advance(sim, 1)
+	assert_null(player.command)
+	assert_true(player.path.is_empty())
+	_advance(sim, 30)
+	assert_true(_events_of_type(sim.drain_events(), "damage").is_empty())
+
+
+func test_retarget_and_ground_move_replace_pursuit() -> void:
+	var f := _swing_fixture()
+	var sim: WorldSim = f.sim
+	var player: Entity = f.player
+	var first: Entity = f.target
+	first.pos = Vector2(4.5, 1.5)
+	var second := sim.spawn("enemy", Vector2i(2, 5), 0.0, 1000.0, first.stats)
+	sim.submit(Commands.attack_target(player.id, first.id))
+	_advance(sim, 1)
+	sim.submit(Commands.attack_target(player.id, second.id))
+	_advance(sim, 1)
+	assert_eq((player.command as Commands.AttackTarget).target_id, second.id)
+	sim.submit(Commands.move_to(player.id, Vector2i(1, 2)))
+	_advance(sim, 30)
+	assert_eq(player.tile(), Vector2i(1, 2))
+	assert_eq(first.hp, 1000.0)
+	assert_eq(second.hp, 1000.0)
+
+
 func _events_of_type(events: Array[Dictionary], type: String) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for event: Dictionary in events:

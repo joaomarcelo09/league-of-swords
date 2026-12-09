@@ -130,6 +130,25 @@ func test_path_avoids_walls_and_goes_through_gap() -> void:
 	assert_true(visited_gap, "Entity must pass through the gap at (5, 6) to cross the wall")
 
 
+func test_attack_pursuit_routes_around_wall_to_moving_target() -> void:
+	var sim := WorldSim.new(_zone, _registry)
+	var stats := Stats.new(100.0, 10.0, 0.0, 0.5, 1.0, 0.0)
+	var target_stats := Stats.new(1000.0, 0.0, 0.0, 1.0, 1.0, 0.0)
+	var attacker := sim.spawn("enemy", Vector2i(3, 3), 4.0, -1.0, stats)
+	var target := sim.spawn("enemy", Vector2i(7, 3), 0.0, -1.0, target_stats)
+	sim.submit(Commands.attack_target(attacker.id, target.id))
+	var previous := attacker.pos
+	for i in range(150):
+		if i == 10:
+			target.pos = Vector2(7.8, 4.5)
+		sim.step(sim.tick_length)
+		assert_true(DashRules.is_segment_walkable(previous, attacker.pos, _zone))
+		previous = attacker.pos
+		if target.hp < 1000.0:
+			break
+	assert_lt(target.hp, 1000.0)
+
+
 func test_unreachable_target_ends_on_nearest_reachable() -> void:
 	# Acceptance criterion 3:
 	# Unreachable/non-walkable target: entity ends on zone.nearest_reachable tile.
