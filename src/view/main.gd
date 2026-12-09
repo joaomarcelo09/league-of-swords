@@ -49,6 +49,7 @@ var hud: HUD = null
 var vfx_layer: VfxLayer = null
 ## White hit flash on the player sprite (or the diamond marker), JGT-87.
 var player_flash: HitFlash = null
+var pending_player_hit_feedback: int = 0
 var max_frame_dt_s: float = 0.0
 
 var world_state: WorldState = null
@@ -63,6 +64,8 @@ var death_screen: DeathScreen = null
 var merchant_id: String = ""
 var npc_views: Array[NpcView] = []
 var _pending_death_event: Dictionary = {}
+var _pending_death_entry: Dictionary = {}
+var _pending_death_error: String = ""
 var _death_persisted: bool = false
 var load_error: String = ""
 
@@ -634,7 +637,7 @@ func _persist_player_death(death_event: Dictionary) -> Dictionary:
 
 
 func _handle_player_death(death_event: Dictionary) -> void:
-	if death_screen != null and death_screen.is_open():
+	if not _pending_death_event.is_empty():
 		return
 
 	if player_input != null:
@@ -664,10 +667,18 @@ func _handle_player_death(death_event: Dictionary) -> void:
 			"date": SaveDate.get_date_string(),
 		}
 
-	if death_screen != null:
-		death_screen.show_death(cem_entry)
-		if not _death_persisted:
-			death_screen.show_error(str(res.get("error", "Failed to save player death")))
+	_pending_death_entry = cem_entry.duplicate(true)
+	_pending_death_error = "" if _death_persisted else str(res.get("error", "Failed to save player death"))
+
+
+func _show_pending_death_screen() -> void:
+	if death_screen == null or death_screen.is_open() or _pending_death_event.is_empty():
+		return
+	if pending_player_hit_feedback > 0 or (player_flash != null and player_flash.active) or (camera != null and camera.shaking):
+		return
+	death_screen.show_death(_pending_death_entry)
+	if not _death_persisted:
+		death_screen.show_error(_pending_death_error)
 
 
 func _on_new_character_requested(new_name: String) -> void:
@@ -772,6 +783,8 @@ func _respawn_new_character() -> void:
 		death_screen.close()
 
 	_pending_death_event.clear()
+	_pending_death_entry.clear()
+	_pending_death_error = ""
 	_death_persisted = false
 
 	_update_views()
@@ -970,6 +983,10 @@ func _on_ground_move_requested(pos: Vector2) -> void:
 
 
 func _process(delta: float) -> void:
+	_advance_player_hit_feedback()
+	if not _pending_death_event.is_empty():
+		_show_pending_death_screen()
+		return
 	if TelegraphWindupPreview.is_active or LayeredSpritePreview.is_active or HudPreview.is_active or DeathScreenPreview.is_active or VfxPreview.is_active or HitSequencePreview.is_active:
 		_update_views()
 		return
@@ -1031,13 +1048,15 @@ func _update_views() -> void:
 	if entity_layer != null:
 		events = entity_layer.last_events
 	var player_hit := _player_was_damaged(events)
-	if player_hit:
-		_play_player_hit_feedback()
+	for event: Dictionary in events:
+		if str(event.get("type", "")) == "damage" and int(event.get("target", -1)) == player.id:
+			pending_player_hit_feedback += 1
+	_advance_player_hit_feedback()
 	if player_sprite is PlayerDesignSprite:
 		player_sprite.sync_player(player, world, events, get_process_delta_time())
 	elif player_sprite != null:
 		var now_tick: int = world.tick_count if world != null else 0
-		if player_hit:
+		if player_hit and not player.dead:
 			player_animator.trigger_hurt(player_sprite, now_tick, world.tick_length if world != null else 0.0)
 		var attack_dir: Variant = _player_attack_dir(events)
 		var slash_s := 0.0
@@ -1050,10 +1069,18 @@ func _update_views() -> void:
 
 	if hud != null:
 		hud.update_view()
+	_show_pending_death_screen()
 
 
 ## View-only: the player was hit this frame -> flash the player and shake the camera.
-func _play_player_hit_feedback() -> void:
+func _advance_player_hit_feedback() -> void:
+	if pending_player_hit_feedback <= 0:
+		return
+	if player_flash != null and player_flash.active:
+		return
+	if camera != null and camera.shaking:
+		return
+	pending_player_hit_feedback -= 1
 	if player_flash == null and player_marker != null:
 		player_flash = HitFlash.attach(player_marker, player_sprite if player_sprite != null else player_marker, registry)
 	if player_flash != null:

@@ -185,7 +185,7 @@ func sync() -> void:
 	for entity_id_val: Variant in world.entities.keys():
 		var entity_id: int = int(entity_id_val)
 		var entity: Entity = world.entities[entity_id]
-		if entity == null or entity.dead:
+		if entity == null:
 			continue
 
 		var is_player: bool = false
@@ -196,6 +196,8 @@ func sync() -> void:
 
 		if is_player:
 			_update_player(entity)
+			continue
+		if entity.dead:
 			continue
 
 		current_living_ids[entity_id] = true

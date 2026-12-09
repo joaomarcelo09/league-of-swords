@@ -1116,8 +1116,8 @@ static func format_cooldown_text(remaining_s: float) -> String:
 
 
 static func format_hp_text(hp: float, max_hp: float) -> String:
-	var cur_val := int(round(maxf(0.0, hp)))
 	var max_val := int(round(maxf(1.0, max_hp)))
+	var cur_val := int(round(clampf(hp, 0.0, maxf(0.0, max_hp))))
 	return "%d/%d" % [cur_val, max_val]
 
 
