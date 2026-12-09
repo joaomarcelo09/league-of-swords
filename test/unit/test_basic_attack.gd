@@ -994,7 +994,7 @@ func test_player_swing_commands_preserve_committed_strike_and_cadence() -> void:
 		assert_eq(_events_of_type(sim.drain_events(), "swing_strike").size(), 1, kind)
 		assert_almost_eq(player.attack_ready_tick, 31.0, 0.001)
 		if kind == "move":
-			assert_true(player.command is Commands.MoveTo)
+			assert_true(player.command is Commands.AttackTarget)
 		if kind == "retarget":
 			assert_eq((player.command as Commands.AttackTarget).target_id, other.id)
 
@@ -1090,3 +1090,41 @@ func test_invalid_replacement_preserves_attack_approach() -> void:
 	assert_eq(player.command, attack)
 	assert_gt(player.pos.x, before.x)
 	assert_eq(player.path.back(), target.tile())
+
+
+func test_swing_buffers_latest_reachable_move_until_next_tick() -> void:
+	var f := _swing_fixture()
+	var sim: WorldSim = f.sim
+	var player: Entity = f.player
+	var target: Entity = f.target
+	sim.submit(Commands.attack_target(player.id, target.id))
+	_advance(sim, 1)
+	var start_pos := player.pos
+	sim.submit(Commands.move_to(player.id, Vector2i(1, 2)))
+	sim.submit(Commands.move_to(player.id, Vector2i(2, 4)))
+	sim.submit(Commands.move_to(player.id, Vector2i(5, 2)))
+	_advance(sim, 20)
+	assert_eq(player.swing_phase, "")
+	assert_eq(player.pos, start_pos)
+	var events := sim.drain_events()
+	assert_eq(_events_of_type(events, "swing_start").size(), 1)
+	assert_eq(_events_of_type(events, "swing_strike").size(), 1)
+	_advance(sim, 1)
+	assert_true(player.command is Commands.MoveTo)
+	assert_eq((player.command as Commands.MoveTo).target, Vector2i(2, 4))
+	assert_gt(player.pos.y, start_pos.y)
+
+
+func test_swing_buffer_is_discarded_on_death() -> void:
+	var f := _swing_fixture()
+	var sim: WorldSim = f.sim
+	var player: Entity = f.player
+	var target: Entity = f.target
+	sim.submit(Commands.attack_target(player.id, target.id))
+	_advance(sim, 1)
+	sim.submit(Commands.move_to(player.id, Vector2i(2, 4)))
+	_advance(sim, 1)
+	sim.apply_damage(target.id, player, 10000.0)
+	assert_false(sim._deferred_moves.has(player.id))
+	_advance(sim, 25)
+	assert_null(player.command)

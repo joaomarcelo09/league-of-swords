@@ -642,3 +642,37 @@ func test_fixture_4th_skill_loads_from_json_and_works_without_code_changes() -> 
 	# Base: 10 * 1.0 = 10.0, mult 2.5 -> 25.0
 	assert_eq(dmg_ev.get("amount"), 25.0)
 	assert_eq(e.hp, 300.0 - 25.0)
+
+
+func test_cast_buffers_latest_reachable_move_and_discards_on_death() -> void:
+	for dies: bool in [false, true]:
+		var sim := WorldSim.new(_zone, _registry)
+		var player := sim.spawn("player", Vector2i(1, 1), 4.0)
+		sim.submit(Commands.cast_skill(player.id, "Q", Vector2(4.5, 1.5)))
+		sim.step(sim.tick_length)
+		var cast := player.command as Commands.CastSkill
+		var resolve_tick := cast.resolve_tick
+		sim.submit(Commands.move_to(player.id, Vector2i(2, 2)))
+		sim.submit(Commands.move_to(player.id, Vector2i(3, 4)))
+		sim.submit(Commands.move_to(player.id, Vector2i(5, 2)))
+		sim.step(sim.tick_length)
+		if dies:
+			sim.apply_damage(0, player, 10000.0)
+			assert_false(sim._deferred_moves.has(player.id))
+			continue
+		var start_pos := player.pos
+		while sim.tick_count < resolve_tick:
+			sim.step(sim.tick_length)
+		assert_null(player.command)
+		assert_eq(player.pos, start_pos)
+		var casts := 0
+		for event in sim.drain_events():
+			if event.get("type") == "skill_cast":
+				casts += 1
+		assert_eq(casts, 1)
+		var ready: float = player.skill_ready_ticks.get("Q", 0.0)
+		sim.step(sim.tick_length)
+		assert_true(player.command is Commands.MoveTo)
+		assert_eq((player.command as Commands.MoveTo).target, Vector2i(3, 4))
+		assert_ne(player.pos, start_pos)
+		assert_eq(player.skill_ready_ticks.get("Q", 0.0), ready)

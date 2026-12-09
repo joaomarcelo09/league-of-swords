@@ -174,21 +174,25 @@ func handle_input(event: InputEvent, override_mouse_pos: Vector2 = Vector2.INF) 
 			return null
 
 	if event.is_action_pressed("skill_q"):
+		held_destination = Vector2.INF
 		var cmd := command_for_skill(player_id, "Q", mouse_pos, player_pos)
 		if cmd != null and world != null:
 			world.submit(cmd)
 		return cmd
 	elif event.is_action_pressed("skill_w"):
+		held_destination = Vector2.INF
 		var cmd := command_for_skill(player_id, "W", mouse_pos, player_pos)
 		if cmd != null and world != null:
 			world.submit(cmd)
 		return cmd
 	elif event.is_action_pressed("skill_r"):
+		held_destination = Vector2.INF
 		var cmd := command_for_skill(player_id, "R", mouse_pos, player_pos)
 		if cmd != null and world != null:
 			world.submit(cmd)
 		return cmd
 	elif event.is_action_pressed("dash"):
+		held_destination = Vector2.INF
 		var cmd := command_for_dash(player_id, player_pos, mouse_pos)
 		if cmd != null and world != null:
 			world.submit(cmd)
@@ -203,10 +207,6 @@ func handle_process(_delta: float, override_mouse_pos: Vector2 = Vector2.INF) ->
 
 	var player := _get_player_entity()
 	if player == null or player.dead:
-		return null
-
-	if player.command is Commands.CastSkill or player.command is Commands.Dash:
-		held_destination = Vector2.INF
 		return null
 
 	var mouse_pos := override_mouse_pos if override_mouse_pos.is_finite() else get_mouse_entity_position()

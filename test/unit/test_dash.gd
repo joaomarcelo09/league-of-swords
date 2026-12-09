@@ -923,3 +923,32 @@ func test_player_design_corner_block_keeps_walk_phase() -> void:
 	assert_eq(player.tile(), Vector2i(1, 1))
 	assert_eq(player.walking_distance, 0.0)
 	assert_eq(design.current_anim, "idle")
+
+
+func test_dash_buffers_latest_reachable_move_and_discards_on_death() -> void:
+	for dies: bool in [false, true]:
+		var custom_reg := _create_fixture_registry({"distance_tiles": 3.0, "duration_s": 0.2, "cooldown_s": 5.0})
+		var sim := WorldSim.new(_zone, custom_reg)
+		var player := sim.spawn("player", Vector2i(1, 1), 4.0)
+		sim.submit(Commands.dash(player.id, Vector2.RIGHT))
+		sim.step(sim.tick_length)
+		var dash := player.command
+		var ready := player.dash_ready_tick
+		sim.submit(Commands.move_to(player.id, Vector2i(1, 4)))
+		sim.submit(Commands.move_to(player.id, Vector2i(3, 4)))
+		sim.submit(Commands.move_to(player.id, Vector2i(5, 2)))
+		sim.step(sim.tick_length)
+		if dies:
+			sim.apply_damage(0, player, 10000.0)
+			assert_false(sim._deferred_moves.has(player.id))
+			continue
+		while player.command == dash:
+			sim.step(sim.tick_length)
+		assert_null(player.command)
+		var end_pos := player.pos
+		assert_eq(_find_events(sim.drain_events(), "dash").size(), 1)
+		sim.step(sim.tick_length)
+		assert_true(player.command is Commands.MoveTo)
+		assert_eq((player.command as Commands.MoveTo).target, Vector2i(3, 4))
+		assert_ne(player.pos, end_pos)
+		assert_eq(player.dash_ready_tick, ready)

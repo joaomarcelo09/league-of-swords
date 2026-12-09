@@ -340,9 +340,9 @@ func test_pending_skill_takes_priority_over_held_movement() -> void:
 	var resolved := false
 	var movement_resumed := false
 	for i in range(20):
-		var move := p_input.handle_process(0.01, destination)
+		p_input.handle_process(0.01, destination)
 		_sim.step(_sim.tick_length)
-		if move is Commands.MoveTo and _player.command is Commands.MoveTo:
+		if _player.command is Commands.MoveTo:
 			movement_resumed = (_player.command as Commands.MoveTo).point == destination
 		for event in _sim.drain_events():
 			if event.get("type") == "skill_cast" and event.get("slot") == "Q":
@@ -938,3 +938,39 @@ func test_released_ground_requests_resume_after_dash_and_cast() -> void:
 			assert_gt(player.dash_ready_tick, float(sim.tick_count))
 		else:
 			assert_gt(player.skill_ready_ticks.get("Q", 0.0), float(sim.tick_count))
+
+
+func test_held_ground_retarget_during_committed_actions_survives_release() -> void:
+	for action: String in ["swing", "cast", "dash"]:
+		var sim := WorldSim.new(_zone, _registry)
+		var player := sim.spawn("player", Vector2i(1, 1), 4.0)
+		var input: PlayerInput = autofree(PlayerInput.new(player.id, sim, null, _registry))
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_RIGHT
+		click.pressed = true
+		var release := InputEventMouseButton.new()
+		release.button_index = MOUSE_BUTTON_RIGHT
+		if action == "swing":
+			var enemy := sim.spawn("enemy", Vector2i(2, 1), 0.0, 1000.0)
+			sim.submit(Commands.attack_target(player.id, enemy.id))
+		elif action == "cast":
+			sim.submit(Commands.cast_skill(player.id, "Q", Vector2(4.5, 1.5)))
+		else:
+			sim.submit(Commands.dash(player.id, Vector2.RIGHT))
+		sim.step(sim.tick_length)
+		assert_true(input.handle_input(click, Vector2(1.5, 3.5)) is Commands.MoveTo)
+		var latest := Vector2(3.5, 4.5)
+		assert_true(input.handle_process(0.01, latest) is Commands.MoveTo)
+		assert_null(input.handle_process(0.01, Vector2(5.5, 2.5)))
+		input.handle_input(release)
+		sim.step(sim.tick_length)
+		var remaining := 30
+		while (not player.swing_phase.is_empty() or player.command is Commands.CastSkill or player.command is Commands.Dash) and remaining > 0:
+			sim.step(sim.tick_length)
+			remaining -= 1
+		assert_gt(remaining, 0)
+		var completed_pos := player.pos
+		sim.step(sim.tick_length)
+		assert_true(player.command is Commands.MoveTo)
+		assert_eq((player.command as Commands.MoveTo).point, latest)
+		assert_ne(player.pos, completed_pos)
