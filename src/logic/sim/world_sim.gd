@@ -29,6 +29,7 @@ var _events: Array[Dictionary] = []
 ## (shared by reference) so kills are recorded straight into the save state.
 var bosses_defeated: Array[String] = []
 var quest_flags: Dictionary = {}
+var ruin_diamond_commit: Callable
 ## Last exit tile each entity stood on (entity id -> Vector2i); cleared when it leaves.
 var _exit_tiles: Dictionary = {}
 ## Last world tile checked for a gate/door transition (entity id -> Vector2i).
@@ -1226,6 +1227,7 @@ func apply_damage(source_id: int, target: Entity, amount: float) -> void:
 	var final_amount := amount
 	if target.state == "recovery" and target.recovery_damage_mult != 1.0:
 		final_amount = amount * target.recovery_damage_mult
+	var previous_hp := target.hp
 	target.hp -= final_amount
 	_events.append({
 		"type": "damage",
@@ -1235,6 +1237,13 @@ func apply_damage(source_id: int, target: Entity, amount: float) -> void:
 		"amount": final_amount,
 	})
 	if target.hp <= 0.0:
+		var committed_ruin := false
+		if target.spawn_id == "floor1_ruin_guardian" and ruin_diamond_commit.is_valid():
+			if not _commit_ruin_guardian(target):
+				target.hp = previous_hp
+				_events.append({"type": "ruin_diamond_save_failed", "tick": tick_count})
+				return
+			committed_ruin = true
 		target.dead = true
 		_events.append({
 			"type": "death",
@@ -1243,7 +1252,42 @@ func apply_damage(source_id: int, target: Entity, amount: float) -> void:
 			"source": source_id,
 		})
 		_award_defeat_xp(source_id, target)
-		_handle_entity_death(target)
+		_handle_entity_death(target, committed_ruin)
+
+
+func _commit_ruin_guardian(guardian: Entity) -> bool:
+	if inventory == null or item_db == null or rng == null or not item_db.has_loot_table(guardian.enemy_type_id):
+		return false
+	var recipient: Entity = null
+	for entity: Entity in entities.values():
+		if entity.kind == "player" and not entity.dead:
+			recipient = entity
+			break
+	if recipient == null:
+		return false
+	var snapshot := inventory.to_dict()
+	var was_defeated := bosses_defeated.has(guardian.spawn_id)
+	var eff_zone := zone_id if not zone_id.is_empty() else "floor1"
+	var drops := Loot.roll(guardian.enemy_type_id, eff_zone, inventory, rng, item_db)
+	var owner := "character:%d" % recipient.id
+	var diamond_found := false
+	var picked_up := true
+	for uid: int in drops:
+		if inventory.def_id_of(uid) == "quest_diamond":
+			diamond_found = true
+		if not inventory.pickup(uid, owner):
+			picked_up = false
+	if not was_defeated:
+		bosses_defeated.append(guardian.spawn_id)
+	if not diamond_found or not picked_up or not bool(ruin_diamond_commit.call(owner)):
+		inventory.restore(snapshot)
+		if not was_defeated:
+			bosses_defeated.erase(guardian.spawn_id)
+		return false
+	if not was_defeated:
+		_events.append({"type": "boss_defeated", "tick": tick_count, "boss": guardian.spawn_id, "entity": guardian.id, "enemy_type": guardian.enemy_type_id})
+	_events.append({"type": "ruin_diamond_acquired", "tick": tick_count, "items": drops})
+	return true
 
 
 static func xp_threshold(progression: Variant, level: int) -> int:
@@ -1678,7 +1722,7 @@ func _resolve_cast_skill(entity: Entity, cmd: Commands.CastSkill, skill: Diction
 					})
 
 
-func _handle_entity_death(dead_entity: Entity) -> void:
+func _handle_entity_death(dead_entity: Entity, loot_committed: bool = false) -> void:
 	_clear_swing(dead_entity)
 	_deferred_moves.erase(dead_entity.id)
 	if _area_entities.has(dead_entity.id):
@@ -1706,7 +1750,7 @@ func _handle_entity_death(dead_entity: Entity) -> void:
 		})
 
 	# Roll loot for enemy death
-	if dead_entity.kind == "enemy" and inventory != null and rng != null and item_db != null:
+	if not loot_committed and dead_entity.kind == "enemy" and inventory != null and rng != null and item_db != null:
 		if not dead_entity.enemy_type_id.is_empty() and item_db.has_loot_table(dead_entity.enemy_type_id):
 			var tile := Vector2i(int(floor(dead_entity.pos.x)), int(floor(dead_entity.pos.y)))
 			var eff_zone := zone_id if not zone_id.is_empty() else "floor1"

@@ -339,6 +339,12 @@ func to_dict() -> Dictionary:
 	}
 
 
+func restore(snapshot: Dictionary) -> void:
+	_next_uid = int(snapshot["next_uid"])
+	_items = snapshot["items"].duplicate(true)
+	_equipment = snapshot["equipment"].duplicate(true)
+
+
 static func from_dict(dict: Dictionary, p_item_db: ItemDB = null) -> Inventory:
 	if p_item_db == null:
 		push_error("Inventory.from_dict: item_db is required")

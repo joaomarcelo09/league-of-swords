@@ -26,6 +26,8 @@ var npc: Dictionary = {}
 var merchant_id: String = ""
 var character_owner: String = ""
 var quest_flags: Dictionary = {}
+var quest_commit: Callable
+var quest_error: String = ""
 
 var quest_label: Label = null
 var quest_button: Button = null
@@ -108,6 +110,7 @@ func place_center(viewport_size: Vector2) -> void:
 ## Opens the panel for a zone NPC entry; taken items go to `p_character_owner`
 ## ("character:<id>").
 func open_for(p_npc: Dictionary, p_inventory: Inventory, p_item_db: ItemDB, p_character_owner: String, p_quest_flags: Dictionary = {}) -> void:
+	quest_error = ""
 	npc = p_npc
 	merchant_id = str(p_npc.get("id", ""))
 	inventory = p_inventory
@@ -190,12 +193,16 @@ func _refresh_quest() -> void:
 			quest_button.text = "Accept quest"
 			quest_button.disabled = false
 		"seeking":
-			quest_label.text = "The diamond is guarded in the ruin outside the city."
+			quest_label.text = "The diamond is guarded in the ruin outside the city. Bring it back to me."
 			quest_button.text = "Hand over diamond"
 			quest_button.disabled = _diamond_uid() == 0
+			if not quest_button.disabled:
+				quest_label.text = "You found the diamond. Hand it over to receive the Ruin Sword."
 		"completed":
-			quest_label.text = "Thank you for bringing back the diamond."
+			quest_label.text = "Thank you for bringing back the diamond. I received it and awarded you the Ruin Sword."
 			quest_button.visible = false
+	if not quest_error.is_empty():
+		quest_label.text = quest_error
 
 
 func _diamond_uid() -> int:
@@ -211,23 +218,47 @@ func _on_quest_pressed() -> void:
 	if merchant_id != "floor1_city_merchant" or inventory == null:
 		return
 	var state := str(quest_flags.get("diamond_quest", "not_started"))
+	var snapshot := inventory.to_dict()
+	var had_state := quest_flags.has("diamond_quest")
 	if state == "not_started":
 		quest_flags["diamond_quest"] = "seeking"
 	elif state == "seeking":
 		var diamond := _diamond_uid()
-		if diamond == 0 or item_db == null or not item_db.has_item("ruin_sword"):
+		if diamond == 0:
+			return
+		if item_db == null or not item_db.has_item("ruin_sword"):
+			_quest_failed(snapshot, state, had_state)
+			return
+		var reward := item_db.get_item("ruin_sword")
+		if str(reward.get("type", "")) != "weapon" or not ItemDB.validate_item(reward).is_empty():
+			_quest_failed(snapshot, state, had_state)
 			return
 		var sword := inventory.create("ruin_sword", character_owner)
 		if sword < 0:
+			_quest_failed(snapshot, state, had_state)
 			return
 		if not inventory.transfer(diamond, "consumed"):
-			inventory.transfer(sword, "consumed")
+			_quest_failed(snapshot, state, had_state)
 			return
 		quest_flags["diamond_quest"] = "completed"
 	else:
 		return
+	if quest_commit.is_valid() and not bool(quest_commit.call(character_owner)):
+		_quest_failed(snapshot, state, had_state)
+		return
+	quest_error = ""
 	refresh()
 	quest_changed.emit()
+
+
+func _quest_failed(snapshot: Dictionary, state: String, had_state: bool) -> void:
+	inventory.restore(snapshot)
+	if not had_state:
+		quest_flags.erase("diamond_quest")
+	else:
+		quest_flags["diamond_quest"] = state
+	quest_error = "That did not work. Please try again."
+	refresh()
 
 
 ## Number of stock rows currently listed (0 when only the empty label shows).
