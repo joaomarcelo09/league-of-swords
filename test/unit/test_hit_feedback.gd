@@ -86,6 +86,39 @@ func test_player_damage_updates_both_bars_and_feedback_once_per_event() -> void:
 	assert_false(main.camera.shaking)
 
 
+func test_damage_and_movement_preserve_swing_until_death() -> void:
+	for lethal in [false, true]:
+		var world := _world()
+		var player := world.spawn("player", Vector2i(2, 2), 4.0)
+		var target := world.spawn("enemy", Vector2i(3, 2), 0.0, 1000.0, Stats.new(1000.0, 0.0, 0.0, 1.0, 1.0, 0.0))
+		var design = autofree(load("res://src/view/player_design_sprite.gd").new())
+		assert_true(design.setup())
+		world.submit(Commands.attack_target(player.id, target.id))
+		world.step(world.tick_length)
+		var swing_id := player.swing_id
+		world.submit(Commands.move_to(player.id, Vector2i(1, 2)))
+		world.apply_damage(target.id, player, player.hp if lethal else 1.0)
+		design.sync_player(player, world, world.drain_events(), 0.0)
+		assert_eq(design.current_anim, "death" if lethal else "attack")
+		for tick in range(20):
+			world.step(world.tick_length)
+			var events := world.drain_events()
+			design.sync_player(player, world, events, 0.0)
+			for event: Dictionary in events:
+				if event.get("type") == "swing_strike":
+					assert_false(lethal)
+					assert_eq(event.get("swing_id"), swing_id)
+			if not lethal and player.swing_phase == "recovering":
+				assert_eq(design.current_anim, "recovery")
+		if lethal:
+			assert_eq(player.swing_target_id, 0)
+			assert_eq(target.hp, 1000.0)
+			assert_eq(design.current_anim, "death")
+		else:
+			assert_lt(target.hp, 1000.0)
+			assert_eq(design.last_strike_id, swing_id)
+
+
 # --- flash -----------------------------------------------------------------------------
 
 func test_flash_strength_curve() -> void:

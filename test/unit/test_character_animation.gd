@@ -476,6 +476,30 @@ func test_player_design_samples_exact_attack_timeline() -> void:
 		assert_eq(design.current_dir, "up")
 
 
+func test_player_design_uses_simulation_swing_durations() -> void:
+	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
+	assert_true(design.setup())
+	var world := WorldSim.new(null, null)
+	world._swing_attack_s = 0.6
+	world._swing_recovery_s = 0.3
+	var player := Entity.new(1, "player", Vector2.ZERO, 0.0, 100.0)
+	player.swing_phase = "attacking"
+	player.swing_start_tick = 0
+	var events: Array[Dictionary] = []
+	world._accumulator = 0.5
+	design.sync_player(player, world, events, 0.0)
+	assert_eq(design.current_anim, "attack")
+	assert_eq(design.current_frame, 5)
+	world._accumulator = 0.8
+	design.sync_player(player, world, events, 0.0)
+	assert_eq(design.current_anim, "recovery")
+	assert_eq(design.current_frame, 2)
+	world._accumulator = 0.95
+	design.sync_player(player, world, events, 0.0)
+	assert_eq(design.current_anim, "recovery")
+	assert_eq(design.current_frame, 2)
+
+
 func test_player_design_sparse_strike_and_death_clear() -> void:
 	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
 	assert_true(design.setup())

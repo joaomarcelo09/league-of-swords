@@ -915,6 +915,25 @@ func test_player_swing_timeline_and_default_cadence() -> void:
 	assert_ne(next[0].swing_id, start[0].swing_id)
 
 
+func test_immediate_swing_strikes_once_on_start_tick() -> void:
+	var f := _swing_fixture()
+	var sim: WorldSim = f.sim
+	var player: Entity = f.player
+	var target: Entity = f.target
+	sim._swing_strike_s = 0.0
+	sim.submit(Commands.attack_target(player.id, target.id))
+	_advance(sim, 1)
+	var events := sim.drain_events()
+	var start := _events_of_type(events, "swing_start")
+	var strikes := _events_of_type(events, "swing_strike")
+	assert_eq(strikes.size(), 1)
+	assert_eq(strikes[0].swing_id, start[0].swing_id)
+	assert_eq(strikes[0].tick, start[0].tick)
+	assert_eq(_events_of_type(events, "damage").size(), 1)
+	_advance(sim, 20)
+	assert_eq(_events_of_type(sim.drain_events(), "swing_strike").size(), 0)
+
+
 func test_equipped_weapon_changes_player_swing_damage() -> void:
 	var f := _swing_fixture()
 	var sim: WorldSim = f.sim

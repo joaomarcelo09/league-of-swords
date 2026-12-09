@@ -1131,6 +1131,8 @@ func _start_swing(entity: Entity, target: Entity) -> void:
 	entity.swing_struck = false
 	entity.swing_next_start_tick = float(tick_count) + (_swing_attack_s + _swing_recovery_s) / _tick_len
 	_events.append({"type": "swing_start", "tick": tick_count, "entity": entity.id, "swing_id": entity.swing_id, "target": target.id, "aim": entity.swing_aim, "facing": entity.swing_facing, "attack_s": _swing_attack_s, "recovery_s": _swing_recovery_s, "strike_s": _swing_strike_s})
+	if _swing_strike_s <= 0.0:
+		_update_swing(entity)
 
 
 func _update_swing(entity: Entity) -> void:
@@ -1154,6 +1156,7 @@ func _update_swing(entity: Entity) -> void:
 
 func _clear_swing(entity: Entity) -> void:
 	entity.swing_phase = ""
+	entity.swing_target_id = 0
 
 
 func _get_attack_range(entity: Entity) -> float:

@@ -175,12 +175,12 @@ func sync_player(entity: Entity, world: WorldSim, events: Array[Dictionary], del
 	if not entity.swing_phase.is_empty():
 		facing = entity.swing_facing
 		var elapsed := maxf(now - float(entity.swing_start_tick) * world.tick_length, 0.0)
-		if elapsed < 0.45:
+		if elapsed < world._swing_attack_s:
 			action = "attack"
-			frame = mini(int(floor(elapsed / 0.075)), 5)
-		elif elapsed < 0.65:
+			frame = mini(int(floor(elapsed / (world._swing_attack_s / 6.0))), 5)
+		else:
 			action = "recovery"
-			frame = mini(int(floor((elapsed - 0.45) / (0.2 / 3.0))), 2)
+			frame = mini(int(floor((elapsed - world._swing_attack_s) / (maxf(world._swing_recovery_s, 0.000001) / 3.0))), 2)
 	elif now < cue_until:
 		action = "idle"
 		frame = 0
