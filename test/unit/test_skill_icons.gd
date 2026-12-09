@@ -101,3 +101,12 @@ func test_hud_slots_get_icon_or_fallback() -> void:
 			assert_false(comp.has_icon_texture(), "slot %s without art uses the letter fallback" % slot_key)
 		assert_false(comp.fallback_letter.is_empty(), "slot %s always has a fallback letter" % slot_key)
 		assert_eq(comp.key_label.text, slot_key, "slot %s keeps its key letter" % slot_key)
+		var texture := comp.icon_texture
+		var letter := comp.fallback_letter
+		comp.set_cooldown(0.5, 1.0)
+		assert_eq(comp.icon_texture, texture, "cooldown preserves %s icon" % slot_key)
+		assert_eq(comp.fallback_letter, letter)
+		assert_eq(comp.key_label.text, slot_key)
+		comp.set_cooldown(0.0, 0.0)
+		assert_eq(comp.icon_texture, texture, "ready preserves %s icon" % slot_key)
+		assert_eq(comp.fallback_letter, letter)
