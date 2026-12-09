@@ -70,3 +70,99 @@ func test_staged_layers_reproduce_each_candidate_frame() -> void:
 					if layer == "hand" or layer == "sword":
 						assert_false(image.get_region(Rect2i(int(socket[0]) - 3, int(socket[1]) - 3, 7, 7)).is_invisible(), "%s %s %s %d" % [action, direction, layer, frame])
 				assert_eq(composite.get_data(), expected.get_region(Rect2i(frame * 128, 0, 128, 128)).get_data())
+
+
+func test_candidate_view_tracks_simulated_walk_turns_and_stops() -> void:
+	var map := "#########\n#.......#\n#.......#\n#.......#\n#.......#\n#.......#\n#.......#\n#.......#\n#########"
+	var legend := {"entry": [4, 4], "legend": {"#": {"walkable": false}, ".": {"walkable": true}}}
+	var world := WorldSim.new(Zone.load_from_strings(map, legend), null)
+	var player := world.spawn("player", Vector2i(4, 4), 4.0, 100.0)
+	var main: MainView = autofree(MainView.new())
+	var design = autofree(Candidate.new())
+	assert_true(design.setup_candidate())
+	main.world = world
+	main.player = player
+	main.zone_view = autofree(ZoneView.new())
+	main.player_sprite = design
+	main._update_views()
+	var cases := [[Vector2i(6, 4), "right"], [Vector2i(4, 6), "down"], [Vector2i(2, 4), "left"], [Vector2i(4, 2), "up"]]
+	for sample: Array in cases:
+		world.submit(Commands.move_to(player.id, sample[0]))
+		world.step(world.tick_length)
+		main._update_views()
+		assert_eq(design.current_anim, "walk")
+		assert_eq(design.current_dir, sample[1])
+		var frame: int = design.current_frame
+		assert_eq(frame, int(floor(fposmod(player.walking_distance, 3.2) / 0.4)) % 8)
+		main._update_views()
+		assert_eq(design.current_anim, "walk")
+		assert_eq(design.current_dir, sample[1])
+		assert_eq(design.current_frame, frame)
+		for tick in range(100):
+			if player.command == null:
+				break
+			world.step(world.tick_length)
+			main._update_views()
+		assert_null(player.command)
+		world.step(world.tick_length)
+		main._update_views()
+		assert_eq(design.current_anim, "idle")
+		assert_eq(design.current_dir, sample[1])
+		player.pos = Vector2(4.5, 4.5)
+		main._update_views()
+
+
+func test_candidate_facing_tracks_latest_segment_across_ticks() -> void:
+	var world := WorldSim.new(null, null)
+	var player := world.spawn("player", Vector2i(4, 4), 0.6 / world.tick_length, 100.0)
+	var design = autofree(Candidate.new())
+	var events: Array[Dictionary] = []
+	assert_true(design.setup_candidate())
+	design.sync_player(player, world, events, 0.0)
+	player.path = [Vector2i(5, 4), Vector2i(5, 5)]
+	player.command = Commands.move_to(player.id, Vector2i(5, 5))
+	world.step(world.tick_length * 2.0)
+	design.sync_player(player, world, events, 0.0)
+	assert_eq(design.current_anim, "walk")
+	assert_eq(design.current_dir, "down")
+	var frame: int = design.current_frame
+	assert_eq(frame, int(floor(fposmod(player.walking_distance, 3.2) / 0.4)) % 8)
+	design.sync_player(player, world, events, 0.1)
+	assert_eq(design.current_anim, "walk")
+	assert_eq(design.current_dir, "down")
+	assert_eq(design.current_frame, frame)
+
+
+func test_candidate_facing_tracks_last_waypoint_segment_in_one_tick() -> void:
+	var world := WorldSim.new(null, null)
+	var player := world.spawn("player", Vector2i(4, 4), 1.25 / world.tick_length, 100.0)
+	var design = autofree(Candidate.new())
+	var events: Array[Dictionary] = []
+	assert_true(design.setup_candidate())
+	design.sync_player(player, world, events, 0.0)
+	player.path = [Vector2i(5, 4), Vector2i(5, 5)]
+	player.command = Commands.move_to(player.id, Vector2i(5, 5))
+	world.step(world.tick_length)
+	design.sync_player(player, world, events, 0.0)
+	assert_eq(design.current_anim, "walk")
+	assert_eq(design.current_dir, "down")
+	assert_eq(design.current_frame, int(floor(fposmod(player.walking_distance, 3.2) / 0.4)) % 8)
+
+
+func test_candidate_keeps_arrival_direction_after_batched_stationary_tick() -> void:
+	var world := WorldSim.new(null, null)
+	var player := world.spawn("player", Vector2i(4, 4), 2.0 / world.tick_length, 100.0)
+	var design = autofree(Candidate.new())
+	var events: Array[Dictionary] = []
+	assert_true(design.setup_candidate())
+	design.sync_player(player, world, events, 0.0)
+	player.path = [Vector2i(5, 4), Vector2i(5, 5)]
+	player.command = Commands.move_to(player.id, Vector2i(5, 5))
+	world.step(world.tick_length * 2.0)
+	assert_null(player.command)
+	design.sync_player(player, world, events, 0.0)
+	assert_eq(design.current_anim, "idle")
+	assert_eq(design.current_dir, "down")
+	design.sync_player(player, world, events, 0.1)
+	assert_eq(design.current_anim, "idle")
+	assert_eq(design.current_dir, "down")

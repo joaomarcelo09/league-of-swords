@@ -12,6 +12,7 @@ var grip: Sprite2D
 var slash: Sprite2D
 var idle_time: float = 0.0
 var facing: String = "down"
+var last_movement_tick: int = -1
 var last_strike_id: int = 0
 var slash_until: float = -1.0
 var cue_until: float = -1.0
@@ -113,6 +114,7 @@ func _make_sprite(node_name: String) -> Sprite2D:
 
 
 func reset_design() -> void:
+	last_movement_tick = -1
 	last_strike_id = 0
 	slash_until = -1.0
 	cue_until = -1.0
@@ -164,8 +166,10 @@ func sync_player(entity: Entity, world: WorldSim, events: Array[Dictionary], del
 	var action := "idle"
 	var frame := int(floor(idle_time / 0.24)) % 5
 	var skill_cue := false
+	if entity.walking_tick > last_movement_tick:
+		last_movement_tick = entity.walking_tick
+		facing = AnimState.dir_for_vector(entity.walking_direction, facing)
 	if entity.walking_tick == world.tick_count:
-		facing = AnimState.dir_for_vector(entity.facing_dir, facing)
 		action = "walk"
 		frame = int(floor(fposmod(entity.walking_distance, 3.2) / 0.4)) % 8
 	if not entity.swing_phase.is_empty():
