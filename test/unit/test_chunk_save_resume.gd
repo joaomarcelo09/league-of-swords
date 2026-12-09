@@ -373,6 +373,10 @@ func test_door_inventory_save_reload_with_changed_player_id() -> void:
 func _check_door_inventory_save_reload(change_id: bool) -> void:
 	var root := TEST_ROOT.path_join("door_changed" if change_id else "door_same")
 	var view := _new_view(root, "slot_door")
+	var stock := view.world_state.get_stock("floor1_smith")
+	assert_eq(stock.size(), 2)
+	assert_eq(view.inventory.def_id_of(stock[0]), "iron_sword")
+	assert_eq(view.inventory.def_id_of(stock[1]), "leather_vest")
 	if change_id:
 		view.player = view.session.spawn_player(view.player.tile())
 	var original_id := view.player.id
@@ -392,17 +396,19 @@ func _check_door_inventory_save_reload(change_id: bool) -> void:
 	assert_true(enter.get("ok", false), str(enter))
 	view._handle_travel(enter)
 	assert_ne(view.player.id, original_id)
-	_assert_view_door_inventory(view, expected)
+	_assert_view_door_inventory(view, expected, stock)
 	assert_true(view.save_now().get("ok", false))
-	_assert_view_door_inventory(view, expected)
+	_assert_view_door_inventory(view, expected, stock)
 	var saved_world: WorldState = view.save_store.load_world("slot_door").get("value")
 	assert_eq(saved_world.version, 1)
 	var saved_owner := "character:" + view.character_state.id
 	assert_eq(saved_world.inventory.items_of(saved_owner), expected)
 	assert_eq(saved_world.inventory.get_equipped(saved_owner, "weapon"), sword)
 	assert_eq(saved_world.inventory.get_equipped(saved_owner, "armor"), armor)
+	assert_eq(saved_world.get_stock("floor1_smith"), stock)
+	assert_eq(saved_world.inventory.to_dict()["items"].size(), expected.size() + stock.size())
 	var reloaded := _new_view(root, "slot_door")
-	_assert_view_door_inventory(reloaded, expected)
+	_assert_view_door_inventory(reloaded, expected, stock)
 	assert_true(reloaded.in_chunked_mode())
 	assert_eq(reloaded.player.tile(), reloaded.chunked_world.map.chunk_to_world("floor1_x5_y3", Vector2i(2, 29)))
 	view.player.pos = WorldSim.tile_center(Vector2i(20, 6))
@@ -411,20 +417,21 @@ func _check_door_inventory_save_reload(change_id: bool) -> void:
 	var leave := view.session.check_world_travel(view.player.id)
 	assert_true(leave.get("ok", false), str(leave))
 	view._handle_travel(leave)
-	_assert_view_door_inventory(view, expected)
+	_assert_view_door_inventory(view, expected, stock)
 	assert_true(view.save_now().get("ok", false))
 	var returned := _new_view(root, "slot_door")
-	_assert_view_door_inventory(returned, expected)
+	_assert_view_door_inventory(returned, expected, stock)
 	if change_id:
 		assert_true(view.inventory.items_of(owner).is_empty())
 
 
-func _assert_view_door_inventory(view: MainView, expected: Array) -> void:
+func _assert_view_door_inventory(view: MainView, expected: Array, stock: Array[int]) -> void:
 	var owner := "character:%d" % view.player.id
 	assert_eq(view.inventory.items_of(owner), expected)
 	assert_eq(view.inventory.get_equipped(owner, "weapon"), expected[0])
 	assert_eq(view.inventory.get_equipped(owner, "armor"), expected[1])
-	assert_eq(view.inventory.to_dict()["items"].size(), expected.size())
+	assert_eq(view.inventory.items_of("merchant:floor1_smith"), stock)
+	assert_eq(view.inventory.to_dict()["items"].size(), expected.size() + stock.size())
 	assert_eq(view.world.quest_flags.get("diamond_quest"), "seeking")
 	assert_has(view.world.bosses_defeated, "floor1_ruin_guardian")
 

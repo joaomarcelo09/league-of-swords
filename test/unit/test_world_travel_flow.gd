@@ -439,6 +439,29 @@ func test_door_preserves_inventory_with_same_player_id() -> void:
 	_check_door_inventory(false)
 
 
+func test_smith_stock_stays_taken_across_door_travel() -> void:
+	var session := _make_session(_make_map())
+	var world := WorldState.new()
+	world.inventory = session.inventory
+	var store := SaveStore.new("user://test_smith_travel", session.inventory.item_db)
+	assert_true(store.initialize_smith_stock("slot_1", world).get("ok", false))
+	var stock := world.get_stock("floor1_smith")
+	var owner := "character:%d" % session.player.id
+	for uid: int in stock:
+		assert_true(MerchantPanel.take_item(session.inventory, "floor1_smith", uid, owner))
+		session.inventory.equip(owner, uid)
+	session.update_chunks(DOOR_WORLD)
+	_place(session, DOOR_WORLD)
+	assert_true(session.check_world_travel(session.player.id).get("ok", false))
+	_place(session, DOOR_RETURN)
+	assert_true(session.check_world_travel(session.player.id).get("ok", false))
+	assert_true(store.initialize_smith_stock("slot_1", world).get("ok", false))
+	assert_eq(world.get_stock("floor1_smith"), [])
+	assert_eq(session.inventory.items_of("character:%d" % session.player.id), stock)
+	store.delete_slot("slot_1")
+	DirAccess.remove_absolute("user://test_smith_travel")
+
+
 func test_door_preserves_inventory_with_changed_player_id() -> void:
 	_check_door_inventory(true)
 

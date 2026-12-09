@@ -173,7 +173,6 @@ func _init_game() -> void:
 				world_state.seed = int(seed_val)
 			world_state.floors_unlocked = 1
 			world_state.inventory = Inventory.new(item_db)
-			save_store.save_world(save_slot, world_state)
 
 	if world_state != null:
 		if world_state.inventory == null:
@@ -181,6 +180,12 @@ func _init_game() -> void:
 		inventory = world_state.inventory
 	else:
 		inventory = Inventory.new(item_db)
+
+	var stock_result := save_store.initialize_smith_stock(save_slot, world_state)
+	if not stock_result.get("ok", false):
+		load_error = "Could not initialize smith stock. Please retry: %s" % str(stock_result.get("error", "unknown error"))
+		_show_load_error()
+		return
 
 	var new_character_created := false
 	if character_state == null and world_state != null:
