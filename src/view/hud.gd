@@ -353,6 +353,7 @@ func setup(
 
 	_apply_registry_balance()
 	_ensure_ui_tree()
+	boss_bar.apply_registry(registry)
 	refresh_skill_icons()
 	apply_cast_fail_config()
 	update_view()
@@ -753,6 +754,7 @@ func _check_merchant_range() -> void:
 
 func _update_boss_bar() -> void:
 	if boss_bar != null:
+		boss_bar.place_top_center(_viewport_size().x)
 		boss_bar.update_from_world(world, registry)
 
 
