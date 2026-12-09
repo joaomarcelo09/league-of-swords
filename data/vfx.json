@@ -12,7 +12,7 @@
   "vfx_mending_gale": {
     "kind": "circle",
     "color": [0.4, 1.0, 0.55, 0.5],
-    "duration_s": 0.4
+    "duration_s": 0.5
   },
   "vfx_shadow_step": {
     "kind": "trail",

@@ -196,12 +196,13 @@ func test_skill_effect_palette_and_lifetime_are_subtle() -> void:
 		assert_gt(fx.color.a, 0.0)
 		assert_lte(fx.color.a, 0.56)
 		assert_gt(fx.duration_s, 0.0)
-		assert_lte(fx.duration_s, 0.4)
+		assert_lte(fx.duration_s, 0.5)
 		assert_false(fx.advance(fx.duration_s * 0.5))
 		assert_almost_eq(VfxLayer.fade_alpha(fx.elapsed, fx.duration_s), 0.5, 0.001)
 		fx._process(fx.duration_s * 0.5 + 0.001)
 		assert_true(fx.is_queued_for_deletion())
 	assert_eq(layer.get_effects().size(), 0)
+	assert_almost_eq(float(VfxLayer.vfx_def(_registry, ids[2])["duration_s"]), 0.5, 0.001)
 	var sweep: Color = VfxLayer.vfx_def(_registry, ids[0])["color"]
 	var lance: Color = VfxLayer.vfx_def(_registry, ids[1])["color"]
 	var heal: Color = VfxLayer.vfx_def(_registry, ids[2])["color"]
