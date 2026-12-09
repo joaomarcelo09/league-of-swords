@@ -6,6 +6,8 @@ const DEFAULT_HP_BAR_HEIGHT: float = 22.0
 const DEFAULT_HP_BG_COLOR := Color(0.12, 0.12, 0.15, 0.85)
 const DEFAULT_HP_FILL_COLOR := Color(0.18, 0.75, 0.32, 1.0)
 const DEFAULT_HP_BORDER_COLOR := Color(0.05, 0.05, 0.08, 0.95)
+const LOW_HP_COLOR := Color(0.85, 0.18, 0.16, 1.0)
+const LOW_HP_THRESHOLD: float = 0.25
 const DEFAULT_XP_FILL_COLOR := Color(0.25, 0.48, 0.85, 1.0)
 
 const DEFAULT_SLOT_SIZE: float = 48.0
@@ -45,6 +47,7 @@ class HPBarComponent extends Control:
 	var fill_color: Color = DEFAULT_HP_FILL_COLOR
 	var border_color: Color = DEFAULT_HP_BORDER_COLOR
 	var ratio: float = 1.0
+	var health_display: bool = false
 	var label: Label = null
 
 	func _init() -> void:
@@ -85,8 +88,20 @@ class HPBarComponent extends Control:
 		draw_rect(r, bg_color)
 		var fill_w := bar_width * ratio
 		if fill_w > 0.0:
-			draw_rect(Rect2(0.0, 0.0, fill_w, bar_height), fill_color)
-		draw_rect(r, border_color, false, 2.0)
+			var color := LOW_HP_COLOR if is_low_health() else fill_color
+			draw_rect(Rect2(0.0, 0.0, fill_w, bar_height), color)
+		if health_display:
+			draw_rect(r.grow(-1.5), border_color, false, 3.0)
+			if is_low_health():
+				var center_y := bar_height * 0.5
+				var points := PackedVector2Array([Vector2(bar_width - 20.0, center_y + 6.0), Vector2(bar_width - 14.0, center_y - 6.0), Vector2(bar_width - 8.0, center_y + 6.0)])
+				draw_colored_polygon(points, Color.WHITE)
+				draw_line(Vector2(bar_width - 14.0, center_y - 2.0), Vector2(bar_width - 14.0, center_y + 3.0), Color.BLACK, 2.0)
+		else:
+			draw_rect(r, border_color, false, 2.0)
+
+	func is_low_health() -> bool:
+		return health_display and ratio <= LOW_HP_THRESHOLD
 
 
 class SkillSlotComponent extends Control:
@@ -399,6 +414,10 @@ func _build_bottom_hud() -> void:
 
 	hp_bar_comp = HPBarComponent.new()
 	hp_bar_comp.name = "HPBar"
+	hp_bar_comp.health_display = true
+	hp_bar_comp.label.add_theme_font_size_override("font_size", 15)
+	hp_bar_comp.label.add_theme_constant_override("outline_size", 2)
+	hp_bar_comp.label.add_theme_color_override("font_outline_color", Color.BLACK)
 	hp_bar_comp.update_dimensions(hp_w, hp_h)
 	if registry != null:
 		var bg_val: Variant = registry.get_balance("view.hud_hp_bar_bg_color")

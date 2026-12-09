@@ -85,6 +85,44 @@ func test_format_hp_text_and_ratio() -> void:
 
 # --- 3. Inventory Row Building ---
 
+func test_health_display_tracks_damage_healing_and_maximum() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry)
+	var bar := hud.get_hp_bar() as HUD.HPBarComponent
+	assert_eq(bar.label.text, "100/100")
+	assert_eq(bar.ratio, 1.0)
+	assert_false(bar.is_low_health())
+	assert_eq(bar.label.get_theme_font_size("font_size"), 15)
+	assert_eq(bar.label.get_theme_constant("outline_size"), 2)
+	assert_gt(bar.border_color.r, 0.8)
+
+	session.world.apply_damage(0, player, 50.0)
+	hud.update_view()
+	assert_eq(bar.label.text, "50/100")
+	assert_almost_eq(bar.ratio, 0.5, 0.001)
+	assert_false(bar.is_low_health())
+
+	session.world.apply_damage(0, player, 25.0)
+	hud.update_view()
+	assert_eq(bar.label.text, "25/100")
+	assert_true(bar.is_low_health())
+	assert_false(hud.xp_bar_comp.is_low_health())
+
+	session.world.apply_heal(player.id, player, 10.0)
+	hud.update_view()
+	assert_eq(bar.label.text, "35/100")
+	assert_false(bar.is_low_health())
+
+	player.stats.max_hp = 200.0
+	hud.update_view()
+	assert_eq(bar.label.text, "35/200")
+	assert_almost_eq(bar.ratio, 0.175, 0.001)
+	assert_true(bar.is_low_health())
+
+
 func test_inventory_row_building_and_equipped_marker() -> void:
 	var unequipped_row := HUD.format_inventory_row("Iron Sword", false)
 	assert_eq(unequipped_row, "Iron Sword")
