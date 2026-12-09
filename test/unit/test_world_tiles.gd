@@ -167,3 +167,24 @@ func test_grass_has_three_distinct_variants() -> void:
 	for c: Vector2i in ts.variants["grass"]:
 		distinct[c] = true
 	assert_true(distinct.size() >= 3, "plains grass needs at least 3 distinct variants")
+
+
+func test_road_edge_texture_stays_within_each_tile() -> void:
+	var texture: Texture2D = load(ZoneView.ROAD_EDGE_TEXTURE_PATH) as Texture2D
+	assert_not_null(texture)
+	if texture == null:
+		return
+	var img := texture.get_image()
+	assert_eq(img.get_width(), 128)
+	assert_eq(img.get_height(), 32)
+	for direction in range(4):
+		var visible := 0
+		for y in range(32):
+			for x in range(32):
+				var alpha := img.get_pixel(direction * 32 + x, y).a
+				if alpha > 0.0:
+					visible += 1
+					var distance: int = [y, 31 - x, 31 - y, x][direction]
+					assert_lt(distance, 5, "stone remains at the road edge")
+		assert_gt(visible, 0, "each side has stone texture")
+		assert_eq(img.get_pixel(direction * 32 + 16, 16).a, 0.0, "road centre remains clear")
