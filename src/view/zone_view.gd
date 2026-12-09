@@ -5,6 +5,8 @@ const DEFAULT_TILE_PX: int = 32
 const ATLAS_SOURCE_ID: int = 0
 const RUIN_SOURCE_ID: int = 1
 const RUIN_TEXTURE_PATH: String = "res://assets/tiles/guardian_ruin.svg"
+const GUARDIAN_ROOM_SOURCE_ID: int = 2
+const GUARDIAN_ROOM_TEXTURE_PATH: String = "res://assets/tiles/guardian_room.svg"
 const RUIN_LAYER_NAMES := ["Foundation", "Shadow", "Stairs", "Walls", "Pillars", "Decoration"]
 
 ## Tileset JSON read on first build unless load_tileset() was called (tests may point
@@ -74,6 +76,15 @@ func build(zone: Zone) -> void:
 			var type_name := zone.tile_type(t)
 			set_cell(t, ATLAS_SOURCE_ID, tileset.coords_for(type_name, t))
 			var decor_id := zone.decor_at(t)
+			if decor_id == "guardian_room_wall":
+				set_cell(t, GUARDIAN_ROOM_SOURCE_ID, Vector2i(2, 0))
+				continue
+			if decor_id == "guardian_room_floor":
+				var variant := (x + y * 3) % 2
+				if x % 6 == 3 and y % 5 == 2:
+					variant = 3
+				set_cell(t, GUARDIAN_ROOM_SOURCE_ID, Vector2i(variant, 0))
+				continue
 			if decor_id.is_empty():
 				continue
 			if decor_id == "guardian_hole":
@@ -150,6 +161,12 @@ func _ensure_tileset() -> void:
 		for x in range(3):
 			ruin_source.create_tile(Vector2i(x, y))
 	ts.add_source(ruin_source, RUIN_SOURCE_ID)
+	var room_source := TileSetAtlasSource.new()
+	room_source.texture = load(GUARDIAN_ROOM_TEXTURE_PATH) as Texture2D
+	room_source.texture_region_size = Vector2i(32, 32)
+	for x in range(4):
+		room_source.create_tile(Vector2i(x, 0))
+	ts.add_source(room_source, GUARDIAN_ROOM_SOURCE_ID)
 	tile_set = ts
 
 

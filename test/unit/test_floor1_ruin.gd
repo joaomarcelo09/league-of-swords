@@ -45,6 +45,41 @@ func test_entrance_and_return_are_reachable_and_unsafe() -> void:
 	assert_false(sim.zone.find_path(Vector2i(10, 13), Vector2i(10, 14)).is_empty())
 
 
+func test_guardian_room_masonry_preserves_geometry_and_entry() -> void:
+	var zone := _load_room("guardian_room")
+	assert_true(zone.is_valid(), str(zone.errors))
+	assert_eq(zone.width, 21)
+	assert_eq(zone.height, 17)
+	assert_eq(zone.entry, Vector2i(10, 13))
+	assert_eq(zone.spawns.size(), 1)
+	assert_eq(zone.spawns[0].get("id"), "floor1_ruin_guardian")
+	assert_eq(zone.spawns[0].get("tile"), [10, 5])
+	assert_eq(zone.spawns[0].get("enemy"), "ruin_guardian")
+	assert_true(zone.spawns[0].get("boss", false))
+	var view: ZoneView = autofree(ZoneView.new())
+	view.build(zone)
+	var inlays := 0
+	for y: int in range(zone.height):
+		for x: int in range(zone.width):
+			var tile := Vector2i(x, y)
+			var wall := x == 0 or x == 20 or y == 0 or y == 16
+			assert_eq(zone.is_walkable(tile), not wall, str(tile))
+			assert_eq(zone.tile_type(tile), "wall" if wall else "floor")
+			assert_eq(view.get_cell_source_id(tile), ZoneView.GUARDIAN_ROOM_SOURCE_ID)
+			var atlas := view.get_cell_atlas_coords(tile)
+			if wall:
+				assert_eq(atlas, Vector2i(2, 0))
+			elif atlas == Vector2i(3, 0):
+				inlays += 1
+	assert_gt(inlays, 0)
+	assert_lt(inlays, 20)
+	assert_ne(view.get_cell_atlas_coords(zone.entry), Vector2i(3, 0))
+	assert_ne(view.get_cell_atlas_coords(Vector2i(10, 5)), Vector2i(3, 0))
+	assert_false(zone.find_path(zone.entry, Vector2i(10, 5)).is_empty())
+	view.build(_load_room("chunk_x7_y2"))
+	assert_eq(view.get_cell_source_id(zone.entry), ZoneView.ATLAS_SOURCE_ID)
+
+
 func test_legacy_positions_preserve_safe_tiles_and_relocate_obstructions() -> void:
 	for tile: Vector2i in [Vector2i(15, 8), Vector2i(15, 16)]:
 		var character := CharacterState.new()
@@ -149,14 +184,15 @@ func test_ruin_visual_layers_align_and_clear_on_reload() -> void:
 
 
 func test_ruin_southern_stairs_open_onto_terrain() -> void:
-	var image := ZoneView.RUIN_TEXTURE.get_image()
+	var texture := load(ZoneView.RUIN_TEXTURE_PATH) as Texture2D
+	var image := texture.get_image()
 	for y in range(80, 96):
 		for x in range(32, 64):
 			assert_eq(image.get_pixel(x, y).a, 0.0)
 			assert_eq(image.get_pixel(x, 96 + y).a, 0.0)
 	for x in range(32, 64):
 		assert_eq(image.get_pixel(x, 192 + 78).a, 1.0)
-	for point in [Vector2i(4, 44), Vector2i(92, 35), Vector2i(12, 93), Vector2i(84, 93)]:
+	for point: Vector2i in [Vector2i(4, 44), Vector2i(92, 35), Vector2i(12, 93), Vector2i(84, 93)]:
 		assert_eq(image.get_pixelv(point).a, 0.0)
 
 
