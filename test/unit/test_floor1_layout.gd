@@ -70,6 +70,24 @@ func test_boss_and_exit_reachable() -> void:
 		assert_false(zone.find_path(zone.entry, et).is_empty(), "exit %s must be reachable" % str(et))
 
 
+func test_arena_geometry_and_encounter_positions_are_preserved() -> void:
+	assert_eq(FileAccess.get_sha256(MAP_PATH), "4043164b2068d6c6e116840ccb2af97861027464b432f4c8254eac82b986d185")
+	var bosses := zone.boss_spawns()
+	assert_eq(bosses.size(), 1)
+	if bosses.size() != 1:
+		return
+	assert_eq(_tile(bosses[0]["tile"]), Vector2i(52, 33))
+	assert_eq(bosses[0].get("arena_visual_bounds"), [40.0, 29.0, 17.0, 9.0])
+	assert_eq(zone.exits.size(), 1)
+	if zone.exits.size() == 1:
+		assert_eq(_tile(zone.exits[0]["tile"]), Vector2i(55, 33))
+		assert_eq(str(zone.exits[0].get("requires_boss", "")), "floor1_warden")
+	assert_false(zone.is_walkable(Vector2i(48, 33)))
+	assert_false(zone.is_walkable(Vector2i(56, 29)))
+	assert_true(zone.is_walkable(Vector2i(52, 33)))
+	assert_true(zone.is_walkable(Vector2i(55, 33)))
+
+
 func test_exit_requires_the_boss() -> void:
 	var bosses := zone.boss_spawns()
 	assert_eq(bosses.size(), 1)

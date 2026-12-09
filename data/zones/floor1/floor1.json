@@ -230,6 +230,7 @@
     {
       "id": "floor1_warden",
       "enemy": "thornback_warden",
+      "arena_visual_bounds": [40, 29, 17, 9],
       "tile": [
         52,
         33
