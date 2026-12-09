@@ -237,6 +237,14 @@
       "label": "Orrin's Workshop"
     },
     {
+      "id": "apothecary_house_door",
+      "kind": "door",
+      "from": {"chunk": "floor1_x2_y1", "tile": [20, 9]},
+      "to": {"zone": "apothecary_house", "tile": [5, 5]},
+      "return": {"tile": [5, 6], "chunk": "floor1_x2_y1", "to_tile": [20, 10]},
+      "label": "Apothecary's House"
+    },
+    {
       "id": "guardian_hole",
       "kind": "door",
       "from": {"chunk": "floor1_x7_y2", "tile": [15, 14]},

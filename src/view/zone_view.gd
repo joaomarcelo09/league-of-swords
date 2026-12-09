@@ -19,6 +19,8 @@ const FOLIAGE_SOURCE_ID: int = 7
 const FOLIAGE_TEXTURE_PATH: String = "res://assets/tiles/foliage.svg"
 const SMITH_CUE_SOURCE_ID: int = 8
 const SMITH_CUE_TEXTURE_PATH: String = "res://assets/tiles/smith_cues.svg"
+const APOTHECARY_CUE_SOURCE_ID: int = 9
+const APOTHECARY_CUE_TEXTURE_PATH: String = "res://assets/tiles/apothecary_cues.svg"
 const ROAD_EDGE_DIRECTIONS: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const RUIN_LAYER_NAMES := ["Foundation", "Shadow", "Stairs", "Walls", "Pillars", "Decoration"]
 
@@ -112,6 +114,12 @@ func build(zone: Zone, neighbor_type: Callable = Callable()) -> void:
 					shop_cue_layer.set_cell(t, SHOP_CUE_SOURCE_ID, Vector2i.ZERO)
 			if decor_id == "shop_wall_smith":
 				shop_cue_layer.set_cell(t, SMITH_CUE_SOURCE_ID, Vector2i.ZERO)
+			if decor_id == "shop_wall_apothecary":
+				shop_cue_layer.set_cell(t, APOTHECARY_CUE_SOURCE_ID, Vector2i.ZERO)
+			if decor_id in ["apothecary_shelf", "apothecary_herbs", "apothecary_exit"]:
+				var cue := ["apothecary_exit", "apothecary_shelf", "apothecary_herbs"].find(decor_id) + 1
+				decor_layer.set_cell(t, APOTHECARY_CUE_SOURCE_ID, Vector2i(cue, 0))
+				continue
 			if decor_id in ["workshop_forge", "workshop_anvil"]:
 				var cue := Vector2i(2, 0) if decor_id == "workshop_forge" else Vector2i(3, 0)
 				decor_layer.set_cell(t, SMITH_CUE_SOURCE_ID, cue)
@@ -304,6 +312,12 @@ func _ensure_tileset() -> void:
 	smith_cue_source.create_tile(Vector2i(2, 0))
 	smith_cue_source.create_tile(Vector2i(3, 0))
 	ts.add_source(smith_cue_source, SMITH_CUE_SOURCE_ID)
+	var apothecary_cue_source := TileSetAtlasSource.new()
+	apothecary_cue_source.texture = load(APOTHECARY_CUE_TEXTURE_PATH) as Texture2D
+	apothecary_cue_source.texture_region_size = Vector2i(32, 32)
+	for x in range(4):
+		apothecary_cue_source.create_tile(Vector2i(x, 0))
+	ts.add_source(apothecary_cue_source, APOTHECARY_CUE_SOURCE_ID)
 	tile_set = ts
 
 

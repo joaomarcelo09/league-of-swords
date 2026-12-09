@@ -183,6 +183,12 @@
       "safe": true,
       "decor": "shop_wall_smith"
     },
+    "Z": {
+      "type": "town_floor",
+      "walkable": false,
+      "safe": true,
+      "decor": "shop_wall_apothecary"
+    },
     "u": {
       "type": "hub_floor",
       "walkable": false,

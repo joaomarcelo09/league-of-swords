@@ -57,6 +57,7 @@
     "shop_awning_r": [4, 6],
     "shop_wall": [5, 6],
     "shop_wall_smith": [5, 6],
+    "shop_wall_apothecary": [5, 6],
     "shop_window": [6, 6],
     "shop_door": [7, 6]
   }
