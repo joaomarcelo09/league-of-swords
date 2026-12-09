@@ -192,6 +192,9 @@ func test_every_walkable_tile_is_reachable_from_the_entry() -> void:
 			if _walkable(Vector2i(x, y)):
 				walkable += 1
 	assert_eq(seen.size(), walkable, "the whole floor is one connected area")
+	var ledger_tile := world.chunk_to_world("floor1_x1_y1", Vector2i(12, 28))
+	assert_true(_walkable(ledger_tile))
+	assert_true(seen.has(ledger_tile))
 	var east_chunk := world.chunk_at_cell(Vector2i(GRID_W - 1, 1))
 	var east_entry := world.chunk_to_world(east_chunk, zones[east_chunk].entry)
 	assert_true(seen.has(east_entry), "the city start reaches the far east plains")

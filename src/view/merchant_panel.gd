@@ -28,6 +28,10 @@ var character_owner: String = ""
 var quest_flags: Dictionary = {}
 var quest_commit: Callable
 var quest_error: String = ""
+var ledger_commit: Callable
+var ledger_error: String = ""
+var ledger_label: Label = null
+var ledger_button: Button = null
 
 var quest_label: Label = null
 var quest_button: Button = null
@@ -75,6 +79,16 @@ func _init() -> void:
 	quest_button.pressed.connect(_on_quest_pressed)
 	vbox.add_child(quest_button)
 
+	ledger_label = Label.new()
+	ledger_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ledger_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	vbox.add_child(ledger_label)
+
+	ledger_button = Button.new()
+	ledger_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	ledger_button.pressed.connect(_on_ledger_pressed)
+	vbox.add_child(ledger_button)
+
 	var scroll := ScrollContainer.new()
 	scroll.name = "Scroll"
 	scroll.custom_minimum_size = Vector2(0.0, LIST_HEIGHT)
@@ -111,6 +125,7 @@ func place_center(viewport_size: Vector2) -> void:
 ## ("character:<id>").
 func open_for(p_npc: Dictionary, p_inventory: Inventory, p_item_db: ItemDB, p_character_owner: String, p_quest_flags: Dictionary = {}) -> void:
 	quest_error = ""
+	ledger_error = ""
 	npc = p_npc
 	merchant_id = str(p_npc.get("id", ""))
 	inventory = p_inventory
@@ -140,6 +155,7 @@ func get_title() -> String:
 ## Rebuilds one row (name + Take button) per stock item.
 func refresh() -> void:
 	_refresh_quest()
+	_refresh_ledger()
 	for child: Node in rows_vbox.get_children():
 		rows_vbox.remove_child(child)
 		child.queue_free()
@@ -203,6 +219,53 @@ func _refresh_quest() -> void:
 			quest_button.visible = false
 	if not quest_error.is_empty():
 		quest_label.text = quest_error
+
+
+func _refresh_ledger() -> void:
+	var is_tavi := merchant_id == "floor1_city_merchant"
+	ledger_label.visible = is_tavi
+	ledger_button.visible = is_tavi
+	if not is_tavi:
+		return
+	var state := str(quest_flags.get("q03_ledger.state", "not_started"))
+	match state:
+		"not_started":
+			ledger_label.text = "Lost ledger: Find my ledger on the southern town road west of my house. Return it for one Healing Draught. If you fall, retrieve it from me."
+			ledger_button.text = "Accept ledger quest"
+			ledger_button.disabled = false
+		"active":
+			ledger_label.text = "Active: Find my ledger on the southern town road west of my house and return it for one Healing Draught. If you fall, retrieve it from me."
+			ledger_button.text = "Return ledger"
+			ledger_button.disabled = _ledger_uid() == 0
+		"completed":
+			ledger_label.text = "Completed: Thank you for returning my ledger. Your reward was one Healing Draught."
+			ledger_button.visible = false
+	if not ledger_error.is_empty():
+		ledger_label.text = ledger_error
+
+
+func _ledger_uid() -> int:
+	if inventory == null:
+		return 0
+	for uid: int in inventory.items_of(character_owner):
+		if inventory.def_id_of(uid) == "q03_ledger":
+			return uid
+	return 0
+
+
+func _on_ledger_pressed() -> void:
+	if merchant_id != "floor1_city_merchant" or inventory == null:
+		return
+	var state := str(quest_flags.get("q03_ledger.state", "not_started"))
+	var action := "accept" if state == "not_started" else "hand_in"
+	if state not in ["not_started", "active"]:
+		return
+	if not ledger_commit.is_valid() or not bool(ledger_commit.call(action, character_owner)):
+		ledger_error = "That did not work. Please try again."
+	else:
+		ledger_error = ""
+		quest_changed.emit()
+	refresh()
 
 
 func _diamond_uid() -> int:

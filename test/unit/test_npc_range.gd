@@ -616,3 +616,89 @@ func test_out_of_range_overlapping_npc_and_enemy_walks_to_ground() -> void:
 	assert_signal_not_emitted(input, "npc_interact")
 	assert_true(command is Commands.MoveTo)
 	assert_eq(sim._command_queue.size(), 1)
+
+
+func test_tavi_ledger_atomic_quest_and_retry() -> void:
+	var state := WorldState.new()
+	state.inventory = Inventory.new(_item_db)
+	var sim := WorldSim.new(_zone, _registry, state.inventory, _item_db)
+	var player := _player(sim, _center())
+	var owner := "character:%d" % player.id
+	var store := FailingQuestStore.new(TEST_ROOT, _item_db)
+	assert_true(store.save_world("ledger", state).get("ok", false))
+	var main := MainView.new()
+	autofree(main)
+	main.world_state = state
+	main.inventory = state.inventory
+	main.item_db = _item_db
+	main.player = player
+	main.save_store = store
+	main.save_slot = "ledger"
+	main.character_state = CharacterState.new()
+	main.character_state.id = "char_1"
+	var panel := MerchantPanel.new()
+	add_child_autofree(panel)
+	panel.ledger_commit = main._commit_ledger
+	panel.open_for({"id": "floor1_city_merchant"}, state.inventory, _item_db, owner, state.flags)
+	assert_true(panel.ledger_label.text.contains("southern town road"))
+	assert_true(panel.quest_button.visible)
+	store.fail_write = true
+	panel.ledger_button.pressed.emit()
+	assert_false(state.flags.has("q03_ledger.state"))
+	assert_true(panel.ledger_label.text.contains("try again"))
+	store.fail_write = false
+	panel.ledger_button.pressed.emit()
+	assert_eq(state.flags.get("q03_ledger.state"), "active")
+	store.fail_write = true
+	assert_false(main._commit_ledger("collect", owner))
+	assert_eq(state.inventory.items_of(owner).size(), 0)
+	store.fail_write = false
+	assert_true(main._commit_ledger("collect", owner))
+	var ledger := state.inventory.items_of(owner)[0]
+	assert_eq(state.inventory.def_id_of(ledger), "q03_ledger")
+	assert_false(main._commit_ledger("collect", owner))
+	var saved: WorldState = store.load_world("ledger").get("value")
+	assert_eq(saved.inventory.items_of("character:char_1"), [ledger])
+	panel.refresh()
+	store.fail_write = true
+	panel.ledger_button.pressed.emit()
+	assert_eq(state.inventory.items_of(owner), [ledger])
+	assert_eq(state.flags.get("q03_ledger.state"), "active")
+	saved = store.load_world("ledger").get("value")
+	assert_eq(saved.inventory.items_of("character:char_1"), [ledger])
+	store.fail_write = false
+	panel.ledger_button.pressed.emit()
+	assert_eq(state.flags.get("q03_ledger.state"), "completed")
+	assert_true(state.inventory.is_consumed(ledger))
+	var rewards := state.inventory.items_of(owner)
+	assert_eq(rewards.size(), 1)
+	assert_eq(state.inventory.def_id_of(rewards[0]), "healing_draught")
+	panel.ledger_button.pressed.emit()
+	assert_eq(state.inventory.items_of(owner), rewards)
+	saved = store.load_world("ledger").get("value")
+	assert_eq(saved.flags.get("q03_ledger.state"), "completed")
+	assert_true(saved.inventory.is_consumed(ledger))
+	assert_eq(saved.inventory.items_of("character:char_1"), rewards)
+
+
+func test_tavi_ledger_ground_ownership_prevents_replacement() -> void:
+	var state := WorldState.new()
+	state.inventory = Inventory.new(_item_db)
+	state.flags["q03_ledger.state"] = "active"
+	var sim := WorldSim.new(_zone, _registry, state.inventory, _item_db)
+	var player := _player(sim, _center())
+	var owner := "character:%d" % player.id
+	var ledger := state.inventory.create("q03_ledger", "ground:floor1")
+	var main := MainView.new()
+	autofree(main)
+	main.world_state = state
+	main.inventory = state.inventory
+	main.item_db = _item_db
+	main.player = player
+	main.save_store = FailingQuestStore.new(TEST_ROOT, _item_db)
+	main.save_slot = "ledger_ground"
+	main.character_state = CharacterState.new()
+	main.character_state.id = "char_1"
+	assert_false(main._commit_ledger("collect", owner))
+	assert_true(state.inventory.pickup(ledger, owner))
+	assert_eq(state.inventory.items_of(owner), [ledger])
