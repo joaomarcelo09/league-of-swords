@@ -1135,3 +1135,91 @@ func test_watchkeeper_bat_quest_atomic_progress_and_reward() -> void:
 	saved = store.load_world("bat").get("value")
 	assert_eq(saved.flags.get("q13_bat.state"), "completed")
 	assert_eq(saved.inventory.items_of("character:char_1"), rewards)
+
+
+func test_tavi_note_delivery_atomic_and_retry() -> void:
+	var state := WorldState.new()
+	state.inventory = Inventory.new(_item_db)
+	var sim := WorldSim.new(_zone, _registry, state.inventory, _item_db)
+	var player := _player(sim, _center())
+	var owner := "character:%d" % player.id
+	var store := FailingQuestStore.new(TEST_ROOT, _item_db)
+	assert_true(store.save_world("note", state).get("ok", false))
+	var main := MainView.new()
+	autofree(main)
+	main.world_state = state
+	main.inventory = state.inventory
+	main.item_db = _item_db
+	main.player = player
+	main.save_store = store
+	main.save_slot = "note"
+	main.character_state = CharacterState.new()
+	main.character_state.id = "char_1"
+	var panel := MerchantPanel.new()
+	add_child_autofree(panel)
+	panel.note_commit = main._commit_tavi_note
+	panel.open_for({"id": "floor1_city_merchant"}, state.inventory, _item_db, owner, state.flags)
+	assert_true(panel.quest_button.visible)
+	assert_true(panel.ledger_button.visible)
+	assert_true(panel.note_label.text.contains("Orrin"))
+	store.fail_write = true
+	panel.note_button.pressed.emit()
+	assert_false(state.flags.has("q03_tavi_note.state"))
+	assert_eq(state.inventory.items_of(owner), [])
+	assert_true(panel.note_label.text.contains("try again"))
+	store.fail_write = false
+	panel.note_button.pressed.emit()
+	assert_eq(state.flags.get("q03_tavi_note.state"), "active")
+	var note: int = state.inventory.items_of(owner)[0]
+	assert_eq(state.inventory.def_id_of(note), "q03_tavi_note")
+	var saved: WorldState = store.load_world("note").get("value")
+	assert_eq(saved.flags.get("q03_tavi_note.state"), "active")
+	assert_eq(saved.inventory.items_of("character:char_1"), [note])
+	assert_false(main._commit_tavi_note("accept", owner))
+	assert_false(main._commit_tavi_note("hand_in", "character:999"))
+	panel.open_for({"id": "floor1_smith"}, state.inventory, _item_db, owner, state.flags)
+	assert_true(panel.tool_button.visible)
+	assert_true(panel.note_button.visible)
+	store.fail_write = true
+	panel.note_button.pressed.emit()
+	assert_eq(state.inventory.items_of(owner), [note])
+	assert_eq(state.flags.get("q03_tavi_note.state"), "active")
+	saved = store.load_world("note").get("value")
+	assert_eq(saved.inventory.items_of("character:char_1"), [note])
+	store.fail_write = false
+	panel.note_button.pressed.emit()
+	assert_eq(state.flags.get("q03_tavi_note.state"), "completed")
+	assert_true(state.inventory.is_consumed(note))
+	var rewards := state.inventory.items_of(owner)
+	assert_eq(rewards.size(), 1)
+	assert_eq(state.inventory.def_id_of(rewards[0]), "healing_draught")
+	assert_false(main._commit_tavi_note("hand_in", owner))
+	saved = store.load_world("note").get("value")
+	assert_true(saved.inventory.is_consumed(note))
+	assert_eq(saved.inventory.items_of("character:char_1"), rewards)
+	assert_eq(saved.flags.get("q03_tavi_note.state"), "completed")
+
+
+func test_tavi_note_ground_and_recovery_prevent_replacement() -> void:
+	var state := WorldState.new()
+	state.inventory = Inventory.new(_item_db)
+	var sim := WorldSim.new(_zone, _registry, state.inventory, _item_db)
+	var player := _player(sim, _center())
+	var owner := "character:%d" % player.id
+	var note := state.inventory.create("q03_tavi_note", "ground:floor1")
+	var main := MainView.new()
+	autofree(main)
+	main.world_state = state
+	main.inventory = state.inventory
+	main.item_db = _item_db
+	main.player = player
+	main.save_store = FailingQuestStore.new(TEST_ROOT, _item_db)
+	main.save_slot = "note_ground"
+	main.character_state = CharacterState.new()
+	main.character_state.id = "char_1"
+	assert_false(main._commit_tavi_note("accept", owner))
+	assert_true(state.inventory.pickup(note, owner))
+	assert_false(main._commit_tavi_note("accept", owner))
+	assert_true(state.inventory.transfer(note, "merchant:floor1_city_merchant"))
+	assert_false(main._commit_tavi_note("accept", owner))
+	assert_eq(state.inventory.items_of("merchant:floor1_city_merchant"), [note])

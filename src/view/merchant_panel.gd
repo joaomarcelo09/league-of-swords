@@ -48,6 +48,10 @@ var tool_commit: Callable
 var tool_error: String = ""
 var tool_label: Label = null
 var tool_button: Button = null
+var note_commit: Callable
+var note_error: String = ""
+var note_label: Label = null
+var note_button: Button = null
 var ledger_commit: Callable
 var ledger_error: String = ""
 var ledger_label: Label = null
@@ -118,6 +122,16 @@ func _init() -> void:
 	bat_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
 	bat_button.pressed.connect(_on_bat_pressed)
 	vbox.add_child(bat_button)
+
+	note_label = Label.new()
+	note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	vbox.add_child(note_label)
+
+	note_button = Button.new()
+	note_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	note_button.pressed.connect(_on_note_pressed)
+	vbox.add_child(note_button)
 
 	ledger_label = Label.new()
 	ledger_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -198,6 +212,7 @@ func open_for(p_npc: Dictionary, p_inventory: Inventory, p_item_db: ItemDB, p_ch
 	slime_error = ""
 	bat_error = ""
 	ledger_error = ""
+	note_error = ""
 	tool_error = ""
 	herb_error = ""
 	marker_error = ""
@@ -232,6 +247,7 @@ func refresh() -> void:
 	_refresh_quest()
 	_refresh_slime()
 	_refresh_bat()
+	_refresh_note()
 	_refresh_ledger()
 	_refresh_tool()
 	_refresh_herb()
@@ -375,6 +391,63 @@ func _on_bat_pressed() -> void:
 		bat_error = "That did not work. Please try again."
 	else:
 		bat_error = ""
+		quest_changed.emit()
+	refresh()
+
+
+func _refresh_note() -> void:
+	var is_tavi := merchant_id == "floor1_city_merchant"
+	var is_orrin := merchant_id == "floor1_smith"
+	note_label.visible = is_tavi or is_orrin
+	note_button.visible = false
+	if not note_label.visible:
+		return
+	var state := str(quest_flags.get("q03_tavi_note.state", "not_started"))
+	match state:
+		"not_started":
+			if is_tavi:
+				note_label.text = "Delivery: Take my note to Orrin at his workshop for one Healing Draught. If you fall, retrieve it free from my Take list."
+				note_button.text = "Accept note delivery"
+				note_button.visible = true
+				note_button.disabled = false
+			else:
+				note_label.visible = false
+		"active":
+			note_label.text = "Active: Deliver Tavi's note to Orrin at his workshop for one Healing Draught. If you fall, retrieve it free from Tavi's Take list."
+			if is_orrin:
+				note_button.text = "Deliver note"
+				note_button.visible = true
+				note_button.disabled = _note_uid() == 0
+		"completed":
+			note_label.text = "Completed: Tavi's note reached Orrin at his workshop. The reward was one Healing Draught."
+	if not note_error.is_empty():
+		note_label.text = note_error
+
+
+func _note_uid() -> int:
+	if inventory == null:
+		return 0
+	for uid: int in inventory.items_of(character_owner):
+		if inventory.def_id_of(uid) == "q03_tavi_note":
+			return uid
+	return 0
+
+
+func _on_note_pressed() -> void:
+	if inventory == null:
+		return
+	var state := str(quest_flags.get("q03_tavi_note.state", "not_started"))
+	var action := ""
+	if merchant_id == "floor1_city_merchant" and state == "not_started":
+		action = "accept"
+	elif merchant_id == "floor1_smith" and state == "active":
+		action = "hand_in"
+	else:
+		return
+	if not note_commit.is_valid() or not bool(note_commit.call(action, character_owner)):
+		note_error = "That did not work. Please try again."
+	else:
+		note_error = ""
 		quest_changed.emit()
 	refresh()
 
