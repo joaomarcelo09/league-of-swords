@@ -191,6 +191,11 @@ func _init_game() -> void:
 		load_error = "Could not initialize Tavi stock. Please retry: %s" % str(stock_result.get("error", "unknown error"))
 		_show_load_error()
 		return
+	stock_result = save_store.initialize_apothecary_stock(save_slot, world_state)
+	if not stock_result.get("ok", false):
+		load_error = "Could not initialize apothecary stock. Please retry: %s" % str(stock_result.get("error", "unknown error"))
+		_show_load_error()
+		return
 
 	var new_character_created := false
 	if character_state == null and world_state != null:

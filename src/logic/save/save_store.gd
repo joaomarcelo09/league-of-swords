@@ -119,6 +119,29 @@ func initialize_tavi_stock(slot: String, world_state: WorldState) -> Dictionary:
 	return result
 
 
+func initialize_apothecary_stock(slot: String, world_state: WorldState) -> Dictionary:
+	if world_state == null or world_state.inventory == null or world_state.inventory.item_db == null:
+		return {"ok": false, "error": "Cannot initialize apothecary stock", "value": null}
+	if world_state.flags.get("floor1_apothecary_stock_initialized", false) == true:
+		return {"ok": true, "error": "", "value": null}
+	var db := world_state.inventory.item_db
+	if not db.has_item("healing_draught"):
+		return {"ok": false, "error": "Apothecary stock definition is missing", "value": null}
+	var snapshot := WorldState.from_dict(world_state.to_dict(), db)
+	if snapshot == null:
+		return {"ok": false, "error": "Cannot validate world for apothecary stock", "value": null}
+	for _i in range(2):
+		if snapshot.inventory.create("healing_draught", "merchant:floor1_apothecary") < 0:
+			return {"ok": false, "error": "Cannot create apothecary stock", "value": null}
+	snapshot.flags["floor1_apothecary_stock_initialized"] = true
+	var result := save_world(slot, snapshot)
+	if not result.get("ok", false):
+		return result
+	world_state.inventory.restore(snapshot.inventory.to_dict())
+	world_state.flags = snapshot.flags.duplicate(true)
+	return result
+
+
 func load_world(slot: String, p_item_db: ItemDB = null) -> Dictionary:
 	if not is_valid_name(slot):
 		return {

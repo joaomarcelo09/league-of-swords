@@ -184,6 +184,74 @@ func test_tavi_stock_invalid_world_is_unchanged() -> void:
 	assert_false(FileAccess.file_exists(_store.get_world_file_path("slot_1")))
 
 
+func test_apothecary_stock_old_world_take_use_death_and_resume() -> void:
+	var world := WorldState.new()
+	world.inventory = Inventory.new(_item_db)
+	var recovered := world.inventory.create("ruin_sword", "merchant:floor1_apothecary")
+	var other := world.inventory.create("iron_sword", "merchant:floor1_city_merchant")
+	world.flags["diamond_quest"] = "seeking"
+	assert_true(_store.save_world("slot_1", world).get("ok", false))
+	var loaded: WorldState = _store.load_world("slot_1").get("value")
+	assert_true(_store.initialize_apothecary_stock("slot_1", loaded).get("ok", false))
+	var stock := loaded.get_stock("floor1_apothecary")
+	assert_eq(stock.size(), 3)
+	assert_eq(stock[0], recovered)
+	var stats := Stats.new(100.0, 10.0, 0.0, 1.0, 1.0, 0.0)
+	var player := Entity.new(1, "player", Vector2.ZERO, 4.0, 40.0, stats)
+	for uid: int in [stock[1], stock[2]]:
+		assert_eq(loaded.inventory.def_id_of(uid), "healing_draught")
+		assert_true(MerchantPanel.take_item(loaded.inventory, "floor1_apothecary", uid, "character:1"))
+		assert_true(loaded.inventory.use(uid, player))
+	assert_eq(player.hp, 100.0)
+	var death_item := loaded.inventory.create("iron_sword", "character:1")
+	var character := CharacterState.new()
+	character.id = "1"
+	character.name = "Hero"
+	assert_true(Lifecycle.on_player_death(loaded, character, "trap", "2026-11-10", null, "", "floor1_apothecary").get("ok", false))
+	assert_true(_store.save_world("slot_1", loaded).get("ok", false))
+	loaded = _store.load_world("slot_1").get("value")
+	assert_true(_store.initialize_apothecary_stock("slot_1", loaded).get("ok", false))
+	assert_eq(loaded.get_stock("floor1_apothecary"), [recovered, death_item])
+	assert_eq(loaded.get_stock("floor1_city_merchant"), [other])
+	assert_eq(loaded.flags.get("diamond_quest"), "seeking")
+	for uid: int in [stock[1], stock[2]]:
+		assert_true(loaded.inventory.is_consumed(uid))
+
+
+func test_apothecary_stock_failed_save_retry_and_empty_stock() -> void:
+	var store := FailingStockStore.new(TEST_ROOT, _item_db)
+	var world := WorldState.new()
+	world.inventory = Inventory.new(_item_db)
+	assert_true(store.save_world("slot_1", world).get("ok", false))
+	var before := world.to_dict()
+	store.fail_write = true
+	assert_false(store.initialize_apothecary_stock("slot_1", world).get("ok", false))
+	assert_eq(world.to_dict(), before)
+	var durable: WorldState = store.load_world("slot_1").get("value")
+	assert_eq(durable.to_dict(), before)
+	store.fail_write = false
+	assert_true(store.initialize_apothecary_stock("slot_1", world).get("ok", false))
+	var stock := world.get_stock("floor1_apothecary")
+	assert_eq(stock.size(), 2)
+	for uid: int in stock:
+		assert_true(MerchantPanel.take_item(world.inventory, "floor1_apothecary", uid, "character:1"))
+	assert_true(store.save_world("slot_1", world).get("ok", false))
+	world = store.load_world("slot_1").get("value")
+	assert_true(store.initialize_apothecary_stock("slot_1", world).get("ok", false))
+	assert_eq(world.get_stock("floor1_apothecary"), [])
+	assert_eq(world.inventory.items_of("character:1"), stock)
+
+
+func test_apothecary_stock_invalid_world_is_unchanged() -> void:
+	var world := WorldState.new()
+	world.inventory = Inventory.new(_item_db)
+	world.version = 2
+	var before := world.to_dict()
+	assert_false(_store.initialize_apothecary_stock("slot_1", world).get("ok", false))
+	assert_eq(world.to_dict(), before)
+	assert_false(FileAccess.file_exists(_store.get_world_file_path("slot_1")))
+
+
 func test_world_round_trip_equals() -> void:
 	var world := WorldState.new()
 	world.seed = 4242
