@@ -166,8 +166,7 @@ func test_guardian_uses_original_complete_directional_art() -> void:
 	assert_eq(str(layers.get("body", "")), SHEET_DIR + "ruin_guardian/body.png")
 	var layout := CharacterAppearance.load_json(EntityView.layout_path_for("ruin_guardian"))
 	assert_eq(CharacterAppearance.frame_size(layout), Vector2i(96, 96))
-	var images: Dictionary = CharacterAppearance.build_images(appearance, layout).get("layers", {})
-	var sheet: Image = images.get("body", null)
+	var sheet: Image = CharacterAppearance.load_image(str(layers.get("body", "")))
 	assert_not_null(sheet)
 	if sheet == null:
 		return
@@ -192,3 +191,14 @@ func test_guardian_uses_original_complete_directional_art() -> void:
 				assert_false(_has_art(frame.get_region(Rect2i(0, 95, 96, 1))), "bottom edge clear")
 				assert_false(_has_art(frame.get_region(Rect2i(0, 0, 1, 96))), "left edge clear")
 				assert_false(_has_art(frame.get_region(Rect2i(95, 0, 1, 96))), "right edge clear")
+	var idle_rows: Dictionary = animations["idle"]["rows"]
+	var slash_rows: Dictionary = animations["slash"]["rows"]
+	for direction: String in ["up", "left", "down", "right"]:
+		var idle := sheet.get_region(Rect2i(0, int(idle_rows[direction]) * 96, 96, 96))
+		var strike := sheet.get_region(Rect2i(3 * 96, int(slash_rows[direction]) * 96, 96, 96))
+		var extended_pixels := 0
+		for y: int in 96:
+			for x: int in 96:
+				if idle.get_pixel(x, y).a == 0.0 and strike.get_pixel(x, y).a > 0.0:
+					extended_pixels += 1
+		assert_gt(extended_pixels, 60, "%s strike extends beyond idle" % direction)

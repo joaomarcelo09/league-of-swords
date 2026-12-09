@@ -4,14 +4,15 @@ const APPEARANCES_PATH: String = "res://data/appearances.json"
 const ARENA_MAP: String = "res://data/zones/floor1/test_arena.map"
 const ARENA_JSON: String = "res://data/zones/floor1/test_arena.json"
 const TILE_PX: int = 32
-const CAMERA_ZOOM: float = 1.25
-const CAMERA_TILE: Vector2 = Vector2(11.0, 13.0)
+const CAMERA_ZOOM: float = 0.64
+const CAMERA_TILE: Vector2 = Vector2(18.0, 16.0)
+const FLOOR_SIZE: Vector2i = Vector2i(38, 34)
 
 const ENEMY_IDS: Array[String] = ["ash_stalker", "bog_slime", "cinder_bat", "ruin_guardian", "thornback_warden", "thornback_warden"]
 const ROW_WEAPON_LAYERS: Array[String] = ["", "", "", "", "", "weapon_phase2"]
 const ROW_LABEL_SUFFIXES: Array[String] = ["", "", "", "", "  (phase 1)", "  (phase 2)"]
-const ROW_TILES: Array[float] = [3.8, 7.0, 10.2, 13.4, 16.6, 19.8]
-const COLUMN_TILES: Array[float] = [3.0, 6.2, 9.4, 12.6, 15.8, 19.0]
+const ROW_TILES: Array[float] = [5.0, 10.0, 15.0, 20.0, 25.0, 30.0]
+const COLUMN_TILES: Array[float] = [7.0, 12.3, 17.6, 22.9, 28.2, 33.5]
 const COLUMN_ANIMS: Array[String] = ["idle", "walk", "slash", "scream", "hurt", "death"]
 ## Representative frame of each column (death holds its last frame).
 const COLUMN_FRAMES: Array[int] = [0, 4, 3, 3, 3, 5]
@@ -57,6 +58,11 @@ func _build_floor() -> void:
 	zone_view.name = "Arena"
 	zone_view.setup(_registry)
 	zone_view.build(zone)
+	zone_view.decor_layer.clear()
+	for y in FLOOR_SIZE.y:
+		for x in FLOOR_SIZE.x:
+			var tile := Vector2i(x, y)
+			zone_view.set_cell(tile, ZoneView.ATLAS_SOURCE_ID, zone_view.tileset.coords_for("floor", tile))
 	add_child(zone_view)
 
 
@@ -123,7 +129,7 @@ func _add_labels() -> void:
 		_add_label(layer, COLUMN_ANIMS[col_idx], Vector2(_column_screen_x(col_idx) - 26, 40), 18)
 	for row_idx in ENEMY_IDS.size():
 		var display_name := str(_registry.get_entry("enemies", ENEMY_IDS[row_idx]).get("name", ENEMY_IDS[row_idx]))
-		_add_label(layer, display_name + ROW_LABEL_SUFFIXES[row_idx], Vector2(36, _row_screen_y(ROW_TILES[row_idx]) - 16), 18)
+		_add_label(layer, display_name + ROW_LABEL_SUFFIXES[row_idx], Vector2(20, _row_screen_y(ROW_TILES[row_idx]) - 36), 18)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
