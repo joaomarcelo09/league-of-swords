@@ -184,6 +184,32 @@ func test_move_commands_drive_facing_and_return_to_idle() -> void:
 		assert_eq(sprite.current_dir, "up")
 
 
+func test_ground_click_shows_fading_effect_before_sim_tick() -> void:
+	var map := "#####\n#...#\n#...#\n#####"
+	var legend := {"entry": [1, 1], "legend": {"#": {"walkable": false}, ".": {"walkable": true}}}
+	var sim := WorldSim.new(Zone.load_from_strings(map, legend), null)
+	var player := sim.spawn("player", Vector2i(1, 1), 4.0, 100.0)
+	var main: MainView = autofree(MainView.new())
+	main.zone_view = autofree(ZoneView.new())
+	main.vfx_layer = autofree(VfxLayer.new())
+	var input: PlayerInput = autofree(PlayerInput.new(player.id, sim))
+	input.ground_move_requested.connect(main._on_ground_move_requested)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	var target := Vector2(2.25, 1.5)
+	var start := player.pos
+	input.handle_input(click, target)
+	assert_eq(sim.tick_count, 0)
+	assert_eq(player.pos, start)
+	assert_eq(main.vfx_layer.get_child_count(), 1)
+	var fx: VfxLayer.VfxEffect = main.vfx_layer.get_child(0)
+	assert_eq(fx.position, main.zone_view.entity_to_world(target))
+	assert_eq(fx.kind, VfxLayer.KIND_CIRCLE)
+	assert_false(fx.advance(0.1))
+	assert_true(fx.advance(0.21))
+
+
 func test_first_view_sync_after_ground_click_shows_movement() -> void:
 	var map := "#####\n#...#\n#...#\n#####"
 	var legend := {"entry": [1, 1], "legend": {"#": {"walkable": false}, ".": {"walkable": true}}}

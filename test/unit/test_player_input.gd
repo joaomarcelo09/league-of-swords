@@ -36,6 +36,31 @@ func test_right_click_on_ground_emits_move_to() -> void:
 	assert_eq((cmd_tile as Commands.MoveTo).target, Vector2i(2, 1))
 
 
+func test_ground_move_acknowledgement_only_for_fresh_valid_clicks() -> void:
+	var input: PlayerInput = autofree(PlayerInput.new(_player.id, _sim, null, _registry))
+	var positions: Array[Vector2] = []
+	input.ground_move_requested.connect(func(pos: Vector2) -> void: positions.append(pos))
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	var target := Vector2(2.25, 1.5)
+	var start := _player.pos
+	assert_true(input.handle_input(click, target) is Commands.MoveTo)
+	assert_eq(positions, [target])
+	assert_eq(_player.pos, start)
+	input.handle_process(input.move_repeat_s, target)
+	assert_eq(positions.size(), 1)
+	input.handle_input(click, Vector2(0.5, 0.5))
+	input.handle_input(click, start)
+	var enemy := _sim.spawn("enemy", Vector2i(3, 1), 2.0)
+	input.handle_input(click, enemy.pos)
+	_player.command = Commands.dash(_player.id, Vector2.RIGHT)
+	input.handle_input(click, target)
+	_player.dead = true
+	input.handle_input(click, target)
+	assert_eq(positions.size(), 1)
+
+
 func test_ground_click_moves_on_next_tick_at_each_accumulator_phase() -> void:
 	for phase: float in [0.0, 0.25, 0.75, 0.99]:
 		var sim := WorldSim.new(_zone, _registry)
