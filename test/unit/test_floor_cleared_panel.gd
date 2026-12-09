@@ -21,6 +21,27 @@ func test_show_and_dismiss() -> void:
 	assert_false(panel.visible, "Continue hides the panel")
 
 
+func test_presentation_has_centered_hierarchy_and_preserves_content() -> void:
+	var panel := FloorClearedPanel.new()
+	add_child_autofree(panel)
+	panel.place_center(Vector2(1280, 720))
+	panel.show_for_event(EVENT, "floor1")
+	assert_eq(panel.size, Vector2(FloorClearedPanel.PANEL_WIDTH, FloorClearedPanel.PANEL_HEIGHT))
+	assert_eq(panel.position, (Vector2(1280, 720) - panel.size) / 2.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq(panel.size, Vector2(FloorClearedPanel.PANEL_WIDTH, FloorClearedPanel.PANEL_HEIGHT))
+	assert_eq(panel.position, (Vector2(1280, 720) - panel.size) / 2.0)
+	assert_eq(panel.message_label.text, "Floor 1 cleared")
+	assert_eq(panel.body_label.text, "more floors coming")
+	assert_gt(panel.message_label.get_theme_font_size("font_size"), panel.body_label.get_theme_font_size("font_size"))
+	assert_eq(panel.message_label.horizontal_alignment, HORIZONTAL_ALIGNMENT_CENTER)
+	assert_eq(panel.body_label.horizontal_alignment, HORIZONTAL_ALIGNMENT_CENTER)
+	assert_eq(panel.continue_button.text, "Continue")
+	panel.show_for_event({"to_zone": "town"}, "")
+	assert_eq(panel.get_message(), "Floor cleared, more floors coming")
+
+
 func test_floor_number_resolution() -> void:
 	assert_eq(FloorClearedPanel.floor_number_for(EVENT, "floor3"), 3, "zone id wins")
 	assert_eq(FloorClearedPanel.floor_number_for(EVENT, ""), 1, "to_zone floor2 -> cleared floor 1")

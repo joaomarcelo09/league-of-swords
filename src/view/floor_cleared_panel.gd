@@ -5,14 +5,15 @@ extends PanelContainer
 
 const PANEL_WIDTH: float = 380.0
 const PANEL_HEIGHT: float = 140.0
-const TITLE_FONT_SIZE: int = 20
-const BODY_FONT_SIZE: int = 13
-const BG_COLOR := Color(0.08, 0.1, 0.14, 0.94)
-const BORDER_COLOR := Color(0.75, 0.62, 0.3, 0.95)
-const TITLE_COLOR := Color(1.0, 0.88, 0.55, 1.0)
-const BODY_COLOR := Color(0.88, 0.92, 1.0, 1.0)
+const TITLE_FONT_SIZE: int = 24
+const BODY_FONT_SIZE: int = 16
+const BG_COLOR := Color(0.12, 0.09, 0.08, 0.98)
+const BORDER_COLOR := Color(0.67, 0.48, 0.28, 1.0)
+const TITLE_COLOR := Color(1.0, 0.88, 0.65, 1.0)
+const BODY_COLOR := Color(0.91, 0.84, 0.75, 1.0)
 
 var message_label: Label = null
+var body_label: Label = null
 var continue_button: Button = null
 
 
@@ -32,19 +33,25 @@ func _init() -> void:
 	var vbox := VBoxContainer.new()
 	vbox.name = "VBox"
 	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	vbox.add_theme_constant_override("separation", 12)
+	vbox.add_theme_constant_override("separation", 8)
 	add_child(vbox)
 
 	message_label = Label.new()
 	message_label.name = "MessageLabel"
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	message_label.add_theme_font_size_override("font_size", TITLE_FONT_SIZE)
 	message_label.add_theme_color_override("font_color", TITLE_COLOR)
 	message_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.9))
 	message_label.add_theme_constant_override("shadow_offset_x", 1)
 	message_label.add_theme_constant_override("shadow_offset_y", 1)
 	vbox.add_child(message_label)
+
+	body_label = Label.new()
+	body_label.name = "BodyLabel"
+	body_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	body_label.add_theme_color_override("font_color", BODY_COLOR)
+	vbox.add_child(body_label)
 
 	var btn_center := CenterContainer.new()
 	btn_center.name = "ButtonCenter"
@@ -56,6 +63,17 @@ func _init() -> void:
 	continue_button.custom_minimum_size = Vector2(120.0, 30.0)
 	continue_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
 	continue_button.add_theme_color_override("font_color", BODY_COLOR)
+	continue_button.add_theme_color_override("font_hover_color", TITLE_COLOR)
+	var button_style := StyleBoxFlat.new()
+	button_style.bg_color = Color(0.22, 0.16, 0.12, 1.0)
+	button_style.border_color = BORDER_COLOR
+	button_style.set_border_width_all(1)
+	button_style.set_corner_radius_all(3)
+	continue_button.add_theme_stylebox_override("normal", button_style)
+	var hover_style := button_style.duplicate() as StyleBoxFlat
+	hover_style.bg_color = Color(0.32, 0.23, 0.16, 1.0)
+	continue_button.add_theme_stylebox_override("hover", hover_style)
+	continue_button.add_theme_stylebox_override("pressed", hover_style)
 	continue_button.pressed.connect(dismiss)
 	btn_center.add_child(continue_button)
 
@@ -69,7 +87,9 @@ func place_center(viewport_size: Vector2) -> void:
 
 ## Shows the panel for a floor_cleared event ({to_zone, label, tile}) on zone p_zone_id.
 func show_for_event(event: Dictionary, p_zone_id: String = "") -> void:
-	message_label.text = message_for(floor_number_for(event, p_zone_id))
+	var parts := message_for(floor_number_for(event, p_zone_id)).split(", ", true, 1)
+	message_label.text = parts[0]
+	body_label.text = parts[1]
 	visible = true
 
 
@@ -82,7 +102,9 @@ func is_shown() -> bool:
 
 
 func get_message() -> String:
-	return message_label.text
+	if message_label.text.is_empty():
+		return ""
+	return message_label.text + ", " + body_label.text
 
 
 ## Pure: panel text for a cleared floor number (<= 0 = unknown floor).
