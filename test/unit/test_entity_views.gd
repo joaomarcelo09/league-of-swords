@@ -184,6 +184,77 @@ func test_telegraph_follows_batched_simulation_ticks_through_activation() -> voi
 	assert_lt(player.hp, 100.0)
 
 
+func test_guardian_windup_tracks_telegraph_until_impact() -> void:
+	var sim := WorldSim.new(_zone, _registry)
+	var guardian := sim.spawn_enemy("ruin_guardian", Vector2i(2, 2))
+	var player := sim.spawn("player", Vector2i(3, 2), 0.0, 100.0)
+	var layer := EntityLayer.new()
+	autofree(layer)
+	layer.setup_world(sim, _zone_view, _registry)
+	var view := layer.get_entity_view(guardian.id)
+	var cfg: Dictionary = _registry.get_entry("enemies", "ruin_guardian")
+	var ticks := int(round(float(cfg["windup_s"]) / sim.tick_length))
+	var attack: Dictionary = cfg["attack"]
+	EnemyAI._start_windup(sim, guardian, player, attack, float(cfg["windup_s"]), ticks)
+	layer.sync()
+	var telegraphs: Array[TelegraphView] = layer.get_telegraph_views()
+	var telegraph: TelegraphView = telegraphs[0]
+	var material := view.sprite.get_layer_sprite("body").material as ShaderMaterial
+	assert_eq(view.sprite.current_anim, "windup")
+	assert_eq(view.sprite.current_frame, 0)
+	assert_almost_eq(telegraph.progress, 0.0, 0.001)
+	var early_charge: float = material.get_shader_parameter("charge")
+
+	sim.step(sim.tick_length * float(ticks - 1))
+	layer.sync()
+	assert_eq(guardian.state, "windup")
+	assert_eq(view.sprite.current_frame, 2)
+	assert_gt(float(material.get_shader_parameter("charge")), early_charge)
+	assert_almost_eq(telegraph.progress, float(ticks - 1) / float(ticks), 0.001)
+	assert_eq(player.hp, 100.0)
+
+	sim.step(sim.tick_length)
+	layer.sync()
+	assert_eq(guardian.state, "active")
+	assert_ne(view.sprite.current_anim, "windup")
+	assert_eq(float(material.get_shader_parameter("charge")), 0.0)
+	assert_true(telegraph.is_queued_for_deletion())
+	assert_lt(player.hp, 100.0)
+
+
+func test_guardian_windup_clears_on_interruption_and_death() -> void:
+	var sim := WorldSim.new(_zone, _registry)
+	var guardian := sim.spawn_enemy("ruin_guardian", Vector2i(2, 2))
+	var player := sim.spawn("player", Vector2i(3, 2), 0.0, 100.0)
+	var layer := EntityLayer.new()
+	autofree(layer)
+	layer.setup_world(sim, _zone_view, _registry)
+	var view := layer.get_entity_view(guardian.id)
+	var cfg: Dictionary = _registry.get_entry("enemies", "ruin_guardian")
+	var ticks := int(round(float(cfg["windup_s"]) / sim.tick_length))
+	var attack: Dictionary = cfg["attack"]
+	EnemyAI._start_windup(sim, guardian, player, attack, float(cfg["windup_s"]), ticks)
+	layer.sync()
+	var material := view.sprite.get_layer_sprite("body").material as ShaderMaterial
+	assert_eq(view.sprite.current_anim, "windup")
+	sim.submit(Commands.move_to(guardian.id, Vector2i(2, 6)))
+	sim.step(sim.tick_length)
+	layer.sync()
+	assert_eq(guardian.state, "idle")
+	assert_ne(view.sprite.current_anim, "windup")
+	assert_eq(float(material.get_shader_parameter("charge")), 0.0)
+
+	guardian.command = null
+	EnemyAI._start_windup(sim, guardian, player, attack, float(cfg["windup_s"]), ticks)
+	layer.sync()
+	assert_eq(view.sprite.current_anim, "windup")
+	sim.apply_damage(player.id, guardian, 9999.0)
+	layer.sync()
+	assert_true(guardian.dead)
+	assert_eq(view.sprite.current_anim, "death")
+	assert_eq(float(material.get_shader_parameter("charge")), 0.0)
+
+
 func test_telegraph_consumed_after_activation_is_immediately_removed() -> void:
 	var sim := WorldSim.new(_zone, _registry)
 	var layer := EntityLayer.new()
