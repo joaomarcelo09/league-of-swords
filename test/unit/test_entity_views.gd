@@ -216,10 +216,15 @@ func test_guardian_windup_tracks_telegraph_until_impact() -> void:
 	sim.step(sim.tick_length)
 	layer.sync()
 	assert_eq(guardian.state, "active")
-	assert_ne(view.sprite.current_anim, "windup")
+	assert_eq(view.sprite.current_anim, "slash")
+	assert_eq(view.sprite.current_dir, "right")
+	assert_gt(view.sprite.speed_scale, 0.0)
 	assert_eq(float(material.get_shader_parameter("charge")), 0.0)
 	assert_true(telegraph.is_queued_for_deletion())
 	assert_lt(player.hp, 100.0)
+	layer.sync()
+	assert_eq(view.sprite.current_anim, "slash")
+	assert_eq(view.sprite.current_dir, "right")
 
 
 func test_guardian_windup_clears_on_interruption_and_death() -> void:
@@ -243,6 +248,8 @@ func test_guardian_windup_clears_on_interruption_and_death() -> void:
 	assert_eq(guardian.state, "idle")
 	assert_ne(view.sprite.current_anim, "windup")
 	assert_eq(float(material.get_shader_parameter("charge")), 0.0)
+	layer.sync()
+	assert_ne(view.sprite.current_anim, "slash")
 
 	guardian.command = null
 	EnemyAI._start_windup(sim, guardian, player, attack, float(cfg["windup_s"]), ticks)
@@ -253,6 +260,28 @@ func test_guardian_windup_clears_on_interruption_and_death() -> void:
 	assert_true(guardian.dead)
 	assert_eq(view.sprite.current_anim, "death")
 	assert_eq(float(material.get_shader_parameter("charge")), 0.0)
+	layer.sync()
+	assert_eq(view.sprite.current_anim, "death")
+
+
+func test_guardian_attack_starts_when_windup_and_impact_are_batched() -> void:
+	var sim := WorldSim.new(_zone, _registry)
+	var guardian := sim.spawn_enemy("ruin_guardian", Vector2i(2, 2))
+	var player := sim.spawn("player", Vector2i(1, 2), 0.0, 100.0)
+	var layer := EntityLayer.new()
+	autofree(layer)
+	layer.setup_world(sim, _zone_view, _registry)
+	var view := layer.get_entity_view(guardian.id)
+	var cfg: Dictionary = _registry.get_entry("enemies", "ruin_guardian")
+	var ticks := int(round(float(cfg["windup_s"]) / sim.tick_length))
+	var attack: Dictionary = cfg["attack"]
+	EnemyAI._start_windup(sim, guardian, player, attack, float(cfg["windup_s"]), ticks)
+	sim.step(sim.tick_length * float(ticks))
+	layer.sync()
+	assert_eq(guardian.state, "active")
+	assert_eq(view.sprite.current_anim, "slash")
+	assert_eq(view.sprite.current_dir, "left")
+	assert_lt(player.hp, 100.0)
 
 
 func test_telegraph_consumed_after_activation_is_immediately_removed() -> void:

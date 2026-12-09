@@ -170,13 +170,16 @@ func sync(lerp_weight: float = 1.0) -> void:
 	if sprite != null:
 		var attack_dir: Variant = _pending_attack_dir
 		var attack_s := _pending_attack_seconds
-		_pending_attack_dir = null
-		_pending_attack_seconds = 0.0
 		if entity.enemy_type_id == "ruin_guardian" and entity.state == "windup" and not entity.dead:
 			animator.update_guardian_windup(sprite, entity.pos, entity.locked_dir, now_tick, entity.state_end_tick, _guardian_windup_ticks)
 		else:
 			if entity.enemy_type_id == "ruin_guardian":
-				attack_dir = null
+				if entity.state == "active" and not entity.dead:
+					attack_s = float(entity.state_end_tick - now_tick) * tick_length
+				else:
+					attack_dir = null
+			_pending_attack_dir = null
+			_pending_attack_seconds = 0.0
 			animator.update(sprite, entity.pos, entity.dead, attack_dir, now_tick, attack_s, entity.state == "scream")
 
 	queue_redraw()
