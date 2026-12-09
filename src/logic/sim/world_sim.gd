@@ -773,7 +773,7 @@ func _apply_command(entity: Entity, cmd: Commands.Command) -> void:
 		return
 	if not entity.swing_phase.is_empty() and entity.command is Commands.AttackTarget and cmd is Commands.AttackTarget and cmd.target_id == entity.command.target_id:
 		return
-	if not entity.swing_phase.is_empty() and not (cmd is Commands.MoveTo or cmd is Commands.AttackTarget):
+	if not entity.swing_phase.is_empty() and not (cmd is Commands.MoveTo or cmd is Commands.AttackTarget or cmd is Commands.CastSkill or cmd is Commands.Dash):
 		return
 	var old_command := entity.command
 	var old_path := entity.path.duplicate()
@@ -1375,7 +1375,7 @@ func _begin_cast_skill(entity: Entity, cmd: Commands.CastSkill) -> bool:
 		})
 		return false
 
-	if entity.command is Commands.CastSkill or entity.command is Commands.Dash:
+	if entity.command is Commands.CastSkill or entity.command is Commands.Dash or not entity.swing_phase.is_empty():
 		return false
 	entity.path.clear()
 	entity.path_index = 0
@@ -1442,7 +1442,7 @@ func _begin_dash(entity: Entity, cmd: Commands.Dash) -> bool:
 		})
 		return false
 
-	if entity.command is Commands.CastSkill or entity.command is Commands.Dash:
+	if entity.command is Commands.CastSkill or entity.command is Commands.Dash or not entity.swing_phase.is_empty():
 		return false
 	var dash_dict: Dictionary = dash_data as Dictionary
 	var distance_tiles: float = float(dash_dict.get("distance_tiles", 0.0))

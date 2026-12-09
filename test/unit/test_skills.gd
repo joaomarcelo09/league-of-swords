@@ -734,3 +734,80 @@ func test_each_skill_rejects_cooldown_and_accepts_at_expiry() -> void:
 			if event.get("type") == "skill_cast":
 				casts += 1
 		assert_eq(casts, 1, key)
+
+
+func test_skill_and_dash_retries_during_swing_preserve_attack() -> void:
+	for phase: String in ["attacking", "recovering"]:
+		for scenario: String in ["skill_cooldown", "skill_aim", "skill_ready", "dash_cooldown", "dash_aim", "dash_ready"]:
+			var sim := WorldSim.new(_zone, _registry)
+			sim._swing_strike_s = 0.3
+			sim._swing_attack_s = 1.0
+			sim._swing_recovery_s = 1.0
+			var player_stats := Stats.new(100.0, 10.0, 0.0, 1.5, 1.0, 5.0)
+			var enemy_stats := Stats.new(500.0, 0.0, 0.0, 1.0, 1.0, 0.0)
+			var player := sim.spawn("player", Vector2i(1, 1), 4.0, 100.0, player_stats)
+			var enemy := sim.spawn("enemy", Vector2i(2, 1), 0.0, 500.0, enemy_stats)
+			player.hp = 50.0
+			if scenario == "skill_cooldown":
+				player.skill_ready_ticks["R"] = 1000.0
+			if scenario == "dash_cooldown":
+				player.dash_ready_tick = 1000.0
+			sim.submit(Commands.attack_target(player.id, enemy.id))
+			sim.step(sim.tick_length)
+			var swing_id := player.swing_id
+			var attack := player.command
+			var strikes := 0
+			var events: Array[Dictionary] = sim.drain_events()
+			if phase == "recovering":
+				for i in range(40):
+					if player.swing_phase == "recovering":
+						break
+					sim.step(sim.tick_length)
+					events.append_array(sim.drain_events())
+			assert_eq(player.swing_phase, phase, scenario)
+			var enemy_hp := enemy.hp
+			var position := player.pos
+			if scenario.begins_with("skill"):
+				var aim := player.pos if scenario == "skill_aim" else enemy.pos
+				sim.submit(Commands.cast_skill(player.id, "R", aim))
+			else:
+				var aim := Vector2.ZERO if scenario == "dash_aim" else Vector2.RIGHT
+				sim.submit(Commands.dash(player.id, aim))
+			sim.step(sim.tick_length)
+			var retry_events: Array[Dictionary] = sim.drain_events()
+			var failures: Array[Dictionary] = []
+			for event: Dictionary in retry_events:
+				if event.get("type") == "cast_failed" or event.get("type") == "dash_failed":
+					failures.append(event)
+				assert_ne(event.get("type"), "skill_cast", scenario)
+				assert_ne(event.get("type"), "dash", scenario)
+			if scenario.ends_with("ready"):
+				assert_eq(failures.size(), 0, scenario)
+			else:
+				assert_eq(failures.size(), 1, scenario)
+				if failures.size() == 1:
+					var reason := "cooldown"
+					if scenario == "skill_aim":
+						reason = "zero_direction"
+					elif scenario == "dash_aim":
+						reason = "invalid_aim"
+					assert_eq(failures[0].get("reason"), reason, scenario)
+					assert_eq(failures[0].get("source"), player.id, scenario)
+			assert_eq(player.command, attack, scenario)
+			assert_eq(player.swing_id, swing_id, scenario)
+			assert_eq(player.pos, position, scenario)
+			assert_eq(player.hp, 50.0, scenario)
+			assert_eq(enemy.hp, enemy_hp, scenario)
+			assert_true(player.buffs.is_empty(), scenario)
+			assert_eq(float(player.skill_ready_ticks.get("R", 0.0)), 1000.0 if scenario == "skill_cooldown" else 0.0, scenario)
+			assert_eq(player.dash_ready_tick, 1000.0 if scenario == "dash_cooldown" else 0.0, scenario)
+			events.append_array(retry_events)
+			while sim.tick_count < 59:
+				sim.step(sim.tick_length)
+				events.append_array(sim.drain_events())
+			for event: Dictionary in events:
+				if event.get("type") == "swing_strike" and event.get("swing_id") == swing_id:
+					strikes += 1
+					assert_true(event.get("hit"), scenario)
+			assert_eq(strikes, 1, scenario)
+			assert_lt(enemy.hp, 500.0, scenario)
