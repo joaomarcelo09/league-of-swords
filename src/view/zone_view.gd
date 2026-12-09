@@ -11,6 +11,8 @@ const ENTRANCE_SOURCE_ID: int = 3
 const ENTRANCE_TEXTURE_PATH: String = "res://assets/tiles/guardian_entrance.svg"
 const ARENA_SOURCE_ID: int = 4
 const ARENA_TEXTURE_PATH: String = "res://assets/tiles/gorvak_arena.svg"
+const SHOP_CUE_SOURCE_ID: int = 5
+const SHOP_CUE_TEXTURE_PATH: String = "res://assets/tiles/shop_cues.svg"
 const RUIN_LAYER_NAMES := ["Foundation", "Shadow", "Stairs", "Walls", "Pillars", "Decoration"]
 
 ## Tileset JSON read on first build unless load_tileset() was called (tests may point
@@ -25,6 +27,7 @@ var current_zone: Zone = null
 ## after (above) the ground; the Entities node is a later sibling of ZoneView in main,
 ## so props stay below entities. Purely visual: walkability is the zone legend's.
 var decor_layer: TileMapLayer = null
+var shop_cue_layer: TileMapLayer = null
 var ruin_layers: Array[TileMapLayer] = []
 var entrance_layer: TileMapLayer = null
 
@@ -70,6 +73,7 @@ func build(zone: Zone) -> void:
 	_ensure_decor_layer()
 	clear()
 	decor_layer.clear()
+	shop_cue_layer.clear()
 	for layer: TileMapLayer in ruin_layers:
 		layer.clear()
 	if entrance_layer != null:
@@ -86,6 +90,11 @@ func build(zone: Zone) -> void:
 			if arena.has_point(t) and zone.is_walkable(t):
 				set_cell(t, ARENA_SOURCE_ID, _arena_tile(t, arena))
 			var decor_id := zone.decor_at(t)
+			if tileset_path == TilesetData.DEFAULT_PATH:
+				if decor_id.begins_with("shop_awning_"):
+					shop_cue_layer.set_cell(t, SHOP_CUE_SOURCE_ID, Vector2i(1, 0))
+				elif decor_id == "shop_parapet_l":
+					shop_cue_layer.set_cell(t, SHOP_CUE_SOURCE_ID, Vector2i.ZERO)
 			if decor_id == "guardian_room_wall":
 				set_cell(t, GUARDIAN_ROOM_SOURCE_ID, Vector2i(2, 0))
 				continue
@@ -156,6 +165,11 @@ func _ensure_decor_layer() -> void:
 		decor_layer.name = DECOR_LAYER_NAME
 		add_child(decor_layer)
 	decor_layer.tile_set = tile_set
+	if shop_cue_layer == null:
+		shop_cue_layer = TileMapLayer.new()
+		shop_cue_layer.name = "ShopCueLayer"
+		decor_layer.add_child(shop_cue_layer)
+	shop_cue_layer.tile_set = tile_set
 
 
 func _ensure_tileset() -> void:
@@ -215,6 +229,12 @@ func _ensure_tileset() -> void:
 	for x in range(4):
 		arena_source.create_tile(Vector2i(x, 0))
 	ts.add_source(arena_source, ARENA_SOURCE_ID)
+	var shop_cue_source := TileSetAtlasSource.new()
+	shop_cue_source.texture = load(SHOP_CUE_TEXTURE_PATH) as Texture2D
+	shop_cue_source.texture_region_size = Vector2i(32, 32)
+	shop_cue_source.create_tile(Vector2i.ZERO)
+	shop_cue_source.create_tile(Vector2i(1, 0))
+	ts.add_source(shop_cue_source, SHOP_CUE_SOURCE_ID)
 	tile_set = ts
 
 
