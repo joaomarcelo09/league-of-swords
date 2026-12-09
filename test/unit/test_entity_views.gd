@@ -75,6 +75,41 @@ func test_hp_bar_ratio_matches_hp_over_max_hp_after_damage() -> void:
 	assert_almost_eq(view.hp_ratio, expected_ratio, 0.001)
 
 
+func test_enemy_hit_flash_restores_on_death_and_respawn() -> void:
+	var sim := WorldSim.new(_zone, _registry)
+	var enemy := sim.spawn_enemy("ash_stalker", Vector2i(4, 10))
+	var layer := EntityLayer.new()
+	add_child_autofree(layer)
+	layer.setup_world(sim, _zone_view, _registry)
+	var view := layer.get_entity_view(enemy.id)
+	var base := view.flash.target.modulate
+	sim.apply_damage(0, enemy, 1.0)
+	layer.sync()
+	assert_true(view.flash.active)
+	assert_gt(view.flash.target.modulate.r, base.r)
+	view.flash.advance(view.flash.duration_s * 0.5)
+	sim.apply_damage(0, enemy, 1.0)
+	layer.sync()
+	assert_almost_eq(view.flash.elapsed, 0.0, 0.0001)
+	sim.apply_damage(0, enemy, 9999.0)
+	layer.sync()
+	assert_true(enemy.dead)
+	assert_false(view.flash.active)
+	assert_eq(view.flash.target.modulate, base)
+	view.notify_hurt(sim.tick_count, sim.tick_length)
+	assert_false(view.flash.active)
+	var respawn := sim.spawn_enemy("ash_stalker", Vector2i(4, 10))
+	layer.sync()
+	var respawn_view := layer.get_entity_view(respawn.id)
+	assert_false(respawn_view.flash.active)
+	assert_eq(respawn_view.flash.target.modulate, base)
+	sim.apply_damage(0, respawn, 1.0)
+	layer.sync()
+	assert_true(respawn_view.flash.active)
+	respawn_view.flash.advance(respawn_view.flash.duration_s)
+	assert_eq(respawn_view.flash.target.modulate, base)
+
+
 func test_telegraph_start_event_creates_telegraph_view_progress_0_to_1_and_frees() -> void:
 	var session := GameSession.new(_zone, _registry)
 	var layer := EntityLayer.new()

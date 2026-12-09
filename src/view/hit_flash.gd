@@ -102,6 +102,10 @@ func _process(delta: float) -> void:
 	advance(delta)
 
 
+func _exit_tree() -> void:
+	stop()
+
+
 func _apply() -> void:
 	if target == null or not is_instance_valid(target):
 		active = false

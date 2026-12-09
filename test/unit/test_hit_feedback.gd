@@ -172,6 +172,36 @@ func test_flash_disabled_without_balance() -> void:
 	assert_eq(target.modulate, Color.WHITE)
 
 
+func test_overlapping_flashes_restart_and_restore_original_modulate() -> void:
+	var target := Node2D.new()
+	add_child_autofree(target)
+	var base := Color(0.6, 0.7, 0.8, 0.5)
+	target.modulate = base
+	var flash := HitFlash.attach(target, target, _registry)
+	flash.trigger()
+	flash.advance(flash.duration_s * 0.5)
+	flash.trigger()
+	assert_almost_eq(flash.strength(), 1.0, 0.0001)
+	flash.advance(flash.duration_s * 0.5)
+	assert_true(flash.active)
+	flash.advance(flash.duration_s * 0.5)
+	assert_eq(target.modulate, base)
+	assert_false(flash.active)
+
+
+func test_interrupted_flash_restores_target_on_removal() -> void:
+	var target := Node2D.new()
+	add_child_autofree(target)
+	target.modulate = Color(0.6, 0.7, 0.8, 0.5)
+	var base := target.modulate
+	var flash := HitFlash.attach(target, target, _registry)
+	flash.trigger()
+	target.remove_child(flash)
+	assert_false(flash.active)
+	assert_eq(target.modulate, base)
+	flash.free()
+
+
 func test_enemy_view_flashes_on_hurt() -> void:
 	var world := _world()
 	var enemy := world.spawn("enemy", Vector2i(3, 3), 1.0, 10.0)
