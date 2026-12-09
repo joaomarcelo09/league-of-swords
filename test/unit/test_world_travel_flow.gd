@@ -505,3 +505,24 @@ func _assert_door_inventory(session: GameSession, expected: Array) -> void:
 	assert_eq(session.inventory.to_dict()["items"].size(), expected.size())
 	assert_eq(session.world.quest_flags.get("diamond_quest"), "seeking")
 	assert_has(session.world.bosses_defeated, "floor1_ruin_guardian")
+
+
+func test_tool_cue_intercepts_only_before_collection() -> void:
+	var session := _make_session(_make_map())
+	session.player.pos = Vector2(72.5, 58.5)
+	session.world.quest_flags["q03_tool.state"] = "active"
+	var input := PlayerInput.new()
+	add_child_autofree(input)
+	input.setup(session.player.id, session.world, null, _registry)
+	watch_signals(input)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	input.handle_input(click, session.player.pos)
+	assert_signal_emitted(input, "tool_interact")
+	var uid := session.inventory.create("q03_tool", "ground:floor1")
+	assert_false(input.tool_available())
+	assert_true(session.inventory.pickup(uid, "character:%d" % session.player.id))
+	assert_false(input.tool_available())
+	assert_true(session.inventory.transfer(uid, "merchant:floor1_city_merchant"))
+	assert_false(input.tool_available())

@@ -57,6 +57,14 @@
     "stats": {"atk": 5.0},
     "effects": {}
   },
+  "q03_tool": {
+    "id": "q03_tool",
+    "name": "Orrin's Tool",
+    "type": "quest",
+    "floor_tier": 1,
+    "stats": {},
+    "effects": {}
+  },
   "q03_ledger": {
     "id": "q03_ledger",
     "name": "Tavi's Ledger",

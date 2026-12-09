@@ -28,6 +28,10 @@ var character_owner: String = ""
 var quest_flags: Dictionary = {}
 var quest_commit: Callable
 var quest_error: String = ""
+var tool_commit: Callable
+var tool_error: String = ""
+var tool_label: Label = null
+var tool_button: Button = null
 var ledger_commit: Callable
 var ledger_error: String = ""
 var ledger_label: Label = null
@@ -89,6 +93,16 @@ func _init() -> void:
 	ledger_button.pressed.connect(_on_ledger_pressed)
 	vbox.add_child(ledger_button)
 
+	tool_label = Label.new()
+	tool_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tool_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	vbox.add_child(tool_label)
+
+	tool_button = Button.new()
+	tool_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	tool_button.pressed.connect(_on_tool_pressed)
+	vbox.add_child(tool_button)
+
 	var scroll := ScrollContainer.new()
 	scroll.name = "Scroll"
 	scroll.custom_minimum_size = Vector2(0.0, LIST_HEIGHT)
@@ -126,6 +140,7 @@ func place_center(viewport_size: Vector2) -> void:
 func open_for(p_npc: Dictionary, p_inventory: Inventory, p_item_db: ItemDB, p_character_owner: String, p_quest_flags: Dictionary = {}) -> void:
 	quest_error = ""
 	ledger_error = ""
+	tool_error = ""
 	npc = p_npc
 	merchant_id = str(p_npc.get("id", ""))
 	inventory = p_inventory
@@ -156,6 +171,7 @@ func get_title() -> String:
 func refresh() -> void:
 	_refresh_quest()
 	_refresh_ledger()
+	_refresh_tool()
 	for child: Node in rows_vbox.get_children():
 		rows_vbox.remove_child(child)
 		child.queue_free()
@@ -264,6 +280,53 @@ func _on_ledger_pressed() -> void:
 		ledger_error = "That did not work. Please try again."
 	else:
 		ledger_error = ""
+		quest_changed.emit()
+	refresh()
+
+
+func _refresh_tool() -> void:
+	var is_orrin := merchant_id == "floor1_smith"
+	tool_label.visible = is_orrin
+	tool_button.visible = is_orrin
+	if not is_orrin:
+		return
+	var state := str(quest_flags.get("q03_tool.state", "not_started"))
+	match state:
+		"not_started":
+			tool_label.text = "Lost tool: Find my tool on the paving south and west of my workshop, near the southern edge of town. Return it for one Healing Draught. If you fall, retrieve it free from Tavi's Take list."
+			tool_button.text = "Accept tool quest"
+			tool_button.disabled = false
+		"active":
+			tool_label.text = "Active: Find my tool on the paving south and west of my workshop, near the southern edge of town and return it for one Healing Draught. If you fall, retrieve it free from Tavi's Take list."
+			tool_button.text = "Return tool"
+			tool_button.disabled = _tool_uid() == 0
+		"completed":
+			tool_label.text = "Completed: Thank you for returning my tool. Your reward was one Healing Draught."
+			tool_button.visible = false
+	if not tool_error.is_empty():
+		tool_label.text = tool_error
+
+
+func _tool_uid() -> int:
+	if inventory == null:
+		return 0
+	for uid: int in inventory.items_of(character_owner):
+		if inventory.def_id_of(uid) == "q03_tool":
+			return uid
+	return 0
+
+
+func _on_tool_pressed() -> void:
+	if merchant_id != "floor1_smith" or inventory == null:
+		return
+	var state := str(quest_flags.get("q03_tool.state", "not_started"))
+	var action := "accept" if state == "not_started" else "hand_in"
+	if state not in ["not_started", "active"]:
+		return
+	if not tool_commit.is_valid() or not bool(tool_commit.call(action, character_owner)):
+		tool_error = "That did not work. Please try again."
+	else:
+		tool_error = ""
 		quest_changed.emit()
 	refresh()
 

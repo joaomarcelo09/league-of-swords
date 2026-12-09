@@ -640,3 +640,28 @@ func test_ledger_death_recovery_keeps_uid() -> void:
 	assert_true(_store.save_world("ledger", loaded).get("ok", false))
 	var resumed: WorldState = _store.load_world("ledger", _item_db).get("value")
 	assert_eq(resumed.inventory.items_of(owner), [ledger])
+
+
+func test_tool_death_recovery_keeps_uid() -> void:
+	var world := WorldState.new()
+	world.inventory = Inventory.new(_item_db)
+	world.flags["q03_tool.state"] = "active"
+	var character := CharacterState.new()
+	character.id = "old"
+	character.name = "Old"
+	var tool := world.inventory.create("q03_tool", "character:old")
+	var stock := world.inventory.create("healing_draught", "merchant:floor1_city_merchant")
+	assert_true(Lifecycle.on_player_death(world, character, "trap", "2026-01-01", _store, "tool").get("ok", false))
+	var loaded: WorldState = _store.load_world("tool", _item_db).get("value")
+	assert_eq(loaded.inventory.owner_of(tool), "merchant:floor1_city_merchant")
+	assert_eq(loaded.get_stock("floor1_city_merchant"), [tool, stock])
+	var created := Lifecycle.new_character(loaded, "Successor", {}, null, _store, "tool")
+	assert_true(created.get("ok", false))
+	var successor: CharacterState = created.get("value")
+	var owner := "character:" + successor.id
+	assert_true(MerchantPanel.take_item(loaded.inventory, "floor1_city_merchant", tool, owner))
+	assert_eq(loaded.inventory.items_of(owner), [tool])
+	assert_eq(loaded.get_stock("floor1_city_merchant"), [stock])
+	assert_true(_store.save_world("tool", loaded).get("ok", false))
+	var resumed: WorldState = _store.load_world("tool", _item_db).get("value")
+	assert_eq(resumed.inventory.items_of(owner), [tool])
