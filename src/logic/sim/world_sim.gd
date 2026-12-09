@@ -705,7 +705,7 @@ func _tick() -> void:
 		var entity: Entity = get_entity(id)
 		if entity == null or entity.dead:
 			_deferred_moves.erase(id)
-		elif not (entity.command is Commands.Dash or entity.command is Commands.CastSkill):
+		elif entity.swing_phase.is_empty() and not (entity.command is Commands.Dash or entity.command is Commands.CastSkill):
 			var move: Commands.MoveTo = _deferred_moves[id]
 			_deferred_moves.erase(id)
 			_apply_command(entity, move)
@@ -744,8 +744,8 @@ func _check_player_exits() -> void:
 
 
 func _apply_command(entity: Entity, cmd: Commands.Command) -> void:
-	if cmd is Commands.MoveTo and (entity.command is Commands.Dash or entity.command is Commands.CastSkill):
-		if can_move_to(entity, cmd):
+	if cmd is Commands.MoveTo and (not entity.swing_phase.is_empty() or entity.command is Commands.Dash or entity.command is Commands.CastSkill):
+		if zone != null and not zone.find_path(entity.tile(), cmd.target).is_empty() and (entity.command is Commands.Dash or can_move_to(entity, cmd)):
 			_deferred_moves[entity.id] = cmd
 		return
 	if entity.command is Commands.Dash:
@@ -789,6 +789,7 @@ func _update_entities() -> void:
 		var entity: Entity = entities[id]
 		if entity.dead:
 			_clear_swing(entity)
+			_deferred_moves.erase(entity.id)
 			continue
 		if not entity.buffs.is_empty():
 			var active_buffs: Array[Dictionary] = []
@@ -800,6 +801,8 @@ func _update_entities() -> void:
 		if not entity.swing_phase.is_empty():
 			_update_swing(entity)
 			if not entity.swing_phase.is_empty():
+				continue
+			if _deferred_moves.has(entity.id):
 				continue
 		# Active command takes priority over AI; when no command is active, EnemyAI drives the entity.
 		if entity.command != null:
@@ -1612,6 +1615,7 @@ func _resolve_cast_skill(entity: Entity, cmd: Commands.CastSkill, skill: Diction
 
 func _handle_entity_death(dead_entity: Entity) -> void:
 	_clear_swing(dead_entity)
+	_deferred_moves.erase(dead_entity.id)
 	if _area_entities.has(dead_entity.id):
 		var slot: Dictionary = _area_entities[dead_entity.id]
 		var timers: Array = spawn_timers[slot["key"]]
