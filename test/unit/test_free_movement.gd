@@ -173,6 +173,50 @@ func test_arrival_at_exact_click_point() -> void:
 	assert_almost_eq(e.pos.y, near.y, 1e-4)
 
 
+func test_point_arrival_is_stable_and_preserves_facing() -> void:
+	var zone := Zone.load_from_strings(OPEN_MAP, LEGEND)
+	var sim := WorldSim.new(zone, _registry)
+	var e := sim.spawn("player", Vector2i(1, 1), _speed)
+	for target: Vector2 in [Vector2(1.6, 1.5), Vector2(8.3, 1.5)]:
+		sim.submit(Commands.move_to_point(e.id, target))
+		for i in range(400):
+			var before := e.pos
+			sim.step(sim.tick_length)
+			assert_lte(e.pos.distance_to(before), e.speed * sim.tick_length + 0.00001)
+			assert_lte(e.pos.x, target.x)
+			if e.command == null:
+				break
+		assert_null(e.command)
+		assert_lte(e.pos.distance_to(target), sim.arrival_epsilon)
+		var arrived := e.pos
+		var facing := e.facing_dir
+		sim.submit(Commands.move_to_point(e.id, arrived))
+		for i in range(10):
+			sim.step(sim.tick_length)
+			assert_eq(e.pos, arrived)
+			assert_eq(e.facing_dir, facing)
+			assert_null(e.command)
+
+
+func test_arrival_does_not_exceed_tick_movement_budget() -> void:
+	var zone := Zone.load_from_strings(OPEN_MAP, LEGEND)
+	var sim := WorldSim.new(zone, _registry)
+	var e := sim.spawn("player", Vector2i(1, 1), _speed)
+	var start := e.pos
+	var distance := e.speed * sim.tick_length + sim.arrival_epsilon * 0.5
+	var target := start + Vector2(distance, 0.0)
+	sim.submit(Commands.move_to_point(e.id, target))
+	sim.step(sim.tick_length)
+	assert_lte(e.pos.distance_to(start), e.speed * sim.tick_length + 0.00001)
+	assert_null(e.command)
+	assert_lte(e.pos.distance_to(target), sim.arrival_epsilon)
+	var arrived := e.pos
+	for i in range(10):
+		sim.step(sim.tick_length)
+		assert_eq(e.pos, arrived)
+		assert_null(e.command)
+
+
 func test_right_click_position_moves_to_exact_point() -> void:
 	var zone := Zone.load_from_strings(OPEN_MAP, LEGEND)
 	var sim := WorldSim.new(zone, _registry)

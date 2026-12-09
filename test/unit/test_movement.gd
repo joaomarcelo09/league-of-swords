@@ -279,6 +279,29 @@ func test_move_to_same_tile_clears_command_immediately() -> void:
 	assert_almost_eq(entity.pos.y, 1.5, 0.001)
 
 
+func test_tile_arrival_stays_still_and_accepts_another_destination() -> void:
+	var sim := WorldSim.new(_zone, _registry)
+	var entity := sim.spawn("player", Vector2i(1, 1), _player_speed)
+	sim.submit(Commands.move_to(entity.id, Vector2i(4, 1)))
+	for i in range(400):
+		sim.step(sim.tick_length)
+		assert_lte(entity.pos.x, 4.5)
+		if entity.command == null:
+			break
+	assert_null(entity.command)
+	assert_lte(entity.pos.distance_to(Vector2(4.5, 1.5)), sim.arrival_epsilon)
+	var arrived := entity.pos
+	var facing := entity.facing_dir
+	for i in range(10):
+		sim.step(sim.tick_length)
+		assert_eq(entity.pos, arrived)
+		assert_eq(entity.facing_dir, facing)
+		assert_null(entity.command)
+	sim.submit(Commands.move_to(entity.id, Vector2i(1, 1)))
+	sim.step(sim.tick_length)
+	assert_lt(entity.pos.x, arrived.x)
+
+
 func test_latest_queued_command_in_same_tick_replaces_earlier() -> void:
 	var sim := WorldSim.new(_zone, _registry)
 	var entity := sim.spawn("player", Vector2i(1, 1), _player_speed)
