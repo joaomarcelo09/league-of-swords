@@ -404,8 +404,30 @@ func test_overlapping_player_npc_and_enemy_keep_input_priority() -> void:
 	click.pressed = true
 	assert_null(input.handle_input(click, _center()))
 	assert_signal_emitted_with_parameters(input, "npc_interact", [NPC_ID])
+	assert_eq(sim._command_queue.size(), 0)
 	input.attack_target_mode = true
 	var command := input.handle_input(click, _center())
 	assert_true(command is Commands.AttackTarget)
 	assert_eq((command as Commands.AttackTarget).target_id, enemy.id)
+	assert_eq(sim._command_queue.size(), 1)
+	assert_null(input.handle_process(0.1, _center()))
+	assert_eq(sim._command_queue.size(), 1)
 	assert_eq(player.pos, _center())
+
+
+func test_out_of_range_overlapping_npc_and_enemy_attacks_enemy() -> void:
+	var sim := _sim()
+	var player := _player(sim, Vector2(1.5, 1.5))
+	var enemy := sim.spawn("enemy", NPC_TILE, 0.0)
+	var input := PlayerInput.new()
+	add_child_autofree(input)
+	input.setup(player.id, sim, null, _registry)
+	watch_signals(input)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	var command := input.handle_input(click, _center())
+	assert_signal_not_emitted(input, "npc_interact")
+	assert_true(command is Commands.AttackTarget)
+	assert_eq((command as Commands.AttackTarget).target_id, enemy.id)
+	assert_eq(sim._command_queue.size(), 1)
