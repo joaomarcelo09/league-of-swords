@@ -1,0 +1,16 @@
+{
+  "legend": {
+    "#": {"type": "wall", "walkable": false, "safe": true},
+    ".": {"type": "town_floor", "walkable": true, "safe": true},
+    "c": {"type": "town_floor", "walkable": false, "safe": true, "decor": "crate"},
+    "b": {"type": "town_floor", "walkable": false, "safe": true, "decor": "barrel"},
+    "m": {"type": "town_floor", "walkable": false, "safe": true, "decor": "watchkeeper_map"},
+    "x": {"type": "town_floor", "walkable": true, "safe": true, "decor": "watchkeeper_exit"}
+  },
+  "entry": [5, 5],
+  "npcs": [
+    {"id": "floor1_watchkeeper", "kind": "merchant", "name": "Watchkeeper Mara", "visual": "town", "tile": [5, 2]}
+  ],
+  "spawns": [],
+  "exits": []
+}

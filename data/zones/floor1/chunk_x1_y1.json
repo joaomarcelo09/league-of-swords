@@ -141,6 +141,12 @@
       "safe": true,
       "decor": "house_b_door"
     },
+    "W": {
+      "type": "town_floor",
+      "walkable": false,
+      "safe": true,
+      "decor": "house_b_wall_watchkeeper"
+    },
     "S": {
       "type": "town_floor",
       "walkable": false,
