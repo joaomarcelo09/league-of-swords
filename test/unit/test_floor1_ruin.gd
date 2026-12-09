@@ -150,6 +150,37 @@ func test_guardian_door_round_trips_and_interior_save_return() -> void:
 		assert_false(session.check_world_travel(session.player.id).get("ok", false))
 
 
+func test_entrance_art_is_grounded_on_the_existing_walkable_door() -> void:
+	var view: ZoneView = autofree(ZoneView.new())
+	var zone := Zone.load_files(DIR + "/chunk_x7_y2.map", DIR + "/chunk_x7_y2.json")
+	var entrance := Vector2i(15, 14)
+	var entrance_cells: Array[Vector2i] = [entrance]
+	view.build(zone)
+	assert_eq(zone.decor_at(entrance), "guardian_hole")
+	assert_true(zone.is_walkable(entrance))
+	var door: Dictionary = chunked.map.transition_at(CHUNK, entrance)
+	assert_eq(door.get("id"), "guardian_hole")
+	assert_eq(door.get("to_zone"), "guardian_room")
+	assert_eq(door.get("to_tile"), Vector2i(10, 13))
+	assert_eq(door.get("return_tile"), Vector2i(10, 14))
+	assert_eq(door.get("return_chunk"), CHUNK)
+	assert_eq(door.get("return_to_tile"), Vector2i(15, 16))
+	assert_eq(view.entrance_layer.get_used_cells(), entrance_cells)
+	assert_eq(view.entrance_layer.get_cell_source_id(entrance), ZoneView.ENTRANCE_SOURCE_ID)
+	assert_eq(view.entrance_layer.get_cell_atlas_coords(entrance), Vector2i.ZERO)
+	assert_gt(view.entrance_layer.get_index(), view.ruin_layers.back().get_index())
+	var source := view.tile_set.get_source(ZoneView.ENTRANCE_SOURCE_ID) as TileSetAtlasSource
+	assert_eq(source.texture.get_size(), Vector2(32, 32))
+	var image := source.texture.get_image()
+	assert_eq(image.get_pixel(0, 0).a, 0.0)
+	assert_eq(image.get_pixel(16, 16).a, 1.0)
+	assert_ne(image.get_pixel(16, 16), image.get_pixel(7, 7))
+	view.build(_load_room("guardian_room"))
+	assert_true(view.entrance_layer.get_used_cells().is_empty())
+	view.build(zone)
+	assert_eq(view.entrance_layer.get_used_cells(), entrance_cells)
+
+
 func test_ruin_visual_layers_align_and_clear_on_reload() -> void:
 	var view: ZoneView = autofree(ZoneView.new())
 	var zone := Zone.load_files(DIR + "/chunk_x7_y2.map", DIR + "/chunk_x7_y2.json")
@@ -178,7 +209,7 @@ func test_ruin_visual_layers_align_and_clear_on_reload() -> void:
 	for layer: TileMapLayer in view.ruin_layers:
 		assert_eq(layer.get_used_cells().size(), 0)
 	view.build(zone)
-	assert_eq(view.get_child_count(), 7)
+	assert_eq(view.get_child_count(), 8)
 	for layer: TileMapLayer in view.ruin_layers:
 		assert_eq(layer.get_used_cells().size(), 9)
 
