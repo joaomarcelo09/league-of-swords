@@ -113,8 +113,6 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and _is_panel_control(get_viewport().gui_get_focus_owner()):
-		return
 	handle_input(event)
 
 
