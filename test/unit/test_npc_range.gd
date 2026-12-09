@@ -106,6 +106,10 @@ func test_boundary() -> void:
 	assert_true(sim.npc_in_range(p.id, NPC_ID), "exactly at range counts")
 	p.pos = _center() + Vector2(-(_range + 0.01), 0.0)
 	assert_false(sim.npc_in_range(p.id, NPC_ID), "just past range does not")
+	p.pos = _center() + Vector2(_range - 0.01, 0.0)
+	assert_eq(PlayerInput.npc_to_interact(sim, p.id, _center(), 0.5), NPC_ID)
+	p.pos = _center() + Vector2(_range + 0.01, 0.0)
+	assert_eq(PlayerInput.npc_to_interact(sim, p.id, _center(), 0.5), "")
 
 
 func test_unknown_npc_and_player() -> void:
@@ -394,7 +398,8 @@ func test_overlapping_player_npc_and_enemy_keep_input_priority() -> void:
 	var enemy := sim.spawn("enemy", NPC_TILE, 0.0)
 	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
 	assert_true(design.setup())
-	design.sync_player(player, sim, [], 0.0)
+	var events: Array[Dictionary] = []
+	design.sync_player(player, sim, events, 0.0)
 	var input := PlayerInput.new()
 	add_child_autofree(input)
 	input.setup(player.id, sim, null, _registry)
@@ -415,10 +420,10 @@ func test_overlapping_player_npc_and_enemy_keep_input_priority() -> void:
 	assert_eq(player.pos, _center())
 
 
-func test_out_of_range_overlapping_npc_and_enemy_attacks_enemy() -> void:
+func test_out_of_range_overlapping_npc_and_enemy_walks_to_ground() -> void:
 	var sim := _sim()
 	var player := _player(sim, Vector2(1.5, 1.5))
-	var enemy := sim.spawn("enemy", NPC_TILE, 0.0)
+	sim.spawn("enemy", NPC_TILE, 0.0)
 	var input := PlayerInput.new()
 	add_child_autofree(input)
 	input.setup(player.id, sim, null, _registry)
@@ -428,6 +433,5 @@ func test_out_of_range_overlapping_npc_and_enemy_attacks_enemy() -> void:
 	click.pressed = true
 	var command := input.handle_input(click, _center())
 	assert_signal_not_emitted(input, "npc_interact")
-	assert_true(command is Commands.AttackTarget)
-	assert_eq((command as Commands.AttackTarget).target_id, enemy.id)
+	assert_true(command is Commands.MoveTo)
 	assert_eq(sim._command_queue.size(), 1)

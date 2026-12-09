@@ -88,6 +88,53 @@ func test_npc_clicks_do_not_acknowledge_ground_movement() -> void:
 	assert_signal_not_emitted(input, "ground_move_requested")
 
 
+func test_merchant_click_clears_active_pending_and_deferred_movement() -> void:
+	var map := "########\n#......#\n########"
+	var zone := Zone.load_from_strings(map, {
+		"entry": [1, 1],
+		"legend": {"#": {"type": "wall", "walkable": false}, ".": {"type": "floor", "walkable": true}},
+		"npcs": [{"id": "merchant", "kind": "merchant", "tile": [3, 1]}],
+	})
+	var sim := WorldSim.new(zone, _registry)
+	var player := sim.spawn("player", zone.entry, 4.0)
+	var input: PlayerInput = autofree(PlayerInput.new(player.id, sim, null, _registry))
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	input.handle_input(click, Vector2(5.5, 1.5))
+	sim.step(sim.tick_length)
+	assert_true(player.command is Commands.MoveTo)
+	input.handle_input(click, Vector2(6.5, 1.5))
+	player.pos = Vector2(2.5, 1.5)
+	input.handle_input(click, Vector2(3.5, 1.5))
+	assert_null(player.command)
+	assert_true(player.path.is_empty())
+	assert_false(input.is_holding_right)
+	var stopped := player.pos
+	sim.step(sim.tick_length)
+	assert_eq(player.pos, stopped)
+	assert_null(player.command)
+	input.handle_input(click, Vector2(5.5, 1.5))
+	sim.submit(Commands.cast_skill(player.id, "Q", Vector2.RIGHT))
+	sim.step(sim.tick_length)
+	assert_true(player.command is Commands.CastSkill)
+	input.handle_input(click, Vector2(5.5, 1.5))
+	sim.step(sim.tick_length)
+	assert_true(sim._deferred_moves.has(player.id))
+	var committed := player.command
+	input.handle_input(click, Vector2(3.5, 1.5))
+	assert_eq(player.command, committed)
+	assert_false(sim._deferred_moves.has(player.id))
+	for i in range(20):
+		sim.step(sim.tick_length)
+	assert_null(player.command)
+	var casts := 0
+	for event: Dictionary in sim.drain_events():
+		if event.get("type") == "skill_cast" and event.get("slot") == "Q":
+			casts += 1
+	assert_eq(casts, 1)
+
+
 func test_ground_acknowledgement_uses_reachable_fallback() -> void:
 	var map := "#######\n#...#.#\n#######"
 	var zone := Zone.load_from_strings(map, {

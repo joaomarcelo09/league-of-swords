@@ -35,6 +35,47 @@ const SHOP_ROWS := [
 var _sample: Dictionary = {}
 
 
+func test_merchant_panel_requires_a_new_click_after_walking() -> void:
+	var registry := DataRegistry.new()
+	registry.load_dir("res://data")
+	var zone := Zone.load_from_strings("#########\n#.......#\n#########", {
+		"entry": [1, 1],
+		"legend": {"#": {"type": "wall", "walkable": false}, ".": {"type": "floor", "walkable": true}},
+		"npcs": [{"id": "merchant", "kind": "merchant", "tile": [6, 1]}],
+	})
+	var sim := WorldSim.new(zone, registry)
+	var player := sim.spawn("player", zone.entry, 4.0)
+	var item_db := ItemDB.new(registry)
+	var hud := HUD.new()
+	add_child_autofree(hud)
+	hud.setup(null, sim, player, Inventory.new(item_db), item_db, registry)
+	var main := MainView.new()
+	autofree(main)
+	main.hud = hud
+	var input: PlayerInput = autofree(PlayerInput.new(player.id, sim, null, registry))
+	input.npc_interact.connect(main._on_npc_interact)
+	var interactions: Array[String] = []
+	input.npc_interact.connect(func(id: String) -> void: interactions.append(id))
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	var target := Vector2(6.5, 1.5)
+	assert_true(input.handle_input(click, target) is Commands.MoveTo)
+	for i in range(100):
+		sim.step(sim.tick_length)
+	assert_true(interactions.is_empty())
+	assert_false(hud.get_merchant_panel().is_shown())
+	assert_true(sim.npc_in_range(player.id, "merchant"))
+	assert_null(input.handle_input(click, target))
+	assert_eq(interactions, ["merchant"])
+	assert_true(hud.get_merchant_panel().is_shown())
+	hud.get_merchant_panel().close()
+	var stopped := player.pos
+	sim.step(sim.tick_length)
+	assert_eq(player.pos, stopped)
+	assert_null(player.command)
+
+
 func before_all() -> void:
 	_sample = _run_generator_check()
 

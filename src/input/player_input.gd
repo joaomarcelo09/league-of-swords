@@ -158,6 +158,8 @@ func handle_input(event: InputEvent, override_mouse_pos: Vector2 = Vector2.INF) 
 				if not npc_id.is_empty():
 					is_holding_right = false
 					hold_timer = 0.0
+					held_destination = Vector2.INF
+					world.stop_movement(player_id)
 					npc_interact.emit(npc_id)
 					if is_inside_tree() and get_viewport() != null:
 						get_viewport().set_input_as_handled()
@@ -165,7 +167,12 @@ func handle_input(event: InputEvent, override_mouse_pos: Vector2 = Vector2.INF) 
 				is_holding_right = true
 				hold_timer = 0.0
 				held_destination = Vector2.INF
-				var cmd := command_for_right_click(world, player_id, mouse_pos, enemy_pick_radius)
+				var npc := world.npc_at(mouse_pos, npc_pick_radius)
+				var cmd: Commands.Command
+				if not npc.is_empty() and str(npc.get("kind", "")) == "merchant":
+					cmd = command_for_right_click(world, player_id, mouse_pos, -1.0)
+				else:
+					cmd = command_for_right_click(world, player_id, mouse_pos, enemy_pick_radius)
 				if cmd != null and world != null:
 					world.submit(cmd)
 					if cmd is Commands.MoveTo:
@@ -276,6 +283,8 @@ static func npc_to_interact(p_world: WorldSim, p_player_id: int, mouse_pos: Vect
 		return ""
 	var npc := p_world.npc_at(mouse_pos, radius)
 	if npc.is_empty():
+		return ""
+	if str(npc.get("kind", "")) != "merchant":
 		return ""
 	var npc_id := str(npc.get("id", ""))
 	if not p_world.npc_in_range(p_player_id, npc_id):
