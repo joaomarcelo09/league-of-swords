@@ -294,55 +294,79 @@ func test_mouse_on_player_zero_aim_handled() -> void:
 	assert_null(skill_cmd, "Skill cast with mouse directly on player returns null")
 
 
-func test_hold_repeat_throttling_honours_data_value() -> void:
-	var zv: ZoneView = autofree(ZoneView.new())
-	zv.setup(_registry)
-	zv.build(_zone)
-
+func test_held_movement_coalesces_changed_destinations_and_stops_on_release() -> void:
 	var p_input: PlayerInput = autofree(PlayerInput.new())
-	p_input.setup(_player.id, _sim, zv, _registry)
-
-	# Data balance configured in balance.json
-	var expected_repeat: float = float(_registry.get_balance("input.move_repeat_s", 0.15))
-	assert_eq(p_input.move_repeat_s, expected_repeat)
-	assert_gt(p_input.move_repeat_s, 0.0)
-
-	# 1. Mouse down: emits initial command immediately
-	var click_pos := Vector2(2.5, 1.5)
+	p_input.setup(_player.id, _sim, null, _registry)
+	var positions: Array[Vector2] = []
+	p_input.ground_move_requested.connect(func(pos: Vector2) -> void: positions.append(pos))
 	var mouse_down := InputEventMouseButton.new()
 	mouse_down.button_index = MOUSE_BUTTON_RIGHT
 	mouse_down.pressed = true
-
-	var cmd0 := p_input.handle_input(mouse_down, click_pos)
-	assert_not_null(cmd0, "Initial right-click press must emit a command immediately")
-	assert_true(p_input.is_holding_right)
-
-	# 2. Frame tick with delta < move_repeat_s: throttled, returns null
-	var small_dt: float = expected_repeat * 0.4
-	var cmd1 := p_input.handle_process(small_dt, click_pos)
-	assert_null(cmd1, "Hold-repeat before interval expires must be throttled (no spam)")
-
-	var cmd2 := p_input.handle_process(small_dt, click_pos)
-	assert_null(cmd2, "Still within interval, must be throttled")
-
-	# 3. Accumulated delta exceeds move_repeat_s: emits repeated command
-	var remaining_dt: float = expected_repeat * 0.3 # 0.4 + 0.4 + 0.3 = 1.1 * interval
-	var cmd3 := p_input.handle_process(remaining_dt, click_pos)
-	assert_not_null(cmd3, "Once move_repeat_s has accumulated, repeated command must emit")
-	assert_true(cmd3 is Commands.MoveTo)
-
-	# 4. Release mouse: stops repeating
+	var first := Vector2(2.5, 1.5)
+	assert_true(p_input.handle_input(mouse_down, first) is Commands.MoveTo)
+	assert_eq(positions, [first])
+	assert_null(p_input.handle_process(0.01, first))
+	assert_true(p_input.handle_process(0.01, Vector2(3.5, 1.5)) is Commands.MoveTo)
+	var latest := Vector2(4.5, 1.5)
+	assert_true(p_input.handle_process(0.01, latest) is Commands.MoveTo)
+	for i in range(20):
+		assert_null(p_input.handle_process(0.01, latest))
+	assert_eq(positions, [first])
+	assert_eq(_sim._command_queue.size(), 2)
 	var mouse_up := InputEventMouseButton.new()
 	mouse_up.button_index = MOUSE_BUTTON_RIGHT
 	mouse_up.pressed = false
+	p_input.handle_input(mouse_up, latest)
+	assert_null(p_input.handle_process(0.01, first))
+	_sim.step(_sim.tick_length)
+	assert_eq((_player.command as Commands.MoveTo).point, latest)
 
-	var cmd_release := p_input.handle_input(mouse_up, click_pos)
-	assert_null(cmd_release)
-	assert_false(p_input.is_holding_right)
 
-	# 5. Subsequent process after release does not emit anything
-	var cmd_after := p_input.handle_process(expected_repeat * 2.0, click_pos)
-	assert_null(cmd_after, "No commands emitted after mouse button is released")
+func test_pending_skill_takes_priority_over_held_movement() -> void:
+	var p_input: PlayerInput = autofree(PlayerInput.new())
+	p_input.setup(_player.id, _sim, null, _registry)
+	var mouse_down := InputEventMouseButton.new()
+	mouse_down.button_index = MOUSE_BUTTON_RIGHT
+	mouse_down.pressed = true
+	p_input.handle_input(mouse_down, Vector2(2.5, 1.5))
+	var skill := InputEventAction.new()
+	skill.action = "skill_q"
+	skill.pressed = true
+	assert_true(p_input.handle_input(skill, Vector2(4.5, 1.5)) is Commands.CastSkill)
+	var destination := Vector2(3.5, 1.5)
+	assert_null(p_input.handle_process(0.01, destination))
+	_sim.step(_sim.tick_length)
+	assert_true(_player.command is Commands.CastSkill)
+	var resolved := false
+	var movement_resumed := false
+	for i in range(20):
+		var move := p_input.handle_process(0.01, destination)
+		_sim.step(_sim.tick_length)
+		if move is Commands.MoveTo and _player.command is Commands.MoveTo:
+			movement_resumed = (_player.command as Commands.MoveTo).point == destination
+		for event in _sim.drain_events():
+			if event.get("type") == "skill_cast" and event.get("slot") == "Q":
+				resolved = true
+	assert_true(resolved)
+	assert_true(movement_resumed)
+
+
+func test_pending_enemy_attack_takes_priority_over_held_ground() -> void:
+	var p_input: PlayerInput = autofree(PlayerInput.new())
+	p_input.setup(_player.id, _sim, null, _registry)
+	var enemy := _sim.spawn("enemy", Vector2i(3, 1), 2.0)
+	var mouse_down := InputEventMouseButton.new()
+	mouse_down.button_index = MOUSE_BUTTON_RIGHT
+	mouse_down.pressed = true
+	assert_true(p_input.handle_input(mouse_down, enemy.pos) is Commands.AttackTarget)
+	var destination := Vector2(2.5, 1.5)
+	assert_null(p_input.handle_process(0.01, destination))
+	_sim.step(_sim.tick_length)
+	assert_true(_player.command is Commands.AttackTarget)
+	assert_eq((_player.command as Commands.AttackTarget).target_id, enemy.id)
+	assert_true(p_input.handle_process(0.01, destination) is Commands.MoveTo)
+	_sim.step(_sim.tick_length)
+	assert_true(_player.command is Commands.MoveTo)
 
 
 func test_synthetic_input_map_actions() -> void:
