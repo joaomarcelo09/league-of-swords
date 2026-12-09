@@ -538,6 +538,17 @@ func test_use_with_non_character_acting_owner_fails() -> void:
 	assert_false(_inventory.is_consumed(potion_uid))
 
 
+func test_use_rejects_explicit_owner_of_another_character() -> void:
+	var stats := Stats.new(100.0, 10.0, 0.0, 1.0, 1.0, 0.0)
+	var player := Entity.new(2, "player", Vector2.ZERO, 4.0, 50.0, stats)
+	var potion := _inventory.create("healing_draught", "character:1")
+	var before := _inventory.to_dict()
+	assert_false(_inventory.use(potion, player, "character:1"))
+	assert_push_error_count(1)
+	assert_eq(player.hp, 50.0)
+	assert_eq(_inventory.to_dict(), before)
+
+
 func test_use_rejects_enemy_kind_entity() -> void:
 	var enemy_stats := Stats.new(100.0, 5.0, 0.0, 1.0, 1.0, 0.0)
 	var enemy := Entity.new(2, "enemy", Vector2(0, 0), 2.0, 50.0, enemy_stats)

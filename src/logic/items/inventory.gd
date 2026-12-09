@@ -254,6 +254,9 @@ func use(uid: int, entity: Variant, character_owner: String = "") -> bool:
 	if not acting_owner.begins_with("character:"):
 		push_error("Inventory.use: only characters can use items, got '%s'" % acting_owner)
 		return false
+	if not ("id" in entity) or acting_owner != "character:%s" % str(entity.id):
+		push_error("Inventory.use: acting owner does not match entity")
+		return false
 
 	if _items[uid]["owner"] != acting_owner:
 		push_error("Inventory.use: item %d is not owned by '%s' (owner is '%s')" % [

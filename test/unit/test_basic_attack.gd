@@ -915,6 +915,29 @@ func test_player_swing_timeline_and_default_cadence() -> void:
 	assert_ne(next[0].swing_id, start[0].swing_id)
 
 
+func test_equipped_weapon_changes_player_swing_damage() -> void:
+	var f := _swing_fixture()
+	var sim: WorldSim = f.sim
+	var player: Entity = f.player
+	var target: Entity = f.target
+	var item_db := ItemDB.new(_registry)
+	sim.inventory = Inventory.new(item_db)
+	var owner := "character:%d" % player.id
+	var sword := sim.inventory.create("iron_sword", owner)
+	var base_damage := Combat.compute_damage(sim.effective_stats(player), sim.effective_stats(target), _registry)
+	assert_true(sim.inventory.equip(owner, sword))
+	assert_true(sim.inventory.equip(owner, sword))
+	var equipped_damage := Combat.compute_damage(sim.effective_stats(player), sim.effective_stats(target), _registry)
+	assert_gt(equipped_damage, base_damage)
+	sim.submit(Commands.attack_target(player.id, target.id))
+	_advance(sim, 6)
+	var damage := _events_of_type(sim.drain_events(), "damage")
+	assert_eq(damage.size(), 1)
+	assert_eq(damage[0].amount, equipped_damage)
+	assert_true(sim.inventory.unequip(owner, "weapon"))
+	assert_eq(Combat.compute_damage(sim.effective_stats(player), sim.effective_stats(target), _registry), base_damage)
+
+
 func test_player_swing_cadence_floor_and_fractional_interval() -> void:
 	for interval in [0.1, 0.65, 0.75]:
 		var f := _swing_fixture(interval)
