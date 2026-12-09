@@ -25,6 +25,8 @@ const WATCHKEEPER_CUE_SOURCE_ID: int = 10
 const WATCHKEEPER_CUE_TEXTURE_PATH: String = "res://assets/tiles/watchkeeper_cues.svg"
 const CARTOGRAPHER_CUE_SOURCE_ID: int = 11
 const CARTOGRAPHER_CUE_TEXTURE_PATH: String = "res://assets/tiles/cartographer_cues.svg"
+const ROUTE_NOTES_SOURCE_ID: int = 12
+const ROUTE_NOTES_TEXTURE_PATH: String = "res://assets/tiles/route_notes.svg"
 const ROAD_EDGE_DIRECTIONS: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const RUIN_LAYER_NAMES := ["Foundation", "Shadow", "Stairs", "Walls", "Pillars", "Decoration"]
 
@@ -124,6 +126,9 @@ func build(zone: Zone, neighbor_type: Callable = Callable()) -> void:
 				shop_cue_layer.set_cell(t, WATCHKEEPER_CUE_SOURCE_ID, Vector2i.ZERO)
 			if decor_id == "house_a_wall_cartographer":
 				shop_cue_layer.set_cell(t, CARTOGRAPHER_CUE_SOURCE_ID, Vector2i.ZERO)
+			if decor_id == "cartographer_route_notes":
+				decor_layer.set_cell(t, ROUTE_NOTES_SOURCE_ID, Vector2i.ZERO)
+				continue
 			if decor_id in ["cartographer_map", "cartographer_scrolls", "cartographer_exit"]:
 				var cue := ["cartographer_map", "cartographer_scrolls", "cartographer_exit"].find(decor_id) + 1
 				decor_layer.set_cell(t, CARTOGRAPHER_CUE_SOURCE_ID, Vector2i(cue, 0))
@@ -346,6 +351,11 @@ func _ensure_tileset() -> void:
 	for x in range(4):
 		cartographer_cue_source.create_tile(Vector2i(x, 0))
 	ts.add_source(cartographer_cue_source, CARTOGRAPHER_CUE_SOURCE_ID)
+	var route_notes_source := TileSetAtlasSource.new()
+	route_notes_source.texture = load(ROUTE_NOTES_TEXTURE_PATH) as Texture2D
+	route_notes_source.texture_region_size = Vector2i(32, 32)
+	route_notes_source.create_tile(Vector2i.ZERO)
+	ts.add_source(route_notes_source, ROUTE_NOTES_SOURCE_ID)
 	tile_set = ts
 
 
