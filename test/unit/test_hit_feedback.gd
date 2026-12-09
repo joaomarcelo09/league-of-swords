@@ -185,6 +185,32 @@ func test_damage_spawns_spark_that_frees_itself() -> void:
 	assert_true(fx.is_queued_for_deletion(), "frees itself")
 
 
+func test_enemy_windup_sparks_only_for_player_inside_locked_area() -> void:
+	var world := _world()
+	var enemy := world.spawn_enemy("ash_stalker", Vector2i(2, 2))
+	var inside := world.spawn("player", Vector2i(3, 2), 0.0, 100.0)
+	var outside := world.spawn("player", Vector2i(3, 2), 0.0, 100.0)
+	var cfg := _registry.get_entry("enemies", "ash_stalker")
+	var ticks := int(round(float(cfg["windup_s"]) / world.tick_length))
+	EnemyAI._start_windup(world, enemy, inside, cfg["attack"], float(cfg["windup_s"]), ticks)
+	world.drain_events()
+	outside.pos = enemy.pos + Vector2(0.0, 2.0)
+	enemy.pos += Vector2(0.0, 4.0)
+	for _i in range(ticks):
+		world.step(world.tick_length)
+	var layer := _layer(world)
+	var damage_events := 0
+	for event: Dictionary in world.drain_events():
+		if event.get("type") == "damage":
+			damage_events += 1
+			assert_eq(event.get("target"), inside.id)
+			layer.handle_event(event)
+	assert_eq(damage_events, 1)
+	assert_eq(layer.get_effects().size(), 1)
+	assert_eq(layer.get_effects()[0].position, inside.pos)
+	assert_eq(outside.hp, 100.0)
+
+
 func test_damage_without_target_draws_nothing() -> void:
 	var world := _world()
 	var layer := _layer(world)

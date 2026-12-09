@@ -187,6 +187,53 @@ func test_area_locked_at_windup_start_player_moving_does_not_reaim_and_telegraph
 	assert_eq(player.hp, 100.0, "Player that moved outside locked area should take no damage")
 
 
+func test_first_floor_telegraphs_lock_shapes_and_hit_boundaries() -> void:
+	for enemy_id: String in ["ash_stalker", "bog_slime", "cinder_bat"]:
+		var sim := WorldSim.new(_zone, _registry)
+		var enemy := sim.spawn_enemy(enemy_id, Vector2i(2, 2))
+		var target := sim.spawn("player", Vector2i(3, 2), 0.0, 100.0)
+		var inside := sim.spawn("player", Vector2i(3, 2), 0.0, 100.0)
+		var outside := sim.spawn("player", Vector2i(3, 2), 0.0, 100.0)
+		var cfg := _registry.get_entry("enemies", enemy_id)
+		var attack: Dictionary = cfg["attack"].duplicate(true)
+		var ticks := int(round(float(cfg["windup_s"]) / sim.tick_length))
+		var origin := enemy.pos
+		inside.pos = origin + Vector2(0.0, 4.0)
+		EnemyAI._start_windup(sim, enemy, target, attack, float(cfg["windup_s"]), ticks)
+		var event: Dictionary = sim.drain_events()[0]
+		var tele := TelegraphView.new()
+		autofree(tele)
+		tele.setup(event, 32)
+		assert_eq(tele.origin, origin, enemy_id)
+		assert_eq(tele.dir, Vector2.RIGHT, enemy_id)
+		assert_eq(tele.shape_type, attack["shape"], enemy_id)
+		assert_almost_eq(tele.duration_s, ticks * sim.tick_length, 0.00001, enemy_id)
+		assert_almost_eq(tele.range_val, float(attack["range"]), 0.00001, enemy_id)
+		var edge := float(attack["range"])
+		if attack["shape"] == "circle":
+			edge = tele.get_circle_center_px().x / 32.0 + float(attack["radius"])
+			assert_almost_eq(tele.radius_val, float(attack["radius"]), 0.00001, enemy_id)
+		elif attack["shape"] == "line":
+			assert_almost_eq(tele.width_val, float(attack["width"]), 0.00001, enemy_id)
+		else:
+			assert_almost_eq(tele.angle_deg, float(attack["angle_deg"]), 0.00001, enemy_id)
+		inside.pos = origin + Vector2(edge - 0.01, 0.0)
+		outside.pos = origin + Vector2(edge + 0.01, 0.0)
+		target.pos = origin + Vector2(0.0, -4.0)
+		enemy.pos = origin + Vector2(0.0, 4.0)
+		attack["range"] = 0.01
+		var expected := Combat.compute_damage(sim.effective_stats(enemy), sim.effective_stats(inside), _registry) * float(attack["damage_mult"])
+		for _i in range(ticks):
+			sim.step(sim.tick_length)
+		assert_eq(enemy.state, "active", enemy_id)
+		assert_almost_eq(inside.hp, 100.0 - expected, 0.001, enemy_id)
+		assert_eq(outside.hp, 100.0, enemy_id)
+		assert_eq(target.hp, 100.0, enemy_id)
+		for _i in range(int(round(float(cfg["active_s"]) / sim.tick_length))):
+			sim.step(sim.tick_length)
+		assert_almost_eq(inside.hp, 100.0 - expected, 0.001, enemy_id)
+
+
 func test_leash_and_reset_returns_to_spawn_and_idles() -> void:
 	# Criterion 4: Leash/reset: enemy returns to spawn and idles when the player is far.
 	var sim := WorldSim.new(_zone, _registry)

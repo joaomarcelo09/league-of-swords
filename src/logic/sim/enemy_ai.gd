@@ -333,7 +333,7 @@ static func _start_windup(
 	else:
 		entity.locked_dir = to_target.normalized()
 
-	entity.attack_pattern = {"attack": attack, "phase": phase}
+	entity.attack_pattern = {"attack": attack.duplicate(true), "phase": phase}
 	if active_s >= 0.0:
 		entity.attack_pattern["active_s"] = active_s
 	if recovery_s >= 0.0:
@@ -345,7 +345,7 @@ static func _start_windup(
 		"source": entity.id,
 		"shape": attack.get("shape", ""),
 		"duration": windup_s,
-		"duration_s": windup_s,
+		"duration_s": windup_ticks * sim.tick_length,
 		"duration_ticks": windup_ticks,
 		"origin": entity.locked_origin,
 		"dir": entity.locked_dir,
@@ -394,7 +394,7 @@ static func _start_scream(sim: WorldSim, entity: Entity, enemy_cfg: Dictionary) 
 	entity.locked_dir = Vector2.ZERO
 	entity.path.clear()
 	entity.path_index = 0
-	entity.attack_pattern = {}
+	entity.attack_pattern = {"attack": attack.duplicate(true)}
 	entity.phase2_transition_done = true
 
 	var event: Dictionary = {
@@ -403,7 +403,7 @@ static func _start_scream(sim: WorldSim, entity: Entity, enemy_cfg: Dictionary) 
 		"source": entity.id,
 		"shape": attack.get("shape", ""),
 		"duration": charge_s,
-		"duration_s": charge_s,
+		"duration_s": charge_ticks * sim.tick_length,
 		"duration_ticks": charge_ticks,
 		"origin": entity.locked_origin,
 		"dir": entity.locked_dir,
@@ -426,7 +426,7 @@ static func _start_scream(sim: WorldSim, entity: Entity, enemy_cfg: Dictionary) 
 ## hands the entity over to a normal recovery.
 static func _impact_scream(sim: WorldSim, entity: Entity, enemy_cfg: Dictionary) -> void:
 	var transition := _phase2_transition(enemy_cfg)
-	var attack: Dictionary = transition["attack"]
+	var attack: Dictionary = entity.attack_pattern.get("attack", transition["attack"])
 	var mult: float = float(attack.get("damage_mult", 1.0))
 	sim.apply_attack_shape_damage(entity, attack, entity.locked_origin, Vector2.ZERO, mult, "player")
 	sim.record_event({
