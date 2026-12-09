@@ -14,6 +14,7 @@ const DEFAULT_SAVE_SLOT: String = "slot_1"
 const DEFAULT_PLAYER_NAME: String = "Hero"
 const APPEARANCES_PATH: String = "res://data/appearances.json"
 const PLAYER_APPEARANCE_ID: String = "player_default"
+const SupplyCacheCue = preload("res://src/view/supply_cache_cue.gd")
 const LedgerCue = preload("res://src/view/ledger_cue.gd")
 const ToolCue = preload("res://src/view/tool_cue.gd")
 const HerbCue = preload("res://src/view/herb_cue.gd")
@@ -382,6 +383,8 @@ func _init_game() -> void:
 		player_input.herb_interact.connect(_on_herb_interact)
 	if not player_input.tool_interact.is_connected(_on_tool_interact):
 		player_input.tool_interact.connect(_on_tool_interact)
+	if not player_input.supply_cache_interact.is_connected(_on_supply_cache_interact):
+		player_input.supply_cache_interact.connect(_on_supply_cache_interact)
 	if not player_input.ledger_interact.is_connected(_on_ledger_interact):
 		player_input.ledger_interact.connect(_on_ledger_interact)
 	if not player_input.npc_interact.is_connected(_on_npc_interact):
@@ -493,6 +496,10 @@ func _sync_chunk_views() -> void:
 			var cue := LedgerCue.new()
 			cue.position = ZoneView.tile_to_world_coords(Vector2i(12, 28), zone_view.tile_px)
 			view.add_child(cue)
+			var cache := SupplyCacheCue.new()
+			cache.name = "SupplyCache"
+			cache.position = ZoneView.tile_to_world_coords(Vector2i(12, 26), zone_view.tile_px)
+			view.add_child(cache)
 		if chunk_id == "floor1_x2_y1":
 			var cue := ToolCue.new()
 			cue.position = ZoneView.tile_to_world_coords(Vector2i(8, 26), zone_view.tile_px)
@@ -757,6 +764,52 @@ func _commit_bat_quest(action: String, owner: String) -> bool:
 			snapshot.flags["q13_bat.state"] = "completed"
 		_:
 			return false
+	var live_inventory := snapshot.inventory.to_dict()
+	var persistent_owner := character_state.id if character_state.id.begins_with("character:") else "character:" + character_state.id
+	if owner != persistent_owner:
+		var equipped := snapshot.inventory.get_all_equipped(owner)
+		for uid: int in snapshot.inventory.items_of(owner):
+			if not snapshot.inventory.transfer(uid, persistent_owner):
+				return false
+		for slot: Variant in equipped.keys():
+			if not snapshot.inventory.equip(persistent_owner, int(equipped[slot])):
+				return false
+	if not bool(save_store.save_world(save_slot, snapshot).get("ok", false)):
+		return false
+	inventory.restore(live_inventory)
+	world_state.flags.clear()
+	world_state.flags.merge(snapshot.flags, true)
+	return true
+
+
+func _on_supply_cache_interact() -> void:
+	if world_state != null and world_state.flags.get("q17_supply_cache.claimed", false) == true:
+		if hud != null:
+			hud.show_travel_message("The supply cache is empty.")
+	elif player == null or not _claim_supply_cache("character:%d" % player.id):
+		if hud != null:
+			hud.show_travel_message("Could not open the supply cache. Please try again.")
+	elif hud != null:
+		hud.show_travel_message("Supply cache: Healing Draught acquired")
+		hud.refresh_inventory()
+
+
+func _claim_supply_cache(owner: String) -> bool:
+	if save_store == null or world_state == null or player == null or player.dead or character_state == null:
+		return false
+	if owner != "character:%d" % player.id or world_state.inventory != inventory or inventory == null:
+		return false
+	if item_db == null or not item_db.has_item("healing_draught"):
+		return false
+	var reward := item_db.get_item("healing_draught")
+	if str(reward.get("type", "")) != "consumable" or not ItemDB.validate_item(reward).is_empty():
+		return false
+	var snapshot := WorldState.from_dict(world_state.to_dict(), item_db)
+	if snapshot == null or snapshot.flags.get("q17_supply_cache.claimed", false) != false:
+		return false
+	if snapshot.inventory.create("healing_draught", owner) < 0:
+		return false
+	snapshot.flags["q17_supply_cache.claimed"] = true
 	var live_inventory := snapshot.inventory.to_dict()
 	var persistent_owner := character_state.id if character_state.id.begins_with("character:") else "character:" + character_state.id
 	if owner != persistent_owner:

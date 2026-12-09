@@ -1316,3 +1316,53 @@ func test_supply_request_ground_and_recovery_prevent_replacement() -> void:
 	assert_true(state.inventory.transfer(request, "merchant:floor1_city_merchant"))
 	assert_false(main._commit_supply_request("accept", owner))
 	assert_eq(state.inventory.items_of("merchant:floor1_city_merchant"), [request])
+
+
+func test_supply_cache_atomic_claim_failure_retry_and_death() -> void:
+	var state := WorldState.new()
+	state.inventory = Inventory.new(_item_db)
+	var sim := WorldSim.new(_zone, _registry, state.inventory, _item_db)
+	var player := _player(sim, _center())
+	var owner := "character:%d" % player.id
+	var store := FailingQuestStore.new(TEST_ROOT, _item_db)
+	assert_true(store.save_world("cache", state).get("ok", false))
+	var main := MainView.new()
+	autofree(main)
+	main.world_state = state
+	main.inventory = state.inventory
+	main.item_db = _item_db
+	main.player = player
+	main.save_store = store
+	main.save_slot = "cache"
+	main.character_state = CharacterState.new()
+	main.character_state.id = "char_1"
+	main.character_state.name = "Hero"
+	assert_false(main._claim_supply_cache("character:999"))
+	player.dead = true
+	assert_false(main._claim_supply_cache(owner))
+	player.dead = false
+	store.fail_write = true
+	assert_false(main._claim_supply_cache(owner))
+	assert_false(state.flags.has("q17_supply_cache.claimed"))
+	assert_eq(state.inventory.items_of(owner).size(), 0)
+	var saved: WorldState = store.load_world("cache").get("value")
+	assert_false(saved.flags.has("q17_supply_cache.claimed"))
+	assert_eq(saved.inventory.items_of("character:char_1").size(), 0)
+	store.fail_write = false
+	assert_true(main._claim_supply_cache(owner))
+	var rewards := state.inventory.items_of(owner)
+	assert_eq(rewards.size(), 1)
+	assert_eq(state.inventory.def_id_of(rewards[0]), "healing_draught")
+	assert_false(main._claim_supply_cache(owner))
+	saved = store.load_world("cache").get("value")
+	assert_true(saved.flags.get("q17_supply_cache.claimed", false))
+	assert_eq(saved.inventory.items_of("character:char_1"), rewards)
+	assert_true(Lifecycle.on_player_death(saved, main.character_state, "trap", "2026-01-01", store, "cache").get("ok", false))
+	var after_death: WorldState = store.load_world("cache").get("value")
+	assert_true(after_death.flags.get("q17_supply_cache.claimed", false))
+	assert_eq(after_death.inventory.owner_of(rewards[0]), "merchant:floor1_smith")
+	main.world_state = after_death
+	main.inventory = after_death.inventory
+	assert_false(main._claim_supply_cache(owner))
+	assert_eq(after_death.inventory.items_of("merchant:floor1_smith"), rewards)
+	assert_eq(after_death.inventory.to_dict()["items"].size(), 1)
