@@ -168,7 +168,7 @@ func handle_input(event: InputEvent, override_mouse_pos: Vector2 = Vector2.INF) 
 					world.submit(cmd)
 				return cmd
 			else:
-				if herb_available():
+				if world != null and world.zone is ChunkedZone:
 					var herb_pos := Vector2(236.5, 82.5)
 					if mouse_pos.distance_to(herb_pos) <= npc_pick_radius and player_pos.distance_to(herb_pos) <= world.npc_interact_range():
 						is_holding_right = false

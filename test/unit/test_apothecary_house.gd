@@ -77,8 +77,51 @@ func test_herb_input_selection_and_unavailable_feedback() -> void:
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_RIGHT
 	click.pressed = true
-	input.handle_input(click, Vector2(target) + Vector2(0.5, 0.5))
+	sim.quest_flags["q03_herb.state"] = "not_started"
+	input.is_holding_right = true
+	input.hold_timer = 1.0
+	input.held_destination = Vector2(target)
+	assert_null(input.handle_input(click, Vector2(target) + Vector2(0.5, 0.5)))
 	assert_signal_emit_count(input, "herb_interact", 2)
-	inventory.create("q03_herb", "merchant:floor1_city_merchant")
+	assert_true(input.herb_message().contains("Ask Elowen"))
+	assert_false(input.is_holding_right)
+	assert_eq(input.hold_timer, 0.0)
+	assert_eq(input.held_destination, Vector2.INF)
+	sim.quest_flags["q03_herb.state"] = "active"
+	input.handle_input(click, Vector2(target) + Vector2(0.5, 0.5))
+	assert_signal_emit_count(input, "herb_interact", 3)
+	assert_eq(input.herb_message(), "")
+	var owner := "character:%d" % player.id
+	var herb := inventory.create("q03_herb", owner)
 	assert_false(input.herb_available())
 	assert_true(input.herb_message().contains("Tavi"))
+	for item_owner: String in [owner, "ground:floor1", "merchant:floor1_city_merchant"]:
+		assert_true(inventory.transfer(herb, item_owner))
+		assert_null(input.handle_input(click, Vector2(target) + Vector2(0.5, 0.5)))
+		assert_true(input.herb_message().contains("Tavi"))
+		assert_eq(inventory.owner_of(herb), item_owner)
+	assert_signal_emit_count(input, "herb_interact", 6)
+	assert_true(inventory.transfer(herb, "ground:floor1"))
+	assert_true(inventory.pickup(herb, owner))
+	assert_eq(inventory.items_of(owner), [herb])
+	sim.quest_flags["q03_herb.state"] = "completed"
+	assert_null(input.handle_input(click, Vector2(target) + Vector2(0.5, 0.5)))
+	assert_null(input.handle_input(click, Vector2(target) + Vector2(0.5, 0.5)))
+	assert_signal_emit_count(input, "herb_interact", 8)
+	assert_true(input.herb_message().contains("already been returned"))
+	assert_eq(inventory.items_of(owner), [herb])
+	var away := Vector2(target) + Vector2(3.5, -1.5)
+	var command := input.handle_input(click, away)
+	assert_true(command is Commands.MoveTo)
+	assert_true(input.is_holding_right)
+	assert_signal_emit_count(input, "herb_interact", 8)
+	var distant_tile := chunked.map.chunk_to_world("floor1_x7_y2", Vector2i(15, 16))
+	player.pos = Vector2(distant_tile) + Vector2(0.5, 0.5)
+	command = input.handle_input(click, Vector2(target) + Vector2(0.5, 0.5))
+	assert_true(command is Commands.MoveTo)
+	assert_signal_emit_count(input, "herb_interact", 8)
+	player.pos = Vector2(target) + Vector2(0.5, 0.5)
+	input.attack_target_mode = true
+	input.handle_input(click, Vector2(target) + Vector2(0.5, 0.5))
+	assert_signal_emit_count(input, "herb_interact", 8)
+	assert_false(input.attack_target_mode)
