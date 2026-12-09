@@ -244,6 +244,54 @@ func test_rebuild_clears_old_decor() -> void:
 	assert_eq(zv.get_child_count(), 1, "decor layer is reused, not duplicated")
 
 
+func test_rebuild_removes_unused_road_edges() -> void:
+	var legend: Dictionary = {
+		"g": {"type": "grass", "walkable": true, "decor": "grass_tuft"},
+		"r": {"type": "road", "walkable": true},
+	}
+	var data: Dictionary = {"legend": legend, "entry": [0, 0]}
+	var large := Zone.load_from_strings("ggg\ngrg\nggg", data)
+	var small := Zone.load_from_strings("rg", data)
+	var grass := Zone.load_from_strings("g", data)
+	assert_true(large.is_valid())
+	assert_true(small.is_valid())
+	assert_true(grass.is_valid())
+	var zv: ZoneView = autofree(ZoneView.new())
+	zv.build(large)
+	var decor := zv.decor_layer
+	for index in range(ZoneView.ROAD_EDGE_DIRECTIONS.size()):
+		var layer: TileMapLayer = zv.road_edge_layers[index]
+		assert_not_null(layer)
+		assert_eq(layer.get_cell_source_id(Vector2i(1, 1)), ZoneView.ROAD_EDGE_SOURCE_ID)
+		assert_eq(layer.get_cell_atlas_coords(Vector2i(1, 1)), Vector2i(index, 0))
+		assert_lt(layer.get_index(), decor.get_index())
+
+	zv.build(small)
+	assert_eq(zv.decor_layer, decor)
+	assert_eq(zv.get_child_count(), 2)
+	for index in range(ZoneView.ROAD_EDGE_DIRECTIONS.size()):
+		var layer: TileMapLayer = zv.road_edge_layers[index]
+		if index == 1:
+			assert_not_null(layer)
+			assert_eq(layer.get_used_cells().size(), 1)
+			assert_eq(layer.get_cell_source_id(Vector2i.ZERO), ZoneView.ROAD_EDGE_SOURCE_ID)
+			assert_eq(layer.get_cell_source_id(Vector2i(1, 1)), -1)
+		else:
+			assert_null(layer)
+	assert_eq(zv.get_cell_source_id(Vector2i(2, 2)), -1)
+	assert_eq(decor.get_used_cells().size(), 1)
+	assert_eq(decor.get_cell_source_id(Vector2i(1, 0)), ZoneView.FOLIAGE_SOURCE_ID)
+
+	zv.build(grass)
+	assert_eq(zv.decor_layer, decor)
+	assert_eq(zv.get_child_count(), 1)
+	for layer: TileMapLayer in zv.road_edge_layers:
+		assert_null(layer)
+	zv.build(null)
+	assert_eq(zv.get_child_count(), 1)
+	assert_eq(decor.get_used_cells().size(), 0)
+
+
 func test_camera_follow_centres_on_target() -> void:
 	var registry := DataRegistry.new()
 	registry.load_dir(DATA_DIR)
