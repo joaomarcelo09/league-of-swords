@@ -29,6 +29,9 @@ func test_watchkeeper_layout_and_cues() -> void:
 	for y in range(zone.height):
 		for x in range(zone.width):
 			assert_true(zone.is_safe(Vector2i(x, y)))
+	assert_eq(zone.decor_at(Vector2i(7, 0)), "watchkeeper_notice")
+	assert_false(zone.is_walkable(Vector2i(7, 0)))
+	assert_false(zone.find_path(zone.entry, Vector2i(7, 1)).is_empty())
 	assert_false(zone.find_path(zone.entry, Vector2i(5, 3)).is_empty())
 	assert_false(zone.find_path(zone.entry, Vector2i(5, 6)).is_empty())
 	var view: ZoneView = autofree(ZoneView.new())
@@ -42,6 +45,7 @@ func test_watchkeeper_layout_and_cues() -> void:
 	assert_eq(view.shop_cue_layer.get_cell_source_id(Vector2i(19, 17)), -1)
 	assert_eq(view.decor_layer.get_cell_atlas_coords(Vector2i(19, 17)), view.tileset.decor_coords("house_b_door"))
 	view.build(zone)
+	assert_eq(view.decor_layer.get_cell_source_id(Vector2i(7, 0)), ZoneView.SAFETY_NOTICE_SOURCE_ID)
 	assert_eq(view.decor_layer.get_cell_source_id(Vector2i(5, 6)), ZoneView.WATCHKEEPER_CUE_SOURCE_ID)
 	assert_eq(view.shop_cue_layer.get_cell_source_id(Vector2i(18, 17)), -1)
 
@@ -80,3 +84,51 @@ func test_bounded_entry_interaction_and_exit() -> void:
 				break
 		assert_true(session.take_travel().get("ok", false))
 		assert_eq(session.player.tile(), outside)
+
+
+func test_notice_matches_safety_and_spawn_data() -> void:
+	var town := _load_room("chunk_x1_y1")
+	assert_true(town.is_safe(Vector2i(19, 17)))
+	for room: String in ["watchkeeper_house", "cartographer_house", "tavi_house", "orrin_workshop", "apothecary_house"]:
+		var zone := _load_room(room)
+		assert_true(zone.is_safe(zone.entry), room)
+	for field_name: String in ["chunk_x6_y1", "chunk_x7_y2"]:
+		var field := _load_room(field_name)
+		assert_true(field.is_valid(), str(field.errors))
+		var area: Dictionary = field.spawn_areas[0]
+		assert_has(area["enemies"], "bog_slime")
+		assert_has(area["enemies"], "cinder_bat")
+		for coordinates: Array in area["tiles"]:
+			var tile := Vector2i(int(coordinates[0]), int(coordinates[1]))
+			assert_true(field.is_walkable(tile), str(tile))
+			assert_false(field.is_safe(tile), str(tile))
+	assert_string_contains(SafetyNoticePanel.NOTICE, "safe areas")
+	assert_string_contains(SafetyNoticePanel.NOTICE, "slimes and bats can appear")
+	assert_string_contains(SafetyNoticePanel.NOTICE, "ruin field")
+	assert_string_contains(SafetyNoticePanel.NOTICE, "appearances vary")
+
+
+func test_notice_input_priority_and_range() -> void:
+	var registry := DataRegistry.new()
+	registry.load_dir("res://data")
+	var sim := WorldSim.new(_load_room("watchkeeper_house"), registry)
+	var player := sim.spawn("player", Vector2i(7, 1), 0.0, 100.0, Stats.new(100.0, 10.0, 2.0, 1.5, 1.0, 5.0))
+	var input := PlayerInput.new()
+	add_child_autofree(input)
+	input.setup(player.id, sim, null, registry)
+	watch_signals(input)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	input.attack_target_mode = true
+	input.handle_input(click, Vector2(7.5, 0.5))
+	assert_signal_not_emitted(input, "safety_notice_interact")
+	player.pos = WorldSim.tile_center(Vector2i(5, 3))
+	input.handle_input(click, Vector2(7.5, 0.5))
+	assert_signal_not_emitted(input, "safety_notice_interact")
+	input.handle_input(click, WorldSim.npc_center(sim.get_npc(WATCHKEEPER)))
+	assert_signal_emitted_with_parameters(input, "npc_interact", [WATCHKEEPER])
+	player.pos = WorldSim.tile_center(Vector2i(7, 1))
+	input.handle_input(click, Vector2(7.5, 0.5))
+	assert_signal_emitted(input, "safety_notice_interact")
+	assert_false(input.is_holding_right)

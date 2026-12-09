@@ -321,6 +321,7 @@ var inventory_empty_label: Label = null
 var boss_bar: BossBar = null
 var floor_cleared_panel: FloorClearedPanel = null
 var route_notes_panel: RouteNotesPanel = null
+var safety_notice_panel: SafetyNoticePanel = null
 var merchant_panel: MerchantPanel = null
 var travel_message_label: Label = null
 var travel_message_time_left: float = 0.0
@@ -355,6 +356,7 @@ func setup(
 	_apply_registry_balance()
 	_ensure_ui_tree()
 	route_notes_panel.close()
+	safety_notice_panel.close()
 	boss_bar.apply_registry(registry)
 	refresh_skill_icons()
 	apply_cast_fail_config()
@@ -388,6 +390,9 @@ func _ensure_ui_tree() -> void:
 	route_notes_panel = RouteNotesPanel.new()
 	route_notes_panel.position = (_viewport_size() - route_notes_panel.custom_minimum_size) / 2.0
 	root_control.add_child(route_notes_panel)
+	safety_notice_panel = SafetyNoticePanel.new()
+	safety_notice_panel.position = (_viewport_size() - safety_notice_panel.custom_minimum_size) / 2.0
+	root_control.add_child(safety_notice_panel)
 	_build_travel_message()
 
 

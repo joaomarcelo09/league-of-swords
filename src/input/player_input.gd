@@ -4,6 +4,7 @@ extends Node
 signal attack_mode_changed(active: bool)
 signal ground_move_requested(pos: Vector2)
 signal route_notes_interact
+signal safety_notice_interact
 signal ledger_interact
 signal supply_cache_interact
 signal ruin_cache_interact
@@ -247,6 +248,18 @@ func handle_input(event: InputEvent, override_mouse_pos: Vector2 = Vector2.INF) 
 					held_destination = Vector2.INF
 					world.stop_movement(player_id)
 					route_notes_interact.emit()
+					return null
+				var notice_pos := Vector2(7.5, 0.5)
+				var notice_zone := world != null and not world.zone is ChunkedZone
+				var notice_available := notice_zone and world.zone.decor_at(Vector2i(7, 0)) == "watchkeeper_notice"
+				var notice_picked := notice_available and mouse_pos.distance_to(notice_pos) <= npc_pick_radius
+				var notice_in_range := notice_picked and player_pos.distance_to(notice_pos) <= world.npc_interact_range()
+				if notice_in_range:
+					is_holding_right = false
+					hold_timer = 0.0
+					held_destination = Vector2.INF
+					world.stop_movement(player_id)
+					safety_notice_interact.emit()
 					return null
 				is_holding_right = true
 				hold_timer = 0.0
