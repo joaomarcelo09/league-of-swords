@@ -41,6 +41,7 @@ static func resume(world_map: WorldMap, loader: ChunkLoader, character_state: Ch
 	var local_tile := Vector2i(floori(local_position.x), floori(local_position.y))
 
 	var world_tile := world_map.chunk_to_world(chunk, local_tile)
+	var saved_world_tile := world_tile
 	var offset := world_map.chunk_to_world(chunk, Vector2i.ZERO)
 	var world_pos := Vector2(offset) + local_position
 	var changes := loader.update(world_tile)
@@ -58,6 +59,7 @@ static func resume(world_map: WorldMap, loader: ChunkLoader, character_state: Ch
 		"ok": true,
 		"chunked": true,
 		"chunk": chunk,
+		"saved_world_tile": saved_world_tile,
 		"world_tile": world_tile,
 		"world_pos": world_pos,
 		"loaded": changes.get("loaded", []),

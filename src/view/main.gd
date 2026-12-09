@@ -254,9 +254,13 @@ func _init_game() -> void:
 		var resumed := ChunkResume.resume(chunked_world.map, chunked_world.loader, character_state)
 		if bool(resumed.get("ok", false)) and bool(resumed.get("chunked", false)):
 			var resumed_tile: Vector2i = resumed.get("world_tile", Vector2i(-1, -1))
-			chunked_world.update(resumed_tile)
+			var saved_tile: Vector2i = resumed.get("saved_world_tile", resumed_tile)
+			chunked_world.update(saved_tile)
+			var saved_zone := chunked_world.zone_at(saved_tile)
 			var resumed_zone := chunked_world.zone_at(resumed_tile)
-			if resumed_zone != null and resumed_zone.is_walkable(chunked_world.local_tile_at(resumed_tile)):
+			var saved_walkable := saved_zone != null and saved_zone.is_walkable(chunked_world.local_tile_at(saved_tile))
+			var resumed_walkable := resumed_zone != null and resumed_zone.is_walkable(chunked_world.local_tile_at(resumed_tile))
+			if saved_walkable and resumed_walkable:
 				resume_spawn = resumed.get("world_pos", resumed_tile)
 		if resume_spawn == null:
 			var start := ChunkResume.start_position(chunked_world)

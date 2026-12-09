@@ -227,3 +227,60 @@ func test_continue_unwalkable_position_uses_start() -> void:
 	resumed._ready()
 	var start := ChunkResume.start_position(resumed.chunked_world)
 	assert_eq(resumed.player.pos, start.get("world_pos"))
+
+
+func test_continue_unwalkable_ruin_position_preserves_character_and_world() -> void:
+	LaunchRequest.mode = "new"
+	var view := MainView.new()
+	view.save_root = TEST_ROOT
+	view.save_slot = TEST_SLOT
+	view._ready()
+	var char_id := view.character_state.id
+	var blocked := view.chunked_world.map.chunk_to_world("floor1_x7_y2", Vector2i(14, 13))
+	view.chunked_world.update(blocked)
+	assert_false(view.chunked_world.is_walkable(blocked))
+	view.player.pos = Vector2(blocked) + Vector2(0.25, 0.75)
+	view.player.hp = 23.5
+	var owner := "character:%d" % view.player.id
+	var item_uid := view.inventory.create("iron_sword", owner)
+	view.world_state.flags["tower_floor_unlocked"] = 2
+	assert_true(view.save_now().get("ok", false))
+	view.free()
+	LaunchRequest.mode = "continue"
+	LaunchRequest.character_id = char_id
+	var resumed := MainView.new()
+	autofree(resumed)
+	resumed.save_root = TEST_ROOT
+	resumed.save_slot = TEST_SLOT
+	resumed._ready()
+	var start := ChunkResume.start_position(resumed.chunked_world)
+	assert_eq(resumed.player.pos, start.get("world_pos"))
+	assert_eq(resumed.character_state.chunk, start.get("chunk"))
+	assert_eq(resumed.player.hp, 23.5)
+	assert_true(resumed.inventory.items_of("character:%d" % resumed.player.id).has(item_uid))
+	assert_eq(int(resumed.world_state.flags.get("tower_floor_unlocked", 0)), 2)
+
+
+func test_continue_walkable_ruin_position_keeps_subtile_offset() -> void:
+	LaunchRequest.mode = "new"
+	var view := MainView.new()
+	view.save_root = TEST_ROOT
+	view.save_slot = TEST_SLOT
+	view._ready()
+	var char_id := view.character_state.id
+	var tile := view.chunked_world.map.chunk_to_world("floor1_x7_y2", Vector2i(15, 8))
+	view.chunked_world.update(tile)
+	assert_true(view.chunked_world.is_walkable(tile))
+	var position := Vector2(tile) + Vector2(0.25, 0.75)
+	view.player.pos = position
+	assert_true(view.save_now().get("ok", false))
+	view.free()
+	LaunchRequest.mode = "continue"
+	LaunchRequest.character_id = char_id
+	var resumed := MainView.new()
+	autofree(resumed)
+	resumed.save_root = TEST_ROOT
+	resumed.save_slot = TEST_SLOT
+	resumed._ready()
+	assert_eq(resumed.player.pos, position)
+	assert_eq(resumed.character_state.chunk, "floor1_x7_y2")
