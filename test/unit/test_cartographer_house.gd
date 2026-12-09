@@ -36,6 +36,9 @@ func test_cartographer_layout_and_cues() -> void:
 	for y in range(zone.height):
 		for x in range(zone.width):
 			assert_true(zone.is_safe(Vector2i(x, y)))
+	assert_eq(zone.decor_at(Vector2i(3, 1)), "cartographer_route_notes")
+	assert_false(zone.is_walkable(Vector2i(3, 1)))
+	assert_false(zone.find_path(zone.entry, Vector2i(3, 2)).is_empty())
 	assert_false(zone.find_path(zone.entry, Vector2i(5, 3)).is_empty())
 	assert_false(zone.find_path(zone.entry, Vector2i(5, 6)).is_empty())
 	var view: ZoneView = autofree(ZoneView.new())
@@ -49,6 +52,7 @@ func test_cartographer_layout_and_cues() -> void:
 	assert_eq(view.shop_cue_layer.get_cell_source_id(Vector2i(28, 17)), -1)
 	assert_eq(view.decor_layer.get_cell_atlas_coords(Vector2i(28, 17)), view.tileset.decor_coords("house_a_door"))
 	view.build(zone)
+	assert_eq(view.decor_layer.get_cell_source_id(Vector2i(3, 1)), ZoneView.ROUTE_NOTES_SOURCE_ID)
 	assert_eq(view.decor_layer.get_cell_source_id(Vector2i(5, 6)), ZoneView.CARTOGRAPHER_CUE_SOURCE_ID)
 	assert_eq(view.shop_cue_layer.get_cell_source_id(Vector2i(27, 17)), -1)
 
@@ -87,3 +91,44 @@ func test_bounded_entry_interaction_and_exit() -> void:
 				break
 		assert_true(session.take_travel().get("ok", false))
 		assert_eq(session.player.tile(), outside)
+
+
+func test_route_notes_match_reachable_world_destinations() -> void:
+	var chunked := ChunkedWorld.load_file(DIR + "/world.json", DIR)
+	var start := chunked.map.chunk_to_world(CHUNK, Vector2i(28, 18))
+	chunked.update(start)
+	var field := ChunkedZone.new(chunked)
+	var plains := chunked.map.chunk_to_world("floor1_x5_y1", Vector2i(0, 28))
+	var eastern_fields := chunked.map.chunk_to_world("floor1_x7_y1", Vector2i(13, 28))
+	var ruin := chunked.map.chunk_to_world("floor1_x7_y2", Vector2i(15, 14))
+	var gate := chunked.map.chunk_to_world("floor1_x5_y3", Vector2i(2, 31))
+	assert_eq(chunked.map.transition_at("floor1_x7_y2", Vector2i(15, 14)).get("id"), "guardian_hole")
+	assert_eq(chunked.map.transition_at("floor1_x5_y3", Vector2i(2, 31)).get("id"), "boss_gate_0")
+	for segment: Array in [[start, plains], [plains, eastern_fields], [eastern_fields, ruin], [plains, gate]]:
+		assert_false(field.find_path(segment[0], segment[1]).is_empty(), str(segment))
+	assert_string_contains(RouteNotesPanel.ROUTES, "east through the city")
+	assert_string_contains(RouteNotesPanel.ROUTES, "turn south")
+	assert_string_contains(RouteNotesPanel.ROUTES, "southern boundary")
+
+
+func test_route_notes_input_priority_and_range() -> void:
+	var registry := DataRegistry.new()
+	registry.load_dir("res://data")
+	var zone := _load_room("cartographer_house")
+	var sim := WorldSim.new(zone, registry)
+	var player := sim.spawn("player", Vector2i(3, 2), 0.0, 100.0, Stats.new(100.0, 10.0, 2.0, 1.5, 1.0, 5.0))
+	var input := PlayerInput.new()
+	add_child_autofree(input)
+	input.setup(player.id, sim, null, registry)
+	watch_signals(input)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	input.attack_target_mode = true
+	input.handle_input(click, Vector2(3.5, 1.5))
+	assert_signal_not_emitted(input, "route_notes_interact")
+	input.handle_input(click, WorldSim.npc_center(sim.get_npc(CARTOGRAPHER)))
+	assert_signal_emitted_with_parameters(input, "npc_interact", [CARTOGRAPHER])
+	input.handle_input(click, Vector2(3.5, 1.5))
+	assert_signal_emitted(input, "route_notes_interact")
+	assert_false(input.is_holding_right)

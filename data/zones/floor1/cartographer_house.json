@@ -4,7 +4,7 @@
     ".": {"type": "town_floor", "walkable": true, "safe": true},
     "c": {"type": "town_floor", "walkable": false, "safe": true, "decor": "crate"},
     "s": {"type": "town_floor", "walkable": false, "safe": true, "decor": "cartographer_scrolls"},
-    "m": {"type": "town_floor", "walkable": false, "safe": true, "decor": "cartographer_map"},
+    "m": {"type": "town_floor", "walkable": false, "safe": true, "decor": "cartographer_route_notes"},
     "x": {"type": "town_floor", "walkable": true, "safe": true, "decor": "cartographer_exit"}
   },
   "entry": [5, 5],

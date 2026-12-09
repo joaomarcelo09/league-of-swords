@@ -378,6 +378,8 @@ func _init_game() -> void:
 	# 10. Setup HUD
 	_create_hud()
 
+	if not player_input.route_notes_interact.is_connected(_on_route_notes_interact):
+		player_input.route_notes_interact.connect(_on_route_notes_interact)
 	if not player_input.marker_interact.is_connected(_on_marker_interact):
 		player_input.marker_interact.connect(_on_marker_interact)
 	if not player_input.herb_interact.is_connected(_on_herb_interact):
@@ -1171,6 +1173,11 @@ func _commit_herb(action: String, owner: String) -> bool:
 	world_state.flags.clear()
 	world_state.flags.merge(snapshot.flags, true)
 	return true
+
+
+func _on_route_notes_interact() -> void:
+	if hud != null:
+		hud.route_notes_panel.open()
 
 
 func _on_marker_interact() -> void:
