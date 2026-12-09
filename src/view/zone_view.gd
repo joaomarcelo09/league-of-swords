@@ -81,7 +81,10 @@ func build(zone: Zone, neighbor_type: Callable = Callable()) -> void:
 	decor_layer.clear()
 	shop_cue_layer.clear()
 	for layer: TileMapLayer in road_edge_layers:
-		layer.clear()
+		if layer != null:
+			layer.free()
+	road_edge_layers.clear()
+	road_edge_layers.resize(ROAD_EDGE_DIRECTIONS.size())
 	for layer: TileMapLayer in ruin_layers:
 		layer.clear()
 	if entrance_layer != null:
@@ -137,6 +140,17 @@ func _build_road_edges(zone: Zone, tile: Vector2i, neighbor_type: Callable) -> v
 		if not zone.is_in_bounds(neighbor) and neighbor_type.is_valid():
 			type_name = str(neighbor_type.call(neighbor))
 		if type_name == "grass":
+			if road_edge_layers[index] == null:
+				var layer := TileMapLayer.new()
+				layer.name = "RoadEdge%d" % index
+				layer.tile_set = tile_set
+				add_child(layer)
+				var insertion_index := 0
+				for previous in range(index):
+					if road_edge_layers[previous] != null:
+						insertion_index += 1
+				move_child(layer, insertion_index)
+				road_edge_layers[index] = layer
 			road_edge_layers[index].set_cell(tile, ROAD_EDGE_SOURCE_ID, Vector2i(index, 0))
 
 
@@ -189,15 +203,6 @@ func _ensure_decor_layer() -> void:
 		decor_layer.name = DECOR_LAYER_NAME
 		add_child(decor_layer)
 	decor_layer.tile_set = tile_set
-	if road_edge_layers.is_empty():
-		for index in range(ROAD_EDGE_DIRECTIONS.size()):
-			var layer := TileMapLayer.new()
-			layer.name = "RoadEdge%d" % index
-			add_child(layer)
-			move_child(layer, index)
-			road_edge_layers.append(layer)
-	for layer: TileMapLayer in road_edge_layers:
-		layer.tile_set = tile_set
 	if shop_cue_layer == null:
 		shop_cue_layer = TileMapLayer.new()
 		shop_cue_layer.name = "ShopCueLayer"

@@ -212,7 +212,8 @@ func test_road_edges_follow_grass_across_chunk_boundaries() -> void:
 			var view: ZoneView = views[world.chunk_id_at_tile(tile)]
 			var local := _local(tile)
 			for index in range(ZoneView.ROAD_EDGE_DIRECTIONS.size()):
-				var has_edge := view.road_edge_layers[index].get_cell_source_id(local) == ZoneView.ROAD_EDGE_SOURCE_ID
+				var layer: TileMapLayer = view.road_edge_layers[index]
+				var has_edge := layer != null and layer.get_cell_source_id(local) == ZoneView.ROAD_EDGE_SOURCE_ID
 				var expected := _type(tile) == "road" and _type(tile + ZoneView.ROAD_EDGE_DIRECTIONS[index]) == "grass"
 				assert_eq(has_edge, expected, "road edge at %s direction %d" % [str(tile), index])
 				if has_edge:
