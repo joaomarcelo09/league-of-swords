@@ -390,6 +390,7 @@ func _init_game() -> void:
 	if m_panel != null:
 		m_panel.quest_commit = _commit_merchant_quest
 		m_panel.note_commit = _commit_tavi_note
+		m_panel.supply_commit = _commit_supply_request
 		m_panel.ledger_commit = _commit_ledger
 		m_panel.tool_commit = _commit_tool
 		m_panel.herb_commit = _commit_herb
@@ -822,6 +823,65 @@ func _commit_tavi_note(action: String, owner: String) -> bool:
 			if snapshot.inventory.create("healing_draught", owner) < 0:
 				return false
 			snapshot.flags["q03_tavi_note.state"] = "completed"
+		_:
+			return false
+	var live_inventory := snapshot.inventory.to_dict()
+	var persistent_owner := character_state.id if character_state.id.begins_with("character:") else "character:" + character_state.id
+	if owner != persistent_owner:
+		var equipped := snapshot.inventory.get_all_equipped(owner)
+		for uid: int in snapshot.inventory.items_of(owner):
+			if not snapshot.inventory.transfer(uid, persistent_owner):
+				return false
+		for slot: Variant in equipped.keys():
+			if not snapshot.inventory.equip(persistent_owner, int(equipped[slot])):
+				return false
+	if not bool(save_store.save_world(save_slot, snapshot).get("ok", false)):
+		return false
+	inventory.restore(live_inventory)
+	world_state.flags.clear()
+	world_state.flags.merge(snapshot.flags, true)
+	return true
+
+
+func _commit_supply_request(action: String, owner: String) -> bool:
+	if save_store == null or world_state == null or player == null or player.dead or character_state == null:
+		return false
+	if owner != "character:%d" % player.id or world_state.inventory != inventory:
+		return false
+	var snapshot := WorldState.from_dict(world_state.to_dict(), item_db)
+	if snapshot == null:
+		return false
+	var state := str(snapshot.flags.get("q03_supply_request.state", "not_started"))
+	var request := 0
+	for item: Variant in snapshot.inventory.to_dict()["items"].values():
+		if str(item.get("def_id", "")) == "q03_supply_request":
+			request = int(item["uid"])
+			break
+	if item_db == null or not item_db.has_item("q03_supply_request"):
+		return false
+	var request_def := item_db.get_item("q03_supply_request")
+	if str(request_def.get("type", "")) != "quest" or int(request_def.get("floor_tier", 0)) != 1 or not ItemDB.validate_item(request_def).is_empty():
+		return false
+	match action:
+		"accept":
+			if state != "not_started" or request != 0:
+				return false
+			if snapshot.inventory.create("q03_supply_request", owner) < 0:
+				return false
+			snapshot.flags["q03_supply_request.state"] = "active"
+		"hand_in":
+			if state != "active" or request == 0 or snapshot.inventory.owner_of(request) != owner:
+				return false
+			if item_db == null or not item_db.has_item("healing_draught"):
+				return false
+			var reward := item_db.get_item("healing_draught")
+			if str(reward.get("type", "")) != "consumable" or not ItemDB.validate_item(reward).is_empty():
+				return false
+			if not snapshot.inventory.transfer(request, "consumed"):
+				return false
+			if snapshot.inventory.create("healing_draught", owner) < 0:
+				return false
+			snapshot.flags["q03_supply_request.state"] = "completed"
 		_:
 			return false
 	var live_inventory := snapshot.inventory.to_dict()

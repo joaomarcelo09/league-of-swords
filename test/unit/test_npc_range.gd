@@ -1223,3 +1223,96 @@ func test_tavi_note_ground_and_recovery_prevent_replacement() -> void:
 	assert_true(state.inventory.transfer(note, "merchant:floor1_city_merchant"))
 	assert_false(main._commit_tavi_note("accept", owner))
 	assert_eq(state.inventory.items_of("merchant:floor1_city_merchant"), [note])
+
+
+func test_supply_request_delivery_atomic_and_retry() -> void:
+	var state := WorldState.new()
+	state.inventory = Inventory.new(_item_db)
+	var sim := WorldSim.new(_zone, _registry, state.inventory, _item_db)
+	var player := _player(sim, _center())
+	var owner := "character:%d" % player.id
+	var store := FailingQuestStore.new(TEST_ROOT, _item_db)
+	assert_true(store.save_world("supply", state).get("ok", false))
+	var main := MainView.new()
+	autofree(main)
+	main.world_state = state
+	main.inventory = state.inventory
+	main.item_db = _item_db
+	main.player = player
+	main.save_store = store
+	main.save_slot = "supply"
+	main.character_state = CharacterState.new()
+	main.character_state.id = "char_1"
+	var panel := MerchantPanel.new()
+	add_child_autofree(panel)
+	panel.supply_commit = main._commit_supply_request
+	panel.quest_commit = main._commit_merchant_quest
+	panel.open_for({"id": "floor1_apothecary"}, state.inventory, _item_db, owner, state.flags)
+	assert_true(panel.herb_button.visible)
+	assert_true(panel.supply_label.text.contains("Tavi"))
+	store.fail_write = true
+	panel.supply_button.pressed.emit()
+	assert_false(state.flags.has("q03_supply_request.state"))
+	assert_eq(state.inventory.items_of(owner), [])
+	assert_true(panel.supply_label.text.contains("try again"))
+	store.fail_write = false
+	panel.supply_button.pressed.emit()
+	assert_eq(state.flags.get("q03_supply_request.state"), "active")
+	var request: int = state.inventory.items_of(owner)[0]
+	assert_eq(state.inventory.def_id_of(request), "q03_supply_request")
+	var saved: WorldState = store.load_world("supply").get("value")
+	assert_eq(saved.flags.get("q03_supply_request.state"), "active")
+	assert_eq(saved.inventory.items_of("character:char_1"), [request])
+	assert_false(main._commit_supply_request("accept", owner))
+	assert_false(main._commit_supply_request("hand_in", "character:999"))
+	panel.open_for({"id": "floor1_city_merchant"}, state.inventory, _item_db, owner, state.flags)
+	assert_true(panel.quest_button.visible)
+	assert_true(panel.ledger_button.visible)
+	assert_true(panel.note_button.visible)
+	assert_true(panel.supply_button.visible)
+	store.fail_write = true
+	panel.supply_button.pressed.emit()
+	assert_eq(state.inventory.items_of(owner), [request])
+	assert_eq(state.flags.get("q03_supply_request.state"), "active")
+	saved = store.load_world("supply").get("value")
+	assert_eq(saved.inventory.items_of("character:char_1"), [request])
+	store.fail_write = false
+	panel.supply_button.pressed.emit()
+	assert_eq(state.flags.get("q03_supply_request.state"), "completed")
+	assert_true(state.inventory.is_consumed(request))
+	var rewards := state.inventory.items_of(owner)
+	assert_eq(rewards.size(), 1)
+	assert_eq(state.inventory.def_id_of(rewards[0]), "healing_draught")
+	assert_false(main._commit_supply_request("hand_in", owner))
+	assert_eq(state.flags.get("diamond_quest", "not_started"), "not_started")
+	panel.quest_button.pressed.emit()
+	assert_eq(state.flags.get("diamond_quest"), "seeking")
+	saved = store.load_world("supply").get("value")
+	assert_true(saved.inventory.is_consumed(request))
+	assert_eq(saved.inventory.items_of("character:char_1"), rewards)
+	assert_eq(saved.flags.get("q03_supply_request.state"), "completed")
+
+
+func test_supply_request_ground_and_recovery_prevent_replacement() -> void:
+	var state := WorldState.new()
+	state.inventory = Inventory.new(_item_db)
+	var sim := WorldSim.new(_zone, _registry, state.inventory, _item_db)
+	var player := _player(sim, _center())
+	var owner := "character:%d" % player.id
+	var request := state.inventory.create("q03_supply_request", "ground:floor1")
+	var main := MainView.new()
+	autofree(main)
+	main.world_state = state
+	main.inventory = state.inventory
+	main.item_db = _item_db
+	main.player = player
+	main.save_store = FailingQuestStore.new(TEST_ROOT, _item_db)
+	main.save_slot = "supply_ground"
+	main.character_state = CharacterState.new()
+	main.character_state.id = "char_1"
+	assert_false(main._commit_supply_request("accept", owner))
+	assert_true(state.inventory.pickup(request, owner))
+	assert_false(main._commit_supply_request("accept", owner))
+	assert_true(state.inventory.transfer(request, "merchant:floor1_city_merchant"))
+	assert_false(main._commit_supply_request("accept", owner))
+	assert_eq(state.inventory.items_of("merchant:floor1_city_merchant"), [request])

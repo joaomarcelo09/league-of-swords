@@ -81,6 +81,14 @@
     "stats": {},
     "effects": {}
   },
+  "q03_supply_request": {
+    "id": "q03_supply_request",
+    "name": "Elowen's Supply Request",
+    "type": "quest",
+    "floor_tier": 1,
+    "stats": {},
+    "effects": {}
+  },
   "q03_tavi_note": {
     "id": "q03_tavi_note",
     "name": "Tavi's Note",
