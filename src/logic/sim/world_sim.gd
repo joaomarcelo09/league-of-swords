@@ -1239,7 +1239,7 @@ func apply_damage(source_id: int, target: Entity, amount: float) -> void:
 	})
 	if target.hp <= 0.0:
 		var source := get_entity(source_id)
-		if target.enemy_type_id == "bog_slime" and source != null and source.kind == "player" and str(quest_flags.get("q12_slime.state", "not_started")) == "active" and int(quest_flags.get("q12_slime.count", 0)) < 3:
+		if _qualifies_for_slime_quest(target, source):
 			if not slime_defeat_commit.is_valid() or not bool(slime_defeat_commit.call("defeat", "character:%d" % source_id)):
 				target.hp = previous_hp
 				_events.append({"type": "slime_quest_save_failed", "tick": tick_count})
@@ -1260,6 +1260,16 @@ func apply_damage(source_id: int, target: Entity, amount: float) -> void:
 		})
 		_award_defeat_xp(source_id, target)
 		_handle_entity_death(target, committed_ruin)
+
+
+func _qualifies_for_slime_quest(target: Entity, source: Entity) -> bool:
+	if target.enemy_type_id != "bog_slime":
+		return false
+	if source == null or source.kind != "player":
+		return false
+	if str(quest_flags.get("q12_slime.state", "not_started")) != "active":
+		return false
+	return int(quest_flags.get("q12_slime.count", 0)) < 3
 
 
 func _commit_ruin_guardian(guardian: Entity) -> bool:
