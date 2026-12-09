@@ -144,6 +144,48 @@ func test_death_screen_flow_full() -> void:
 	assert_gt(view.world.tick_count, tick_before_run, "Simulation should resume stepping after respawn")
 
 
+func test_handoff_clears_held_input_and_persists_same_world() -> void:
+	var view := MainView.new()
+	view.save_root = TEST_ROOT
+	view.save_slot = TEST_SLOT
+	autofree(view)
+	view._ready()
+
+	var dead_id := view.character_state.id
+	view.world_state.flags["handoff_flag"] = true
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	view.player_input.handle_input(click, view.player.pos)
+	assert_true(view.player_input.is_holding_right)
+
+	view.world.apply_damage(99, view.player, 9999.0)
+	view._process(0.016)
+	assert_true(view.death_screen.is_open())
+	view._handle_player_death({"type": "death", "target": view.player.id})
+	assert_eq(view.world_state.cemetery.size(), 1)
+
+	view.death_screen.name_input.text = "Successor"
+	view.death_screen.start_button.pressed.emit()
+	assert_false(view.death_screen.is_open())
+	assert_false(view.player_input.is_holding_right)
+	assert_eq(view.player_input.held_destination, Vector2.INF)
+	assert_eq(view.player_input.world, view.world)
+	assert_eq(view.player_input.player_id, view.player.id)
+	assert_eq(view.player_input.process_mode, Node.PROCESS_MODE_INHERIT)
+	assert_null(view.player_input.handle_process(0.2, view.player.pos + Vector2(2, 0)))
+	assert_null(view.player.command)
+	assert_not_null(view.player_input.handle_input(click, view.player.pos))
+
+	var store := SaveStore.new(TEST_ROOT, view.item_db)
+	var saved_world: WorldState = store.load_world(TEST_SLOT, view.item_db).get("value")
+	assert_true(saved_world.flags.get("handoff_flag", false))
+	assert_eq(saved_world.cemetery.size(), 1)
+	assert_eq(saved_world.cemetery[0].get("character_id"), dead_id)
+	assert_false(Lifecycle.load_playable(store, TEST_SLOT, dead_id, view.item_db).get("ok", false))
+	assert_true(Lifecycle.load_playable(store, TEST_SLOT, view.character_state.id, view.item_db).get("ok", false))
+
+
 func test_respawn_after_death_far_from_town_starts_in_town() -> void:
 	var view := MainView.new()
 	view.save_root = TEST_ROOT
