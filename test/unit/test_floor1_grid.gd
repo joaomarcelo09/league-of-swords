@@ -149,6 +149,29 @@ func test_all_adjacent_chunks_are_connected_by_open_edges() -> void:
 				assert_gte(open, CHUNK / 4, "chunk [%d, %d] opens south to [%d, %d]" % [x, y, x, y + 1])
 
 
+func test_foliage_cells_match_existing_decor_across_a_chunk_seam() -> void:
+	var left: Zone = zones["floor1_x5_y1"]
+	var right: Zone = zones["floor1_x6_y1"]
+	var left_view := ZoneView.new()
+	var right_view := ZoneView.new()
+	left_view.build(left)
+	right_view.build(right)
+	var found := 0
+	for y in range(CHUNK):
+		for edge: Array in [[left, left_view, CHUNK - 1], [right, right_view, 0]]:
+			var zone: Zone = edge[0]
+			var view: ZoneView = edge[1]
+			var tile := Vector2i(edge[2], y)
+			if zone.decor_at(tile) == "grass_tuft":
+				found += 1
+				assert_true(zone.is_walkable(tile))
+				assert_eq(view.decor_layer.get_cell_source_id(tile), ZoneView.FOLIAGE_SOURCE_ID)
+				assert_eq(view.decor_layer.get_cell_atlas_coords(tile), Vector2i(1, 0))
+	assert_gt(found, 0)
+	left_view.free()
+	right_view.free()
+
+
 func test_every_walkable_tile_is_reachable_from_the_entry() -> void:
 	var start := _start_entry()
 	assert_true(_walkable(start), "entry must be walkable")

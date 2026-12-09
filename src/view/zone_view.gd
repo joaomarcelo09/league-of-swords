@@ -15,6 +15,8 @@ const SHOP_CUE_SOURCE_ID: int = 5
 const SHOP_CUE_TEXTURE_PATH: String = "res://assets/tiles/shop_cues.svg"
 const ROAD_EDGE_SOURCE_ID: int = 6
 const ROAD_EDGE_TEXTURE_PATH: String = "res://assets/tiles/road_edges.svg"
+const FOLIAGE_SOURCE_ID: int = 7
+const FOLIAGE_TEXTURE_PATH: String = "res://assets/tiles/foliage.svg"
 const ROAD_EDGE_DIRECTIONS: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const RUIN_LAYER_NAMES := ["Foundation", "Shadow", "Stairs", "Walls", "Pillars", "Decoration"]
 
@@ -117,7 +119,11 @@ func build(zone: Zone, neighbor_type: Callable = Callable()) -> void:
 			if decor_id == "guardian_hole":
 				_build_ruin(t)
 			elif tileset.has_decor(decor_id):
-				decor_layer.set_cell(t, ATLAS_SOURCE_ID, tileset.decor_coords(decor_id))
+				if tileset_path == TilesetData.DEFAULT_PATH and decor_id in ["tree", "grass_tuft"]:
+					var foliage_coord := Vector2i(0, 0) if decor_id == "tree" else Vector2i(1, 0)
+					decor_layer.set_cell(t, FOLIAGE_SOURCE_ID, foliage_coord)
+				else:
+					decor_layer.set_cell(t, ATLAS_SOURCE_ID, tileset.decor_coords(decor_id))
 			elif not _warned_decor.has(decor_id):
 				# Unknown decor id: draw nothing (ground tile still shows), warn once.
 				_warned_decor[decor_id] = true
@@ -268,6 +274,12 @@ func _ensure_tileset() -> void:
 	for x in range(4):
 		road_edge_source.create_tile(Vector2i(x, 0))
 	ts.add_source(road_edge_source, ROAD_EDGE_SOURCE_ID)
+	var foliage_source := TileSetAtlasSource.new()
+	foliage_source.texture = load(FOLIAGE_TEXTURE_PATH) as Texture2D
+	foliage_source.texture_region_size = Vector2i(32, 32)
+	for x in range(2):
+		foliage_source.create_tile(Vector2i(x, 0))
+	ts.add_source(foliage_source, FOLIAGE_SOURCE_ID)
 	tile_set = ts
 
 
