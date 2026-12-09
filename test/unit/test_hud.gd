@@ -208,6 +208,35 @@ func test_loot_pickup_rejects_dead_player_and_unmarked_item() -> void:
 	assert_true(hud.pickup_loot_item(uid))
 
 
+func test_repeated_loot_drop_after_pickup_only_spawns_ground_items() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry, null, _zone_view)
+	var picked_uid := _inventory.create("healing_draught", "ground:floor1")
+	var ground_uid := _inventory.create("iron_sword", "ground:floor1")
+	var items: Array[int] = [picked_uid, ground_uid]
+	var event: Dictionary = {"type": "loot_drop", "items": items, "tile": player.tile()}
+	assert_eq(hud.spawn_loot_drop(event).size(), 2)
+	var ground_marker := hud.get_loot_marker(ground_uid)
+	assert_true(hud.pickup_loot_item(picked_uid))
+	var new_ground_uid := _inventory.create("iron_plate", "ground:floor1")
+	items.append(new_ground_uid)
+	assert_eq(hud.spawn_loot_drop(event).size(), 1)
+	assert_eq(hud.spawn_loot_drop(event).size(), 0)
+	assert_false(hud.get_loot_markers().has(picked_uid))
+	assert_eq(hud.get_loot_marker(ground_uid), ground_marker)
+	assert_true(hud.get_loot_markers().has(new_ground_uid))
+	var owner := "character:%d" % player.id
+	assert_eq(_inventory.owner_of(picked_uid), owner)
+	assert_eq(_inventory.items_of(owner).count(picked_uid), 1)
+	assert_eq(_inventory.owner_of(ground_uid), "ground:floor1")
+	assert_eq(_inventory.owner_of(new_ground_uid), "ground:floor1")
+	assert_false(hud.pickup_loot_item(picked_uid))
+	assert_true(hud.pickup_loot_item(ground_uid))
+
+
 # --- 6. Proximity Pickup ---
 
 func test_proximity_pickup_when_player_walks_within_radius() -> void:

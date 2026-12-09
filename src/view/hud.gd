@@ -903,11 +903,11 @@ func spawn_loot_drop(event: Dictionary) -> Array[LootDropView]:
 	var count := items.size()
 	for i in range(count):
 		var uid: int = int(items[i])
-		if loot_markers.has(uid):
+		if loot_markers.has(uid) or inventory == null:
 			continue
-		var def_id := ""
-		if inventory != null:
-			def_id = inventory.def_id_of(uid)
+		if not inventory.owner_of(uid).begins_with("ground:"):
+			continue
+		var def_id := inventory.def_id_of(uid)
 
 		var item_name := def_id
 		if item_db != null and not def_id.is_empty():
