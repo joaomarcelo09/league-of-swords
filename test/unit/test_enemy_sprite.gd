@@ -229,6 +229,35 @@ func test_dead_sprite_view_lingers_for_death_animation_then_frees() -> void:
 	assert_almost_eq(steps, expected, 1, "lingers about frame_count / fps seconds")
 
 
+func test_regular_enemy_death_frames_fade_and_hold() -> void:
+	var enemy_types: Array[String] = ["ash_stalker", "bog_slime", "cinder_bat"]
+	for enemy_type: String in enemy_types:
+		var session := GameSession.new(_zone, _registry)
+		var enemy := session.world.spawn_enemy(enemy_type, Vector2i(4, 10))
+		var view := _new_view(session, enemy)
+		assert_true(view.has_sprite(), enemy_type)
+		if not view.has_sprite():
+			continue
+		view.notify_hurt(0, session.world.tick_length)
+		enemy.dead = true
+		view.sync()
+		assert_eq(view.sprite.current_anim, AnimState.ANIM_DEATH, enemy_type)
+		assert_almost_eq(view.sprite.modulate.a, 1.0, 0.001)
+		var duration := view.death_seconds()
+		view.sprite.advance(duration * 0.75)
+		view.sync()
+		assert_between(view.sprite.modulate.a, 0.0, 1.0, enemy_type)
+		assert_lt(view.sprite.modulate.a, 1.0, enemy_type)
+		view.sprite.advance(duration)
+		view.sync()
+		var last_frame := view.sprite.current_frame
+		assert_false(view.sprite.is_playing, enemy_type)
+		assert_almost_eq(view.sprite.modulate.a, 0.0, 0.001)
+		view.sync()
+		assert_eq(view.sprite.current_frame, last_frame, enemy_type)
+		assert_eq(view.sprite.current_anim, AnimState.ANIM_DEATH, enemy_type)
+
+
 func test_boss_scream_layout_rows_exist_in_the_generated_sheet() -> void:
 	var layout := CharacterAppearance.load_json("res://data/sprites/layout_thornback_warden.json")
 	var scream: Dictionary = layout.get("animations", {}).get("scream", {})

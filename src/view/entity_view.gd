@@ -16,6 +16,7 @@ const LAYOUT_DIR: String = "res://data/sprites/"
 ## Enemy "layout" value that selects LayeredSprite.DEFAULT_LAYOUT_PATH.
 const DEFAULT_LAYOUT_ID: String = "default"
 const DEFAULT_VIEW_SCALE: float = 1.0
+const REGULAR_ENEMY_TYPES: Array[String] = ["ash_stalker", "bog_slime", "cinder_bat"]
 ## Layer name an enemy's held weapon is drawn on; the phase 2 block swaps its texture.
 const DEFAULT_WEAPON_LAYER: String = "weapon"
 ## Enemy "phase2" view block keys (data/enemies.json).
@@ -188,8 +189,25 @@ func sync(lerp_weight: float = 1.0) -> void:
 			_pending_attack_seconds = 0.0
 			var prioritize_attack := entity.enemy_type_id == "ruin_guardian" and entity.state == "active"
 			animator.update(sprite, entity.pos, entity.dead, attack_dir, now_tick, attack_s, entity.state == "scream", prioritize_attack)
+		_update_defeat_fade()
 
 	queue_redraw()
+
+
+func _update_defeat_fade() -> void:
+	if not entity.dead or entity.enemy_type_id not in REGULAR_ENEMY_TYPES:
+		return
+	if sprite.current_anim != CharacterAnimator.ANIM_DEATH:
+		return
+	var death: Dictionary = sprite.layout.get("animations", {}).get("death", {})
+	var frames := int(death.get("frame_count", 0))
+	var fps := float(death.get("fps", 0.0))
+	if frames <= 0 or fps <= 0.0:
+		return
+	var progress := (float(sprite.current_frame) + sprite.frame_timer * fps) / float(frames)
+	if not sprite.is_playing:
+		progress = 1.0
+	sprite.modulate.a = 1.0 - clampf((progress - 0.5) * 2.0, 0.0, 1.0)
 
 
 ## Pure: resolves an enemy "layout" value to a res:// path. "" or "default" -> the
