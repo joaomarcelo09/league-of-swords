@@ -5,6 +5,8 @@ const DEFAULT_MARKER_SIZE: float = 8.0
 const DEFAULT_MARKER_COLOR := Color(1.0, 0.84, 0.0, 1.0)
 const DEFAULT_BORDER_COLOR := Color(0.1, 0.1, 0.1, 0.9)
 const DEFAULT_LABEL_COLOR := Color(1.0, 1.0, 1.0, 1.0)
+const HALO_COLOR := Color(1.0, 0.78, 0.25, 0.12)
+const LABEL_BACKING_COLOR := Color(0.04, 0.04, 0.06, 0.88)
 
 var uid: int = 0
 var tile: Vector2i = Vector2i.ZERO
@@ -56,8 +58,6 @@ func _setup_label() -> void:
 	label = Label.new()
 	label.name = "ItemLabel"
 	label.text = item_name
-	label.position = Vector2(-60.0, -marker_size - 18.0)
-	label.size = Vector2(120.0, 16.0)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", 11)
@@ -65,12 +65,19 @@ func _setup_label() -> void:
 	label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.9))
 	label.add_theme_constant_override("shadow_offset_x", 1)
 	label.add_theme_constant_override("shadow_offset_y", 1)
+	var backing := StyleBoxFlat.new()
+	backing.bg_color = LABEL_BACKING_COLOR
+	backing.set_content_margin_all(3.0)
+	backing.set_corner_radius_all(3)
+	label.add_theme_stylebox_override("normal", backing)
 	add_child(label)
+	label.size = label.get_combined_minimum_size()
+	label.position = Vector2(-label.size.x * 0.5, -marker_size - label.size.y - 4.0)
 
 
 func _draw() -> void:
 	var s := marker_size
-	# Draw diamond shape
+	draw_circle(Vector2.ZERO, s * 1.8, HALO_COLOR)
 	var diamond := PackedVector2Array([
 		Vector2(0, -s),
 		Vector2(s, 0),
@@ -78,7 +85,6 @@ func _draw() -> void:
 		Vector2(-s, 0)
 	])
 	draw_colored_polygon(diamond, marker_color)
-	# Draw border
 	var border := PackedVector2Array([
 		Vector2(0, -s),
 		Vector2(s, 0),
