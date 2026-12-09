@@ -97,6 +97,28 @@ func initialize_smith_stock(slot: String, world_state: WorldState) -> Dictionary
 	return result
 
 
+func initialize_tavi_stock(slot: String, world_state: WorldState) -> Dictionary:
+	if world_state == null or world_state.inventory == null or world_state.inventory.item_db == null:
+		return {"ok": false, "error": "Cannot initialize Tavi stock", "value": null}
+	if world_state.flags.get("floor1_tavi_stock_initialized", false) == true:
+		return {"ok": true, "error": "", "value": null}
+	var db := world_state.inventory.item_db
+	if not db.has_item("healing_draught"):
+		return {"ok": false, "error": "Tavi stock definition is missing", "value": null}
+	var snapshot := WorldState.from_dict(world_state.to_dict(), db)
+	if snapshot == null:
+		return {"ok": false, "error": "Cannot validate world for Tavi stock", "value": null}
+	if snapshot.inventory.create("healing_draught", "merchant:floor1_city_merchant") < 0:
+		return {"ok": false, "error": "Cannot create Tavi stock", "value": null}
+	snapshot.flags["floor1_tavi_stock_initialized"] = true
+	var result := save_world(slot, snapshot)
+	if not result.get("ok", false):
+		return result
+	world_state.inventory.restore(snapshot.inventory.to_dict())
+	world_state.flags = snapshot.flags.duplicate(true)
+	return result
+
+
 func load_world(slot: String, p_item_db: ItemDB = null) -> Dictionary:
 	if not is_valid_name(slot):
 		return {
