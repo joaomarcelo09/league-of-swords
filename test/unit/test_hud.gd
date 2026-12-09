@@ -73,6 +73,8 @@ func test_format_hp_text_and_ratio() -> void:
 	assert_eq(HUD.format_hp_text(45.2, 100.0), "45/100")
 	assert_eq(HUD.format_hp_text(0.0, 100.0), "0/100")
 	assert_eq(HUD.format_hp_text(-5.0, 100.0), "0/100", "Negative HP should clamp to 0")
+	assert_eq(HUD.format_hp_text(120.0, 100.0), "100/100")
+	assert_eq(HUD.format_hp_text(5.0, 0.0), "0/1")
 
 	assert_almost_eq(HUD.hp_fraction(50.0, 100.0), 0.5, 0.001)
 	assert_almost_eq(HUD.hp_fraction(100.0, 100.0), 1.0, 0.001)

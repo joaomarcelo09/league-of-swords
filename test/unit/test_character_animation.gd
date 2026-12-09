@@ -245,6 +245,49 @@ func test_first_view_sync_after_ground_click_shows_movement() -> void:
 	assert_eq(main.player_sprite.current_dir, "right")
 
 
+func test_moving_player_hit_and_death_survive_repeated_view_syncs() -> void:
+	for use_design in [false, true]:
+		var map := "#####\n#...#\n#...#\n#####"
+		var legend := {"entry": [1, 1], "legend": {"#": {"walkable": false}, ".": {"walkable": true}}}
+		var sim := WorldSim.new(Zone.load_from_strings(map, legend), null)
+		var player := sim.spawn("player", Vector2i(1, 1), 4.0, 100.0)
+		var main: MainView = autofree(MainView.new())
+		main.world = sim
+		main.player = player
+		main.zone_view = autofree(ZoneView.new())
+		main.entity_layer = autofree(EntityLayer.new())
+		main.entity_layer.setup_world(sim, main.zone_view, null)
+		if use_design:
+			var design = autofree(load("res://src/view/player_design_sprite.gd").new())
+			assert_true(design.setup())
+			main.player_sprite = design
+		else:
+			main.player_sprite = autofree(LayeredSprite.new(LAYOUT_PATH))
+		main.player_animator.reset(player.pos)
+		main._update_views()
+		var input: PlayerInput = autofree(PlayerInput.new(player.id, sim))
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_RIGHT
+		click.pressed = true
+		input.handle_input(click, Vector2(2.25, 1.5))
+		sim.step(sim.tick_length)
+		main._update_views()
+		assert_eq(main.player_sprite.current_anim, "walk")
+		sim.apply_damage(99, player, 10.0)
+		main._update_views()
+		var hurt_anim := "recovery" if use_design else "hurt"
+		assert_eq(main.player_sprite.current_anim, hurt_anim)
+		main._update_views()
+		assert_eq(main.player_sprite.current_anim, hurt_anim)
+		sim.apply_damage(99, player, 100.0)
+		main._update_views()
+		assert_true(player.dead)
+		assert_eq(main.player_sprite.current_anim, "death")
+		for _i in range(3):
+			main._update_views()
+			assert_eq(main.player_sprite.current_anim, "death")
+
+
 func test_obstructed_movement_returns_to_idle() -> void:
 	var map := "#####\n#...#\n#...#\n#...#\n#####"
 	var legend := {"entry": [2, 2], "legend": {"#": {"walkable": false}, ".": {"walkable": true}}}

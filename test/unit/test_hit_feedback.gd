@@ -25,6 +25,44 @@ func _layer(world: WorldSim = null) -> VfxLayer:
 	return layer
 
 
+func test_player_damage_updates_both_bars_and_feedback_once_per_event() -> void:
+	var world := _world()
+	var player := world.spawn("player", Vector2i(2, 2), 4.0)
+	var main: MainView = autofree(MainView.new())
+	main.world = world
+	main.player = player
+	main.registry = _registry
+	main.zone_view = autofree(ZoneView.new())
+	main.player_marker = autofree(Node2D.new())
+	main.camera = autofree(GameCamera.new(_registry))
+	main.entity_layer = autofree(EntityLayer.new())
+	main.entity_layer.setup_world(world, main.zone_view, _registry, main.player_marker)
+	main.hud = autofree(HUD.new())
+	main.hud.setup(null, world, player, null, null, _registry)
+	var max_hp := player.stats.max_hp
+	world.apply_damage(99, player, 10.0)
+	main._update_views()
+	assert_eq(main.hud.hp_bar_comp.label.text, HUD.format_hp_text(max_hp - 10.0, max_hp))
+	assert_almost_eq(main.entity_layer.player_hp_bar.ratio, (max_hp - 10.0) / max_hp, 0.001)
+	assert_true(main.player_flash.active)
+	assert_eq(main.camera.shake_seed, 1)
+	main.player_flash.advance(0.01)
+	main._update_views()
+	assert_eq(main.camera.shake_seed, 1)
+	assert_almost_eq(main.player_flash.elapsed, 0.01, 0.0001)
+	world.apply_damage(99, player, 1.0)
+	world.apply_damage(99, player, 1.0)
+	main._update_views()
+	assert_eq(main.camera.shake_seed, 3)
+	world.apply_damage(99, player, max_hp)
+	main._update_views()
+	assert_eq(main.hud.hp_bar_comp.label.text, "0/%d" % int(round(max_hp)))
+	assert_eq(main.entity_layer.player_hp_bar.ratio, 0.0)
+	assert_eq(main.camera.shake_seed, 4)
+	main._update_views()
+	assert_eq(main.camera.shake_seed, 4)
+
+
 # --- flash -----------------------------------------------------------------------------
 
 func test_flash_strength_curve() -> void:

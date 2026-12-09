@@ -1031,13 +1031,14 @@ func _update_views() -> void:
 	if entity_layer != null:
 		events = entity_layer.last_events
 	var player_hit := _player_was_damaged(events)
-	if player_hit:
-		_play_player_hit_feedback()
+	for event: Dictionary in events:
+		if str(event.get("type", "")) == "damage" and int(event.get("target", -1)) == player.id:
+			_play_player_hit_feedback()
 	if player_sprite is PlayerDesignSprite:
 		player_sprite.sync_player(player, world, events, get_process_delta_time())
 	elif player_sprite != null:
 		var now_tick: int = world.tick_count if world != null else 0
-		if player_hit:
+		if player_hit and not player.dead:
 			player_animator.trigger_hurt(player_sprite, now_tick, world.tick_length if world != null else 0.0)
 		var attack_dir: Variant = _player_attack_dir(events)
 		var slash_s := 0.0
