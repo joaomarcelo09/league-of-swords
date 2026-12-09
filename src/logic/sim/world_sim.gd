@@ -767,7 +767,7 @@ func _apply_command(entity: Entity, cmd: Commands.Command) -> void:
 		if zone != null and not zone.find_path(entity.tile(), cmd.target).is_empty() and (entity.command is Commands.Dash or can_move_to(entity, cmd)):
 			_deferred_moves[entity.id] = cmd
 		return
-	if entity.command is Commands.Dash:
+	if entity.command is Commands.Dash and not (cmd is Commands.CastSkill or cmd is Commands.Dash):
 		return
 	if entity.command is Commands.CastSkill and (cmd is Commands.MoveTo or cmd is Commands.AttackTarget):
 		return
@@ -1354,7 +1354,7 @@ func _begin_cast_skill(entity: Entity, cmd: Commands.CastSkill) -> bool:
 		return false
 
 	var to_aim := cmd.aim - entity.pos
-	if to_aim.is_zero_approx():
+	if to_aim.is_zero_approx() or not to_aim.is_finite():
 		_events.append({
 			"type": "cast_failed",
 			"tick": tick_count,
@@ -1375,7 +1375,7 @@ func _begin_cast_skill(entity: Entity, cmd: Commands.CastSkill) -> bool:
 		})
 		return false
 
-	if entity.command is Commands.CastSkill:
+	if entity.command is Commands.CastSkill or entity.command is Commands.Dash:
 		return false
 	entity.path.clear()
 	entity.path_index = 0
@@ -1442,7 +1442,7 @@ func _begin_dash(entity: Entity, cmd: Commands.Dash) -> bool:
 		})
 		return false
 
-	if entity.command is Commands.CastSkill:
+	if entity.command is Commands.CastSkill or entity.command is Commands.Dash:
 		return false
 	var dash_dict: Dictionary = dash_data as Dictionary
 	var distance_tiles: float = float(dash_dict.get("distance_tiles", 0.0))

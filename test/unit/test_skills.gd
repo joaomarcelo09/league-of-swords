@@ -676,3 +676,61 @@ func test_cast_buffers_latest_reachable_move_and_discards_on_death() -> void:
 		assert_eq((player.command as Commands.MoveTo).target, Vector2i(3, 4))
 		assert_ne(player.pos, start_pos)
 		assert_eq(player.skill_ready_ticks.get("Q", 0.0), ready)
+
+
+func test_non_finite_aim_rejected_without_effect_or_cooldown() -> void:
+	var sim := WorldSim.new(_zone, _registry)
+	var player := sim.spawn("player", Vector2i(1, 1), 4.0)
+	player.hp = 20.0
+	for aim: Vector2 in [Vector2(NAN, 1.0), Vector2(INF, 0.0), player.pos]:
+		sim.submit(Commands.cast_skill(player.id, "R", aim))
+		sim.step(sim.tick_length)
+		var events: Array[Dictionary] = sim.drain_events()
+		assert_eq(events.size(), 1)
+		assert_eq(events[0].get("type"), "cast_failed")
+		assert_eq(events[0].get("reason"), "zero_direction")
+		assert_eq(player.hp, 20.0)
+		assert_true(player.buffs.is_empty())
+		assert_false(player.skill_ready_ticks.has("R"))
+
+
+func test_each_skill_rejects_cooldown_and_accepts_at_expiry() -> void:
+	for key: String in ["Q", "W", "R"]:
+		var sim := WorldSim.new(_zone, _registry)
+		var player := sim.spawn("player", Vector2i(1, 1), 4.0)
+		var enemy := sim.spawn("enemy", Vector2i(3, 1), 0.0, 500.0)
+		player.hp = 50.0
+		sim.submit(Commands.cast_skill(player.id, key, enemy.pos))
+		for i in range(10):
+			sim.step(sim.tick_length)
+		var first_events: Array[Dictionary] = sim.drain_events()
+		var casts := 0
+		for event: Dictionary in first_events:
+			if event.get("type") == "skill_cast":
+				casts += 1
+		assert_eq(casts, 1, key)
+		var ready: float = player.skill_ready_ticks[key]
+		var hp := player.hp
+		var enemy_hp := enemy.hp
+		var buff_count := player.buffs.size()
+		sim.submit(Commands.cast_skill(player.id, key, enemy.pos))
+		sim.step(sim.tick_length)
+		var rejected: Array[Dictionary] = sim.drain_events()
+		assert_eq(rejected.size(), 1, key)
+		assert_eq(rejected[0].get("reason"), "cooldown", key)
+		assert_eq(player.skill_ready_ticks[key], ready, key)
+		assert_eq(player.hp, hp, key)
+		assert_eq(enemy.hp, enemy_hp, key)
+		assert_eq(player.buffs.size(), buff_count, key)
+		while sim.tick_count < int(ceil(ready)) - 1:
+			sim.step(sim.tick_length)
+			sim.drain_events()
+		sim.submit(Commands.cast_skill(player.id, key, enemy.pos))
+		for i in range(10):
+			sim.step(sim.tick_length)
+		var resumed: Array[Dictionary] = sim.drain_events()
+		casts = 0
+		for event: Dictionary in resumed:
+			if event.get("type") == "skill_cast":
+				casts += 1
+		assert_eq(casts, 1, key)

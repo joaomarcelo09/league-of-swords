@@ -148,3 +148,43 @@ func test_missing_config_switches_effect_off() -> void:
 	assert_false(q.fail_active)
 	assert_eq(q.fail_flash, 0.0)
 	assert_false(q.is_fail_label_visible())
+
+
+func test_simulation_rejections_reach_matching_slot() -> void:
+	for key: String in ["Q", "W", "R", "E"]:
+		var aim := _player.pos if key != "E" else Vector2.ZERO
+		if key == "E":
+			_session.world.submit(Commands.dash(_player.id, aim))
+		else:
+			_session.world.submit(Commands.cast_skill(_player.id, key, aim))
+		_session.step(_session.world.tick_length)
+		var events: Array[Dictionary] = _session.drain_events()
+		for event: Dictionary in events:
+			_hud.handle_event(event)
+		assert_true(_slot(key).fail_active)
+		assert_eq(_slot(key).fail_label.text, "no target")
+		assert_false(_player.skill_ready_ticks.has(key))
+	assert_eq(_player.dash_ready_tick, 0.0)
+
+
+func test_simulation_cooldown_rejections_show_feedback() -> void:
+	_session.world.submit(Commands.cast_skill(_player.id, "R", _player.pos + Vector2.RIGHT))
+	_session.step(_session.world.tick_length)
+	_session.drain_events()
+	var ready: float = _player.skill_ready_ticks["R"]
+	_session.world.submit(Commands.cast_skill(_player.id, "R", _player.pos + Vector2.RIGHT))
+	_session.step(_session.world.tick_length)
+	for event: Dictionary in _session.drain_events():
+		_hud.handle_event(event)
+	assert_eq(_slot("R").fail_label.text, "cooldown")
+	assert_eq(_player.skill_ready_ticks["R"], ready)
+	_session.world.submit(Commands.dash(_player.id, Vector2.RIGHT))
+	_session.step(_session.world.tick_length)
+	_session.drain_events()
+	var dash_ready := _player.dash_ready_tick
+	_session.world.submit(Commands.dash(_player.id, Vector2.RIGHT))
+	_session.step(_session.world.tick_length)
+	for event: Dictionary in _session.drain_events():
+		_hud.handle_event(event)
+	assert_eq(_slot("E").fail_label.text, "cooldown")
+	assert_eq(_player.dash_ready_tick, dash_ready)
