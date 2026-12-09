@@ -49,6 +49,7 @@ var hud: HUD = null
 var vfx_layer: VfxLayer = null
 ## White hit flash on the player sprite (or the diamond marker), JGT-87.
 var player_flash: HitFlash = null
+var pending_player_hit_feedback: int = 0
 var max_frame_dt_s: float = 0.0
 
 var world_state: WorldState = null
@@ -970,6 +971,7 @@ func _on_ground_move_requested(pos: Vector2) -> void:
 
 
 func _process(delta: float) -> void:
+	_advance_player_hit_feedback()
 	if TelegraphWindupPreview.is_active or LayeredSpritePreview.is_active or HudPreview.is_active or DeathScreenPreview.is_active or VfxPreview.is_active or HitSequencePreview.is_active:
 		_update_views()
 		return
@@ -1033,7 +1035,8 @@ func _update_views() -> void:
 	var player_hit := _player_was_damaged(events)
 	for event: Dictionary in events:
 		if str(event.get("type", "")) == "damage" and int(event.get("target", -1)) == player.id:
-			_play_player_hit_feedback()
+			pending_player_hit_feedback += 1
+	_advance_player_hit_feedback()
 	if player_sprite is PlayerDesignSprite:
 		player_sprite.sync_player(player, world, events, get_process_delta_time())
 	elif player_sprite != null:
@@ -1054,7 +1057,14 @@ func _update_views() -> void:
 
 
 ## View-only: the player was hit this frame -> flash the player and shake the camera.
-func _play_player_hit_feedback() -> void:
+func _advance_player_hit_feedback() -> void:
+	if pending_player_hit_feedback <= 0:
+		return
+	if player_flash != null and player_flash.active:
+		return
+	if camera != null and camera.shaking:
+		return
+	pending_player_hit_feedback -= 1
 	if player_flash == null and player_marker != null:
 		player_flash = HitFlash.attach(player_marker, player_sprite if player_sprite != null else player_marker, registry)
 	if player_flash != null:
