@@ -392,21 +392,22 @@ func test_player_design_walk_phase_and_strike_deduplication() -> void:
 	world.tick_count = 10
 	player.walking_tick = 10
 	player.walking_distance = 1.2
-	player.facing_dir = Vector2(1, 1)
+	player.walking_direction = Vector2(1, 1)
 	design.sync_player(player, world, [], 0.0)
 	assert_eq(design.current_anim, "walk")
 	assert_eq(design.current_dir, "right")
 	var frame: int = design.current_frame
-	player.facing_dir = Vector2(-1, -1)
-	player.pos += player.facing_dir
+	world.tick_count = 11
+	player.walking_tick = 11
+	player.walking_direction = Vector2(-1, -1)
 	design.sync_player(player, world, [], 0.0)
 	assert_eq(design.current_frame, frame)
 	assert_eq(design.current_dir, "left")
-	world.tick_count = 11
+	world.tick_count = 12
 	design.sync_player(player, world, [], 0.0)
 	assert_eq(design.current_anim, "idle")
 	assert_eq(design.current_dir, "left")
-	var strike: Dictionary = {"type": "swing_strike", "entity": 1, "swing_id": 7, "tick": 11, "facing": "left", "hit": false}
+	var strike: Dictionary = {"type": "swing_strike", "entity": 1, "swing_id": 7, "tick": 12, "facing": "left", "hit": false}
 	design.sync_player(player, world, [strike, strike], 0.0)
 	assert_gt(design.extra_slashes.size(), 0)
 	var deadline: float = design.slash_until
@@ -459,8 +460,9 @@ func test_player_design_octant_boundaries_and_stillness() -> void:
 	player.walking_tick = 1
 	var cases := [[22.4, "right"], [22.6, "right"], [67.4, "right"], [67.6, "down"], [112.4, "down"], [112.6, "left"], [157.4, "left"], [157.6, "left"], [202.4, "left"], [202.6, "left"], [247.4, "left"], [247.6, "up"], [292.4, "up"], [292.6, "right"], [337.4, "right"], [337.6, "right"]]
 	for sample in cases:
-		player.facing_dir = Vector2.RIGHT.rotated(deg_to_rad(sample[0]))
-		player.pos += player.facing_dir
+		world.tick_count += 1
+		player.walking_tick = world.tick_count
+		player.walking_direction = Vector2.RIGHT.rotated(deg_to_rad(sample[0]))
 		design.sync_player(player, world, [], 0.0)
 		assert_eq(design.current_dir, sample[1])
 	var last_dir: String = design.current_dir
@@ -609,7 +611,7 @@ func test_player_design_reaction_reuse_in_every_direction() -> void:
 		assert_eq(design.current_dir, direction)
 
 
-func test_player_design_facing_uses_displacement_through_turns() -> void:
+func test_player_design_facing_uses_simulated_direction_through_turns() -> void:
 	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
 	assert_true(design.setup())
 	var world := WorldSim.new(null, null)
@@ -621,6 +623,7 @@ func test_player_design_facing_uses_displacement_through_turns() -> void:
 	player.walking_distance = 1.2
 	player.pos += Vector2.RIGHT
 	player.facing_dir = Vector2.UP
+	player.walking_direction = Vector2.RIGHT
 	design.sync_player(player, world, events, 0.0)
 	assert_eq(design.current_anim, "walk")
 	assert_eq(design.current_dir, "right")
@@ -630,6 +633,7 @@ func test_player_design_facing_uses_displacement_through_turns() -> void:
 	world.tick_count = 2
 	player.walking_tick = 2
 	player.pos += Vector2.DOWN
+	player.walking_direction = Vector2.DOWN
 	design.sync_player(player, world, events, 0.0)
 	assert_eq(design.current_dir, "down")
 	assert_eq(design.current_frame, frame)

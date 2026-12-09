@@ -951,6 +951,7 @@ func step_entity_along_path(entity: Entity, max_dist: float) -> void:
 			if entity.kind == "player" and dist > 0.0:
 				entity.walking_distance += dist
 				entity.walking_tick = tick_count
+				entity.walking_direction = to_target / dist
 			remaining_dist -= dist
 			if remaining_dist < 0.0:
 				remaining_dist = 0.0
@@ -969,6 +970,7 @@ func step_entity_along_path(entity: Entity, max_dist: float) -> void:
 			if entity.kind == "player":
 				entity.walking_distance += step_move.length()
 				entity.walking_tick = tick_count
+				entity.walking_direction = step_move.normalized()
 			remaining_dist = 0.0
 
 

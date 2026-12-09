@@ -110,3 +110,59 @@ func test_candidate_view_tracks_simulated_walk_turns_and_stops() -> void:
 		assert_eq(design.current_dir, sample[1])
 		player.pos = Vector2(4.5, 4.5)
 		main._update_views()
+
+
+func test_candidate_facing_tracks_latest_segment_across_ticks() -> void:
+	var world := WorldSim.new(null, null)
+	var player := world.spawn("player", Vector2i(4, 4), 0.6 / world.tick_length, 100.0)
+	var design = autofree(Candidate.new())
+	var events: Array[Dictionary] = []
+	assert_true(design.setup_candidate())
+	design.sync_player(player, world, events, 0.0)
+	player.path = [Vector2i(5, 4), Vector2i(5, 5)]
+	player.command = Commands.move_to(player.id, Vector2i(5, 5))
+	world.step(world.tick_length * 2.0)
+	design.sync_player(player, world, events, 0.0)
+	assert_eq(design.current_anim, "walk")
+	assert_eq(design.current_dir, "down")
+	var frame: int = design.current_frame
+	assert_eq(frame, int(floor(fposmod(player.walking_distance, 3.2) / 0.4)) % 8)
+	design.sync_player(player, world, events, 0.1)
+	assert_eq(design.current_anim, "walk")
+	assert_eq(design.current_dir, "down")
+	assert_eq(design.current_frame, frame)
+
+
+func test_candidate_facing_tracks_last_waypoint_segment_in_one_tick() -> void:
+	var world := WorldSim.new(null, null)
+	var player := world.spawn("player", Vector2i(4, 4), 1.25 / world.tick_length, 100.0)
+	var design = autofree(Candidate.new())
+	var events: Array[Dictionary] = []
+	assert_true(design.setup_candidate())
+	design.sync_player(player, world, events, 0.0)
+	player.path = [Vector2i(5, 4), Vector2i(5, 5)]
+	player.command = Commands.move_to(player.id, Vector2i(5, 5))
+	world.step(world.tick_length)
+	design.sync_player(player, world, events, 0.0)
+	assert_eq(design.current_anim, "walk")
+	assert_eq(design.current_dir, "down")
+	assert_eq(design.current_frame, int(floor(fposmod(player.walking_distance, 3.2) / 0.4)) % 8)
+
+
+func test_candidate_keeps_arrival_direction_after_batched_stationary_tick() -> void:
+	var world := WorldSim.new(null, null)
+	var player := world.spawn("player", Vector2i(4, 4), 2.0 / world.tick_length, 100.0)
+	var design = autofree(Candidate.new())
+	var events: Array[Dictionary] = []
+	assert_true(design.setup_candidate())
+	design.sync_player(player, world, events, 0.0)
+	player.path = [Vector2i(5, 4), Vector2i(5, 5)]
+	player.command = Commands.move_to(player.id, Vector2i(5, 5))
+	world.step(world.tick_length * 2.0)
+	assert_null(player.command)
+	design.sync_player(player, world, events, 0.0)
+	assert_eq(design.current_anim, "idle")
+	assert_eq(design.current_dir, "down")
+	design.sync_player(player, world, events, 0.1)
+	assert_eq(design.current_anim, "idle")
+	assert_eq(design.current_dir, "down")
