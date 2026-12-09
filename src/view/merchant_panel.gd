@@ -36,6 +36,10 @@ var bat_label: Label = null
 var bat_button: Button = null
 var quest_commit: Callable
 var quest_error: String = ""
+var marker_commit: Callable
+var marker_error: String = ""
+var marker_label: Label = null
+var marker_button: Button = null
 var herb_commit: Callable
 var herb_error: String = ""
 var herb_label: Label = null
@@ -145,6 +149,16 @@ func _init() -> void:
 	herb_button.pressed.connect(_on_herb_pressed)
 	vbox.add_child(herb_button)
 
+	marker_label = Label.new()
+	marker_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	marker_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	vbox.add_child(marker_label)
+
+	marker_button = Button.new()
+	marker_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	marker_button.pressed.connect(_on_marker_pressed)
+	vbox.add_child(marker_button)
+
 	var scroll := ScrollContainer.new()
 	scroll.name = "Scroll"
 	scroll.custom_minimum_size = Vector2(0.0, LIST_HEIGHT)
@@ -186,6 +200,7 @@ func open_for(p_npc: Dictionary, p_inventory: Inventory, p_item_db: ItemDB, p_ch
 	ledger_error = ""
 	tool_error = ""
 	herb_error = ""
+	marker_error = ""
 	npc = p_npc
 	merchant_id = str(p_npc.get("id", ""))
 	inventory = p_inventory
@@ -220,6 +235,7 @@ func refresh() -> void:
 	_refresh_ledger()
 	_refresh_tool()
 	_refresh_herb()
+	_refresh_marker()
 	for child: Node in rows_vbox.get_children():
 		rows_vbox.remove_child(child)
 		child.queue_free()
@@ -500,6 +516,53 @@ func _on_herb_pressed() -> void:
 		herb_error = "That did not work. Please try again."
 	else:
 		herb_error = ""
+		quest_changed.emit()
+	refresh()
+
+
+func _refresh_marker() -> void:
+	var is_neris := merchant_id == "floor1_cartographer"
+	marker_label.visible = is_neris
+	marker_button.visible = is_neris
+	if not is_neris:
+		return
+	var state := str(quest_flags.get("q03_marker.state", "not_started"))
+	match state:
+		"not_started":
+			marker_label.text = "Marker request: Find my survey marker southeast of the ruin. Return it for one Healing Draught. If you fall, retrieve it free from Tavi's Take list."
+			marker_button.text = "Accept marker quest"
+			marker_button.disabled = false
+		"active":
+			marker_label.text = "Active: Find my survey marker southeast of the ruin and return it for one Healing Draught. If you fall, retrieve it free from Tavi's Take list."
+			marker_button.text = "Return marker"
+			marker_button.disabled = _marker_uid() == 0
+		"completed":
+			marker_label.text = "Completed: Thank you for returning my survey marker. Your reward was one Healing Draught."
+			marker_button.visible = false
+	if not marker_error.is_empty():
+		marker_label.text = marker_error
+
+
+func _marker_uid() -> int:
+	if inventory == null:
+		return 0
+	for uid: int in inventory.items_of(character_owner):
+		if inventory.def_id_of(uid) == "q03_marker":
+			return uid
+	return 0
+
+
+func _on_marker_pressed() -> void:
+	if merchant_id != "floor1_cartographer" or inventory == null:
+		return
+	var state := str(quest_flags.get("q03_marker.state", "not_started"))
+	var action := "accept" if state == "not_started" else "hand_in"
+	if state not in ["not_started", "active"]:
+		return
+	if not marker_commit.is_valid() or not bool(marker_commit.call(action, character_owner)):
+		marker_error = "That did not work. Please try again."
+	else:
+		marker_error = ""
 		quest_changed.emit()
 	refresh()
 
