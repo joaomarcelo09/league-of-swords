@@ -123,3 +123,34 @@ func test_player_design_children_share_actor_sort_depth() -> void:
 				assert_eq(child.z_index, 0)
 				assert_eq(child.get_parent(), design)
 	assert_eq(marker.get_parent(), root)
+
+
+func test_foliage_keeps_placement_walkability_and_actor_draw_order() -> void:
+	var data: Dictionary = {
+		"legend": {
+			"t": {"type": "grass", "walkable": false, "decor": "tree"},
+			",": {"type": "grass", "walkable": true, "decor": "grass_tuft"},
+			".": {"type": "grass", "walkable": true},
+		},
+		"entry": [1, 0],
+	}
+	var zone := Zone.load_from_strings("t,.", data)
+	assert_true(zone.is_valid())
+	var scene := Node2D.new()
+	add_child_autofree(scene)
+	var view := ZoneView.new()
+	scene.add_child(view)
+	view.build(zone)
+	var actors := Node2D.new()
+	actors.y_sort_enabled = true
+	scene.add_child(actors)
+	assert_eq(view.decor_layer.get_parent(), view)
+	assert_lt(view.get_index(), actors.get_index())
+	assert_eq(view.decor_layer.get_cell_source_id(Vector2i(0, 0)), ZoneView.FOLIAGE_SOURCE_ID)
+	assert_eq(view.decor_layer.get_cell_atlas_coords(Vector2i(0, 0)), Vector2i(0, 0))
+	assert_eq(view.decor_layer.get_cell_source_id(Vector2i(1, 0)), ZoneView.FOLIAGE_SOURCE_ID)
+	assert_eq(view.decor_layer.get_cell_atlas_coords(Vector2i(1, 0)), Vector2i(1, 0))
+	assert_eq(view.decor_layer.get_cell_source_id(Vector2i(2, 0)), -1)
+	assert_false(zone.is_walkable(Vector2i(0, 0)))
+	assert_true(zone.is_walkable(Vector2i(1, 0)))
+	assert_true(zone.is_walkable(Vector2i(2, 0)))

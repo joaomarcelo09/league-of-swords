@@ -118,6 +118,25 @@ func test_city_and_plains_additions_exist() -> void:
 	assert_true(path_coords.has(Vector2i(5, 1)), "dirt path uses the new atlas cell")
 
 
+func test_foliage_art_is_bounded_and_keeps_a_dark_trunk() -> void:
+	var texture := load(ZoneView.FOLIAGE_TEXTURE_PATH) as Texture2D
+	assert_not_null(texture)
+	if texture == null:
+		return
+	var img := texture.get_image()
+	assert_eq(img.get_size(), Vector2i(64, 32))
+	for cell in range(2):
+		assert_gt(_opaque_pixel_count(img, Vector2i(cell, 0), TILE_PX), 20)
+		for y in range(TILE_PX):
+			assert_eq(img.get_pixel(cell * TILE_PX, y).a, 0.0)
+			assert_eq(img.get_pixel(cell * TILE_PX + 31, y).a, 0.0)
+		for x in range(TILE_PX):
+			assert_eq(img.get_pixel(cell * TILE_PX + x, 0).a, 0.0)
+			assert_eq(img.get_pixel(cell * TILE_PX + x, 31).a, 0.0)
+	assert_lt(img.get_pixel(14, 25).get_luminance(), img.get_pixel(14, 10).get_luminance())
+	assert_eq(img.get_pixel(48, 10).a, 0.0)
+
+
 func test_house_parts_are_defined() -> void:
 	var ts := _tileset()
 	assert_true(ts.has_decor("house"), "the old single-tile house decor stays valid")

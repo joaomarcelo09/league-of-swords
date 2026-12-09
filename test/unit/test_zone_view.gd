@@ -176,8 +176,13 @@ func test_decor_layer_gets_cells_for_decor_legend_tiles() -> void:
 				continue
 			decor_tiles += 1
 			ids[decor_id] = true
-			assert_eq(zv.decor_layer.get_cell_source_id(t), ZoneView.ATLAS_SOURCE_ID)
-			assert_eq(zv.decor_layer.get_cell_atlas_coords(t), zv.tileset.decor_coords(decor_id), "decor %s at %s" % [decor_id, str(t)])
+			if decor_id == "grass_tuft" or decor_id == "tree":
+				assert_eq(zv.decor_layer.get_cell_source_id(t), ZoneView.FOLIAGE_SOURCE_ID)
+				var expected := Vector2i(0, 0) if decor_id == "tree" else Vector2i(1, 0)
+				assert_eq(zv.decor_layer.get_cell_atlas_coords(t), expected)
+			else:
+				assert_eq(zv.decor_layer.get_cell_source_id(t), ZoneView.ATLAS_SOURCE_ID)
+				assert_eq(zv.decor_layer.get_cell_atlas_coords(t), zv.tileset.decor_coords(decor_id), "decor %s at %s" % [decor_id, str(t)])
 	assert_eq(zv.decor_layer.get_used_cells().size(), decor_tiles)
 	for want: String in ["grass_tuft", "house", "fountain", "torch", "bones", "crate", "barrel", "rubble"]:
 		assert_true(ids.has(want), "floor1 should place decor '%s'" % want)
