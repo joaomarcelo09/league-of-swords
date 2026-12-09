@@ -406,7 +406,7 @@ func _check_door_inventory_save_reload(change_id: bool) -> void:
 	assert_eq(saved_world.inventory.get_equipped(saved_owner, "weapon"), sword)
 	assert_eq(saved_world.inventory.get_equipped(saved_owner, "armor"), armor)
 	assert_eq(saved_world.get_stock("floor1_smith"), stock)
-	assert_eq(saved_world.inventory.to_dict()["items"].size(), expected.size() + stock.size())
+	assert_eq(saved_world.inventory.to_dict()["items"].size(), expected.size() + stock.size() + 1)
 	var reloaded := _new_view(root, "slot_door")
 	_assert_view_door_inventory(reloaded, expected, stock)
 	assert_true(reloaded.in_chunked_mode())
@@ -431,7 +431,7 @@ func _assert_view_door_inventory(view: MainView, expected: Array, stock: Array[i
 	assert_eq(view.inventory.get_equipped(owner, "weapon"), expected[0])
 	assert_eq(view.inventory.get_equipped(owner, "armor"), expected[1])
 	assert_eq(view.inventory.items_of("merchant:floor1_smith"), stock)
-	assert_eq(view.inventory.to_dict()["items"].size(), expected.size() + stock.size())
+	assert_eq(view.inventory.to_dict()["items"].size(), expected.size() + stock.size() + 1)
 	assert_eq(view.world.quest_flags.get("diamond_quest"), "seeking")
 	assert_has(view.world.bosses_defeated, "floor1_ruin_guardian")
 
@@ -471,6 +471,12 @@ func test_tavi_house_route_and_legacy_positions() -> void:
 		assert_false(view.session.check_world_travel(view.player.id).get("ok", false))
 		var panel := _open_tavi(view)
 		assert_eq(panel.quest_button.text, "Accept quest")
+		if crossing == 0:
+			var stock := view.world_state.get_stock("floor1_city_merchant")
+			assert_eq(stock.size(), 1)
+			assert_true(panel.take(stock[0]))
+		else:
+			assert_eq(view.world_state.get_stock("floor1_city_merchant"), [])
 		panel.close()
 		assert_true(view.save_now().get("ok", false))
 		var saved: CharacterState = view.save_store.load_character("slot", view.character_state.id).get("value")
@@ -478,6 +484,7 @@ func test_tavi_house_route_and_legacy_positions() -> void:
 		assert_eq(saved.position, [30.0, 26.0])
 		var resumed := _new_view(TEST_ROOT.path_join("tavi_route"), "slot")
 		assert_eq(resumed.player.tile(), outside)
+		assert_eq(resumed.world_state.get_stock("floor1_city_merchant"), [])
 		view.player.pos = WorldSim.tile_center(Vector2i(5, 6))
 		var travel := view.session.check_world_travel(view.player.id)
 		assert_true(travel.get("ok", false), str(travel))
@@ -496,7 +503,7 @@ func test_tavi_house_quest_and_old_diamond_save() -> void:
 	var root := TEST_ROOT.path_join("tavi_quest")
 	var view := _new_view(root, "slot")
 	var owner := "character:%d" % view.player.id
-	var stock := view.inventory.create("healing_draught", "merchant:floor1_city_merchant")
+	var stock: int = view.world_state.get_stock("floor1_city_merchant")[0]
 	_enter_tavi_house(view)
 	var panel := _open_tavi(view)
 	assert_true(panel.take(stock))
