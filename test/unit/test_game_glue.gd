@@ -42,7 +42,7 @@ func test_zone_spawns_create_enemies_at_right_tiles() -> void:
 		assert_eq(session.world.get_entity(entity.id), entity, "Entity should exist in WorldSim")
 
 
-func test_ordinary_enemy_does_not_drop_items() -> void:
+func test_ordinary_enemy_drops_configured_item_once() -> void:
 	var item_db := ItemDB.new(_registry)
 	var inventory := Inventory.new(item_db)
 	item_db.register_loot_table("ash_stalker", {
@@ -52,9 +52,24 @@ func test_ordinary_enemy_does_not_drop_items() -> void:
 	var session := GameSession.new(_zone, _registry, inventory, item_db, RandomNumberGenerator.new(), "floor1")
 	var player := session.spawn_player()
 	var enemy := session.world.spawn_enemy("ash_stalker", Vector2i(4, 10))
+	assert_false(enemy.is_boss)
 	session.world.apply_damage(player.id, enemy, 9999.0)
+	session.world.apply_damage(player.id, enemy, 9999.0)
+	assert_true(enemy.dead)
+	var loot_events: Array[Dictionary] = []
 	for event: Dictionary in session.world.drain_events():
-		assert_ne(event.get("type"), "loot_drop")
+		if event.get("type") == "loot_drop":
+			loot_events.append(event)
+	assert_eq(loot_events.size(), 1)
+	var ground_items := inventory.items_of("ground:floor1")
+	assert_eq(ground_items.size(), 1)
+	if loot_events.size() == 1 and ground_items.size() == 1:
+		var event_items: Array = loot_events[0].get("items", [])
+		assert_eq(event_items, ground_items)
+		assert_eq(loot_events[0].get("entity"), enemy.id)
+		assert_eq(loot_events[0].get("tile"), Vector2i(4, 10))
+		assert_eq(inventory.def_id_of(ground_items[0]), "healing_draught")
+		assert_eq(inventory.owner_of(ground_items[0]), "ground:floor1")
 
 
 func test_enemy_xp_rewards_and_duplicate_deaths() -> void:
@@ -103,6 +118,10 @@ func test_progression_thresholds_and_multiple_levels() -> void:
 
 func test_non_enemy_death_player_rolls_no_loot() -> void:
 	var item_db := ItemDB.new(_registry)
+	item_db.register_loot_table("ash_stalker", {
+		"roll_count": 1,
+		"entries": [{"item_id": "healing_draught", "chance": 1.0}]
+	})
 	var inventory := Inventory.new(item_db)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42
@@ -110,6 +129,7 @@ func test_non_enemy_death_player_rolls_no_loot() -> void:
 	var session := GameSession.new(_zone, _registry, inventory, item_db, rng, "floor1")
 	var player := session.spawn_player()
 	assert_not_null(player)
+	player.enemy_type_id = "ash_stalker"
 
 	# Initial item count in inventory
 	var initial_item_count := 0

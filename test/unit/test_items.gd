@@ -89,6 +89,8 @@ func test_loot_drop_and_pickup_and_invalid_pickup() -> void:
 	assert_push_error_count(1, "Should push error when picking up item not on ground")
 	assert_false(second_pickup, "Pickup of item not on ground should fail")
 	assert_eq(inv.owner_of(uid), "character:1", "Owner remains character:1")
+	assert_eq(inv.items_of("character:1").count(uid), 1)
+	assert_false(inv.items_of("character:2").has(uid))
 
 	# Drop returns item to ground
 	var drop_ok := inv.drop(uid, "floor2")
