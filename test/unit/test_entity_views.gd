@@ -52,6 +52,48 @@ func test_layer_creates_view_for_spawned_enemy_and_removes_it_after_death() -> v
 	assert_true(view.is_queued_for_deletion(), "Removed view should be queued for deletion")
 
 
+func test_regular_enemy_defeats_keep_views_until_their_death_duration() -> void:
+	var session := GameSession.new(_zone, _registry)
+	var player := session.spawn_player()
+	var enemy_types: Array[String] = ["ash_stalker", "bog_slime", "cinder_bat"]
+	var enemies: Array[Entity] = []
+	for enemy_type: String in enemy_types:
+		enemies.append(session.world.spawn_enemy(enemy_type, Vector2i(4, 10)))
+	var layer := EntityLayer.new()
+	add_child_autofree(layer)
+	layer.setup(session, _zone_view, _registry)
+	for enemy: Entity in enemies:
+		session.world.apply_damage(player.id, enemy, 99999.0)
+	layer.sync()
+	var death_targets: Array[int] = []
+	for event: Dictionary in layer.last_events:
+		if event.get("type", "") == "death":
+			death_targets.append(int(event.get("target", 0)))
+	for enemy: Entity in enemies:
+		var view := layer.get_entity_view(enemy.id)
+		assert_true(death_targets.has(enemy.id), enemy.enemy_type_id)
+		assert_true(enemy.dead, enemy.enemy_type_id)
+		assert_not_null(session.world.get_entity(enemy.id), enemy.enemy_type_id)
+		assert_not_null(view, enemy.enemy_type_id)
+		assert_true(view.has_sprite(), enemy.enemy_type_id)
+		assert_eq(view.sprite.current_anim, AnimState.ANIM_DEATH, enemy.enemy_type_id)
+		assert_false(view.is_hp_bar_visible(), enemy.enemy_type_id)
+		var linger := CharacterAnimator.hurt_ticks_for(view.death_seconds(), session.world.tick_length)
+		assert_gt(linger, 0, enemy.enemy_type_id)
+		assert_eq(int(layer.dying_until_tick[enemy.id]), session.world.tick_count + linger)
+	var max_linger := 0
+	for enemy: Entity in enemies:
+		max_linger = maxi(max_linger, int(layer.dying_until_tick[enemy.id]) - session.world.tick_count)
+	for step: int in range(max_linger):
+		session.step(session.world.tick_length)
+		layer.sync()
+		for enemy: Entity in enemies:
+			if step + 1 < max_linger:
+				assert_true(layer.has_entity_view(enemy.id), enemy.enemy_type_id)
+	for enemy: Entity in enemies:
+		assert_false(layer.has_entity_view(enemy.id), enemy.enemy_type_id)
+
+
 func test_hp_bar_ratio_matches_hp_over_max_hp_after_damage() -> void:
 	var session := GameSession.new(_zone, _registry)
 	var player := session.spawn_player()
