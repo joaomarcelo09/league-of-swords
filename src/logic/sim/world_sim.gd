@@ -676,7 +676,7 @@ func stop_movement(entity_id: int) -> void:
 	var entity := get_entity(entity_id)
 	if entity == null:
 		return
-	if entity.command is Commands.MoveTo or (entity.command is Commands.AttackTarget and entity.swing_phase.is_empty()):
+	if entity.command is Commands.MoveTo or entity.command is Commands.AttackTarget:
 		entity.command = null
 		entity.path.clear()
 		entity.path_index = 0
