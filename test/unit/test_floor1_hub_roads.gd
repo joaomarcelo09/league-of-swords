@@ -192,3 +192,32 @@ func test_no_torch_or_house_touches_a_road() -> void:
 				var around := t + Vector2i(dx, dy)
 				assert_ne(_type(around), "road", "house at %s keeps road tile %s clear" % [str(t), str(around)])
 				assert_gt(_city_dist(around), HUB_RADIUS, "house at %s keeps the hub clear" % str(t))
+
+
+func test_road_edges_follow_grass_across_chunk_boundaries() -> void:
+	var views: Dictionary = {}
+	for chunk_id: String in ["floor1_x1_y1", "floor1_x2_y1", "floor1_x1_y2", "floor1_x2_y2"]:
+		var offset := world.chunk_to_world(chunk_id, Vector2i.ZERO)
+		var neighbor_type := func(local_tile: Vector2i) -> String:
+			return _type(offset + local_tile)
+		var view: ZoneView = autofree(ZoneView.new())
+		view.build(zones[chunk_id], neighbor_type)
+		views[chunk_id] = view
+
+	var edge_count := 0
+	var seam_count := 0
+	for y in range(32, 96):
+		for x in range(32, 96):
+			var tile := Vector2i(x, y)
+			var view: ZoneView = views[world.chunk_id_at_tile(tile)]
+			var local := _local(tile)
+			for index in range(ZoneView.ROAD_EDGE_DIRECTIONS.size()):
+				var has_edge := view.road_edge_layers[index].get_cell_source_id(local) == ZoneView.ROAD_EDGE_SOURCE_ID
+				var expected := _type(tile) == "road" and _type(tile + ZoneView.ROAD_EDGE_DIRECTIONS[index]) == "grass"
+				assert_eq(has_edge, expected, "road edge at %s direction %d" % [str(tile), index])
+				if has_edge:
+					edge_count += 1
+					if x == 63 or x == 64 or y == 63 or y == 64:
+						seam_count += 1
+	assert_gt(edge_count, 0, "road borders are visible")
+	assert_gt(seam_count, 0, "road borders continue at chunk seams")

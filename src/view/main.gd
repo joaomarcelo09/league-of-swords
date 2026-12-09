@@ -432,8 +432,23 @@ func _sync_chunk_views() -> void:
 		var view := ZoneView.new()
 		view.name = "Chunk_%s" % chunk_id
 		view.setup(registry)
-		view.build(chunk_zone)
 		var offset := chunked_world.chunk_offset(chunk_id)
+		var neighbors: Dictionary = {}
+		var neighbor_type := func(local_tile: Vector2i) -> String:
+			var world_tile := offset + local_tile
+			var neighbor_id := chunked_world.map.chunk_id_at_tile(world_tile)
+			if neighbor_id.is_empty():
+				return ""
+			if not neighbors.has(neighbor_id):
+				var neighbor := chunked_world.zone_for(neighbor_id)
+				if neighbor == null and chunked_world.loader._zone_loader.is_valid():
+					neighbor = chunked_world.loader._zone_loader.call(neighbor_id)
+				neighbors[neighbor_id] = neighbor
+			var neighbor: Zone = neighbors[neighbor_id]
+			if neighbor == null:
+				return ""
+			return neighbor.tile_type(world_tile - chunked_world.chunk_offset(neighbor_id))
+		view.build(chunk_zone, neighbor_type)
 		view.position = Vector2(offset) * float(zone_view.tile_px)
 		chunks_root.add_child(view)
 		chunk_views[chunk_id] = view

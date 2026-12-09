@@ -13,6 +13,9 @@ const ARENA_SOURCE_ID: int = 4
 const ARENA_TEXTURE_PATH: String = "res://assets/tiles/gorvak_arena.svg"
 const SHOP_CUE_SOURCE_ID: int = 5
 const SHOP_CUE_TEXTURE_PATH: String = "res://assets/tiles/shop_cues.svg"
+const ROAD_EDGE_SOURCE_ID: int = 6
+const ROAD_EDGE_TEXTURE_PATH: String = "res://assets/tiles/road_edges.svg"
+const ROAD_EDGE_DIRECTIONS: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const RUIN_LAYER_NAMES := ["Foundation", "Shadow", "Stairs", "Walls", "Pillars", "Decoration"]
 
 ## Tileset JSON read on first build unless load_tileset() was called (tests may point
@@ -30,6 +33,7 @@ var decor_layer: TileMapLayer = null
 var shop_cue_layer: TileMapLayer = null
 var ruin_layers: Array[TileMapLayer] = []
 var entrance_layer: TileMapLayer = null
+var road_edge_layers: Array[TileMapLayer] = []
 
 const DECOR_LAYER_NAME: String = "DecorLayer"
 
@@ -65,7 +69,7 @@ func load_tileset(path: String = tileset_path) -> TilesetData:
 	return tileset
 
 
-func build(zone: Zone) -> void:
+func build(zone: Zone, neighbor_type: Callable = Callable()) -> void:
 	current_zone = zone
 	if tileset == null:
 		load_tileset(tileset_path)
@@ -74,6 +78,8 @@ func build(zone: Zone) -> void:
 	clear()
 	decor_layer.clear()
 	shop_cue_layer.clear()
+	for layer: TileMapLayer in road_edge_layers:
+		layer.clear()
 	for layer: TileMapLayer in ruin_layers:
 		layer.clear()
 	if entrance_layer != null:
@@ -87,6 +93,8 @@ func build(zone: Zone) -> void:
 			var t := Vector2i(x, y)
 			var type_name := zone.tile_type(t)
 			set_cell(t, ATLAS_SOURCE_ID, tileset.coords_for(type_name, t))
+			if type_name == "road" and tileset_path == TilesetData.DEFAULT_PATH:
+				_build_road_edges(zone, t, neighbor_type)
 			if arena.has_point(t) and zone.is_walkable(t):
 				set_cell(t, ARENA_SOURCE_ID, _arena_tile(t, arena))
 			var decor_id := zone.decor_at(t)
@@ -114,6 +122,16 @@ func build(zone: Zone) -> void:
 				# Unknown decor id: draw nothing (ground tile still shows), warn once.
 				_warned_decor[decor_id] = true
 				push_warning("ZoneView: decor id '%s' not in tileset %s, skipped" % [decor_id, tileset_path])
+
+
+func _build_road_edges(zone: Zone, tile: Vector2i, neighbor_type: Callable) -> void:
+	for index in range(ROAD_EDGE_DIRECTIONS.size()):
+		var neighbor := tile + ROAD_EDGE_DIRECTIONS[index]
+		var type_name := zone.tile_type(neighbor)
+		if not zone.is_in_bounds(neighbor) and neighbor_type.is_valid():
+			type_name = str(neighbor_type.call(neighbor))
+		if type_name == "grass":
+			road_edge_layers[index].set_cell(tile, ROAD_EDGE_SOURCE_ID, Vector2i(index, 0))
 
 
 func _arena_bounds(zone: Zone) -> Rect2i:
@@ -165,6 +183,15 @@ func _ensure_decor_layer() -> void:
 		decor_layer.name = DECOR_LAYER_NAME
 		add_child(decor_layer)
 	decor_layer.tile_set = tile_set
+	if road_edge_layers.is_empty():
+		for index in range(ROAD_EDGE_DIRECTIONS.size()):
+			var layer := TileMapLayer.new()
+			layer.name = "RoadEdge%d" % index
+			add_child(layer)
+			move_child(layer, index)
+			road_edge_layers.append(layer)
+	for layer: TileMapLayer in road_edge_layers:
+		layer.tile_set = tile_set
 	if shop_cue_layer == null:
 		shop_cue_layer = TileMapLayer.new()
 		shop_cue_layer.name = "ShopCueLayer"
@@ -235,6 +262,12 @@ func _ensure_tileset() -> void:
 	shop_cue_source.create_tile(Vector2i.ZERO)
 	shop_cue_source.create_tile(Vector2i(1, 0))
 	ts.add_source(shop_cue_source, SHOP_CUE_SOURCE_ID)
+	var road_edge_source := TileSetAtlasSource.new()
+	road_edge_source.texture = load(ROAD_EDGE_TEXTURE_PATH) as Texture2D
+	road_edge_source.texture_region_size = Vector2i(32, 32)
+	for x in range(4):
+		road_edge_source.create_tile(Vector2i(x, 0))
+	ts.add_source(road_edge_source, ROAD_EDGE_SOURCE_ID)
 	tile_set = ts
 
 
