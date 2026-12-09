@@ -369,6 +369,22 @@ func test_held_movement_coalesces_changed_destinations_and_stops_on_release() ->
 	assert_eq((_player.command as Commands.MoveTo).point, latest)
 
 
+func test_input_release_stops_sampling_without_discarding_accepted_move() -> void:
+	var input: PlayerInput = autofree(PlayerInput.new(_player.id, _sim, null, _registry))
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_RIGHT
+	press.pressed = true
+	var destination := Vector2(2.5, 1.5)
+	assert_true(input.handle_input(press, destination) is Commands.MoveTo)
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_RIGHT
+	input._input(release)
+	assert_false(input.is_holding_right)
+	assert_null(input.handle_process(0.1, Vector2(3.5, 1.5)))
+	_sim.step(_sim.tick_length)
+	assert_eq((_player.command as Commands.MoveTo).point, destination)
+
+
 func test_pending_skill_takes_priority_over_held_movement() -> void:
 	var p_input: PlayerInput = autofree(PlayerInput.new())
 	p_input.setup(_player.id, _sim, null, _registry)

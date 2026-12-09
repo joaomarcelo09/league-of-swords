@@ -252,6 +252,133 @@ func test_inventory_toggle_and_item_equip() -> void:
 	assert_false(hud.is_inventory_open(), "Inventory should close after second toggle")
 
 
+func test_panels_block_world_input_and_release_held_movement() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1280, 720)
+	add_child_autofree(viewport)
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var input := PlayerInput.new(player.id, session.world, null, _registry)
+	viewport.add_child(input)
+	input.set_process(false)
+	var hud := HUD.new()
+	viewport.add_child(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry)
+	hud.set_process(false)
+	await wait_process_frames(1)
+
+	for merchant in [false, true]:
+		var panel: Control
+		if merchant:
+			panel = hud.get_merchant_panel()
+			hud.get_merchant_panel().open_for({"id": "test", "kind": "merchant"}, _inventory, _item_db, "character:%d" % player.id)
+		else:
+			hud.open_inventory()
+			panel = hud.get_inventory_panel()
+		await wait_process_frames(1)
+		var press := InputEventMouseButton.new()
+		press.button_index = MOUSE_BUTTON_RIGHT
+		press.pressed = true
+		var destination := player.pos + Vector2(1.0, 0.0)
+		assert_true(input.handle_input(press, destination) is Commands.MoveTo)
+		var queued := session.world._command_queue.size()
+		var motion := InputEventMouseMotion.new()
+		motion.position = panel.position + Vector2(4.0, 4.0)
+		viewport.push_input(motion, true)
+		input._process(0.1)
+		assert_eq(session.world._command_queue.size(), queued)
+		var release := InputEventMouseButton.new()
+		release.button_index = MOUSE_BUTTON_RIGHT
+		release.position = motion.position
+		viewport.push_input(release, true)
+		assert_false(input.is_holding_right)
+		assert_eq(session.world._command_queue.size(), queued)
+		press.position = motion.position
+		viewport.push_input(press, true)
+		assert_eq(session.world._command_queue.size(), queued)
+		if merchant:
+			hud.get_merchant_panel().close()
+		else:
+			hud.close_inventory()
+		var attack := InputEventKey.new()
+		attack.physical_keycode = KEY_A
+		attack.pressed = true
+		viewport.push_input(attack, true)
+		assert_true(input.attack_target_mode)
+		input.cancel_attack_mode()
+		session.world._command_queue.clear()
+
+
+func test_focused_panels_only_block_consumed_keyboard_events() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1280, 720)
+	add_child_autofree(viewport)
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var input := PlayerInput.new(player.id, session.world, null, _registry)
+	viewport.add_child(input)
+	input.set_process(false)
+	var hud := HUD.new()
+	viewport.add_child(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry)
+	hud.set_process(false)
+	await wait_process_frames(1)
+
+	for merchant in [false, true]:
+		var button: Button
+		if merchant:
+			hud.get_merchant_panel().open_for({"id": "test", "kind": "merchant"}, _inventory, _item_db, "character:%d" % player.id)
+			button = hud.get_merchant_panel().close_button
+		else:
+			hud.open_inventory()
+			button = hud.get_inventory_panel().get_node("MainVBox/Header/CloseButton") as Button
+		await wait_process_frames(1)
+		var motion := InputEventMouseMotion.new()
+		motion.position = Vector2(10.0, 10.0)
+		viewport.push_input(motion, true)
+		button.grab_focus()
+		assert_eq(viewport.gui_get_focus_owner(), button)
+		var state := {"consume": true, "received": 0}
+		var on_gui_input := func(event: InputEvent) -> void:
+			if event is InputEventKey and event.pressed:
+				state.received += 1
+				if state.consume:
+					button.accept_event()
+		button.gui_input.connect(on_gui_input)
+		for key in [KEY_A, KEY_Q, KEY_W, KEY_R, KEY_E]:
+			var event := InputEventKey.new()
+			event.physical_keycode = key
+			event.pressed = true
+			state.consume = true
+			var received: int = state.received
+			viewport.push_input(event, true)
+			assert_eq(state.received, received + 1)
+			assert_false(input.attack_target_mode)
+			assert_eq(session.world._command_queue.size(), 0)
+			state.consume = false
+			viewport.push_input(event, true)
+			assert_eq(state.received, received + 2)
+			if key == KEY_A:
+				assert_true(input.attack_target_mode)
+				input.cancel_attack_mode()
+			else:
+				assert_eq(session.world._command_queue.size(), 1)
+				if session.world._command_queue.size() == 1:
+					var command: Commands.Command = session.world._command_queue[0]
+					if key == KEY_E:
+						assert_true(command is Commands.Dash)
+					else:
+						assert_true(command is Commands.CastSkill)
+						if command is Commands.CastSkill:
+							assert_eq((command as Commands.CastSkill).slot, char(key))
+				session.world._command_queue.clear()
+		button.gui_input.disconnect(on_gui_input)
+		if merchant:
+			hud.get_merchant_panel().close()
+		else:
+			hud.close_inventory()
+
+
 func test_consumable_use_heals_player_and_consumes_item() -> void:
 	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
 	var player := session.spawn_player()

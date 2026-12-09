@@ -105,12 +105,30 @@ func _get_player_entity() -> Entity:
 	return null
 
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and not event.pressed:
+		is_holding_right = false
+		hold_timer = 0.0
+		held_destination = Vector2.INF
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	handle_input(event)
 
 
 func _process(delta: float) -> void:
+	if _is_panel_control(get_viewport().gui_get_hovered_control()):
+		return
 	handle_process(delta)
+
+
+func _is_panel_control(control: Control) -> bool:
+	var node: Node = control
+	while node != null:
+		if node.is_in_group("world_input_blocker"):
+			return true
+		node = node.get_parent()
+	return false
 
 
 func handle_input(event: InputEvent, override_mouse_pos: Vector2 = Vector2.INF) -> Commands.Command:

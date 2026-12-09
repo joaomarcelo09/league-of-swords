@@ -475,6 +475,7 @@ func _build_inventory_panel() -> void:
 
 	inventory_panel = PanelContainer.new()
 	inventory_panel.name = "InventoryPanel"
+	inventory_panel.add_to_group("world_input_blocker")
 	inventory_panel.custom_minimum_size = Vector2(inv_w, inv_h)
 	inventory_panel.size = Vector2(inv_w, inv_h)
 

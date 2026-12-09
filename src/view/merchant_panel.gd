@@ -36,6 +36,7 @@ var close_button: Button = null
 
 func _init() -> void:
 	name = "MerchantPanel"
+	add_to_group("world_input_blocker")
 	custom_minimum_size = Vector2(PANEL_WIDTH, PANEL_HEIGHT)
 	size = custom_minimum_size
 
