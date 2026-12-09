@@ -256,6 +256,9 @@ func test_new_character_starts_in_the_town_chunk() -> void:
 func test_new_character_after_death_starts_in_the_town_chunk() -> void:
 	var root := TEST_ROOT.path_join("death")
 	var view := _new_view(root, "slot_death")
+	var owner := "character:%d" % view.player.id
+	assert_true(view._commit_bat_quest("accept", owner))
+	assert_true(view._commit_bat_quest("defeat", owner))
 
 	# Die in the eastern plains, far from the town.
 	view.player.pos = Vector2(170.5, 110.5)
@@ -273,6 +276,10 @@ func test_new_character_after_death_starts_in_the_town_chunk() -> void:
 	assert_false(view.death_screen.is_open(), "the new character starts")
 	assert_not_null(view.character_state)
 	assert_eq(view.character_state.status, "alive")
+	assert_eq(view.world_state.flags.get("q13_bat.state"), "active")
+	assert_eq(view.world_state.flags.get("q13_bat.count"), 1)
+	var saved_world: WorldState = view.save_store.load_world("slot_death").get("value")
+	assert_eq(saved_world.flags.get("q13_bat.count"), 1)
 	assert_eq(view.character_state.chunk, "floor1_x2_y1", "the new character starts in the town chunk")
 
 	assert_gte(view.world_state.cemetery.size(), 1, "the cemetery keeps the death entry")
@@ -759,6 +766,8 @@ func test_watchkeeper_interaction_save_resume_and_exit() -> void:
 	var panel := view.hud.get_merchant_panel()
 	assert_true(panel.is_shown())
 	assert_eq(panel.merchant_id, "floor1_watchkeeper")
+	panel.bat_button.pressed.emit()
+	assert_eq(view.world_state.flags.get("q13_bat.state"), "active")
 	panel.close()
 	assert_true(view.save_now().get("ok", false))
 	var saved: CharacterState = view.save_store.load_character("slot", view.character_state.id).get("value")
@@ -766,9 +775,15 @@ func test_watchkeeper_interaction_save_resume_and_exit() -> void:
 	assert_eq(saved.chunk, "floor1_x1_y1")
 	assert_eq(saved.position, [19.0, 18.0])
 	var resumed := _new_view(root, "slot")
+	assert_eq(resumed.world_state.flags.get("q13_bat.state"), "active")
+	assert_eq(resumed.world_state.flags.get("q13_bat.count"), 0)
 	assert_eq(resumed.player.tile(), outside)
 	_enter_watchkeeper_house(resumed)
 	assert_eq(resumed.session.zone_id, "watchkeeper_house")
+	assert_true(resumed.world.bat_defeat_commit.is_valid())
+	var bat := resumed.world.spawn_enemy("cinder_bat", Vector2i(3, 3))
+	resumed.world.apply_damage(resumed.player.id, bat, 1000.0)
+	assert_eq(resumed.world_state.flags.get("q13_bat.count"), 1)
 	resumed.player.pos = WorldSim.tile_center(Vector2i(5, 6))
 	var travel := resumed.session.check_world_travel(resumed.player.id)
 	assert_true(travel.get("ok", false), str(travel))

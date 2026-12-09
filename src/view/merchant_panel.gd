@@ -30,6 +30,10 @@ var slime_commit: Callable
 var slime_error: String = ""
 var slime_label: Label = null
 var slime_button: Button = null
+var bat_commit: Callable
+var bat_error: String = ""
+var bat_label: Label = null
+var bat_button: Button = null
 var quest_commit: Callable
 var quest_error: String = ""
 var herb_commit: Callable
@@ -101,6 +105,16 @@ func _init() -> void:
 	slime_button.pressed.connect(_on_slime_pressed)
 	vbox.add_child(slime_button)
 
+	bat_label = Label.new()
+	bat_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bat_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	vbox.add_child(bat_label)
+
+	bat_button = Button.new()
+	bat_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	bat_button.pressed.connect(_on_bat_pressed)
+	vbox.add_child(bat_button)
+
 	ledger_label = Label.new()
 	ledger_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ledger_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
@@ -168,6 +182,7 @@ func place_center(viewport_size: Vector2) -> void:
 func open_for(p_npc: Dictionary, p_inventory: Inventory, p_item_db: ItemDB, p_character_owner: String, p_quest_flags: Dictionary = {}) -> void:
 	quest_error = ""
 	slime_error = ""
+	bat_error = ""
 	ledger_error = ""
 	tool_error = ""
 	herb_error = ""
@@ -201,6 +216,7 @@ func get_title() -> String:
 func refresh() -> void:
 	_refresh_quest()
 	_refresh_slime()
+	_refresh_bat()
 	_refresh_ledger()
 	_refresh_tool()
 	_refresh_herb()
@@ -304,6 +320,45 @@ func _on_slime_pressed() -> void:
 		slime_error = "That did not work. Please try again."
 	else:
 		slime_error = ""
+		quest_changed.emit()
+	refresh()
+
+
+func _refresh_bat() -> void:
+	var is_watchkeeper := merchant_id == "floor1_watchkeeper"
+	bat_label.visible = is_watchkeeper
+	bat_button.visible = is_watchkeeper
+	if not is_watchkeeper:
+		return
+	var state := str(quest_flags.get("q13_bat.state", "not_started"))
+	var count := int(quest_flags.get("q13_bat.count", 0))
+	match state:
+		"not_started":
+			bat_label.text = "Defeat 3 cinder bats after accepting. Return for one Healing Draught. Progress: 0/3."
+			bat_button.text = "Accept bat quest"
+			bat_button.disabled = false
+		"active":
+			bat_label.text = "Active: Defeat cinder bats and return for one Healing Draught. Progress: %d/3." % count
+			bat_button.text = "Claim Healing Draught"
+			bat_button.disabled = count < 3
+		"completed":
+			bat_label.text = "Completed: 3/3 cinder bats. Your reward was one Healing Draught."
+			bat_button.visible = false
+	if not bat_error.is_empty():
+		bat_label.text += " " + bat_error
+
+
+func _on_bat_pressed() -> void:
+	if merchant_id != "floor1_watchkeeper" or inventory == null:
+		return
+	var state := str(quest_flags.get("q13_bat.state", "not_started"))
+	if state not in ["not_started", "active"]:
+		return
+	var action := "accept" if state == "not_started" else "hand_in"
+	if not bat_commit.is_valid() or not bool(bat_commit.call(action, character_owner)):
+		bat_error = "That did not work. Please try again."
+	else:
+		bat_error = ""
 		quest_changed.emit()
 	refresh()
 
