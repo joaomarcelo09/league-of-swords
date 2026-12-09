@@ -407,12 +407,14 @@ static func activate_inventory_item(
 ) -> bool:
 	if p_inventory == null or p_item_db == null or player_entity == null:
 		return false
+	var char_owner := "character:%d" % player_entity.id
+	if not p_inventory.items_of(char_owner).has(uid):
+		return false
 	var def_id := p_inventory.def_id_of(uid)
 	var item := p_item_db.get_item(def_id)
 	if item.is_empty():
 		return false
 	var item_type := str(item.get("type", ""))
-	var char_owner := "character:%d" % player_entity.id
 	if item_type in ["weapon", "armor"]:
 		var current_equipped := p_inventory.get_equipped(char_owner, item_type)
 		if current_equipped == uid:

@@ -331,6 +331,54 @@ func test_unequip_item_when_already_equipped() -> void:
 	assert_eq(_inventory.get_equipped(char_owner, "weapon"), 0, "Activating equipped weapon should unequip it")
 
 
+func test_inventory_buttons_refresh_and_reopen() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var owner := "character:%d" % player.id
+	var sword := _inventory.create("iron_sword", owner)
+	var potion := _inventory.create("healing_draught", owner)
+	player.hp = player.stats.max_hp - 10.0
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry)
+	hud.open_inventory()
+	var button := hud.inventory_items_vbox.get_node("ItemBtn_%d" % sword) as Button
+	button.pressed.emit()
+	assert_eq(_inventory.get_equipped(owner, "weapon"), sword)
+	assert_eq(hud.inventory_items_vbox.get_child_count(), 2)
+	button = hud.inventory_items_vbox.get_node("ItemBtn_%d" % sword) as Button
+	assert_eq(button.text, HUD.format_inventory_row("Iron Sword", true))
+	button.pressed.emit()
+	assert_eq(_inventory.get_equipped(owner, "weapon"), 0)
+	button = hud.inventory_items_vbox.get_node("ItemBtn_%d" % potion) as Button
+	button.pressed.emit()
+	assert_eq(player.hp, player.stats.max_hp)
+	assert_true(_inventory.is_consumed(potion))
+	assert_eq(hud.inventory_items_vbox.get_child_count(), 1)
+	hud.close_inventory()
+	hud.open_inventory()
+	assert_eq(hud.inventory_items_vbox.get_child_count(), 1)
+	assert_eq((hud.inventory_items_vbox.get_child(0) as Button).text, "Iron Sword")
+
+
+func test_activation_rejects_missing_and_foreign_items() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var owner := "character:%d" % player.id
+	var sword := _inventory.create("iron_sword", owner)
+	var foreign_sword := _inventory.create("hunting_bow", "character:999")
+	var foreign_potion := _inventory.create("healing_draught", "character:999")
+	assert_true(PlayerInput.activate_inventory_item(_inventory, _item_db, sword, player))
+	player.hp = 50.0
+	var before := _inventory.to_dict()
+	var weapon_damage := session.world.effective_stats(player).weapon_damage
+	for uid in [999999, foreign_sword, foreign_potion]:
+		assert_false(PlayerInput.activate_inventory_item(_inventory, _item_db, uid, player))
+		assert_eq(_inventory.to_dict(), before)
+		assert_eq(player.hp, 50.0)
+		assert_eq(session.world.effective_stats(player).weapon_damage, weapon_damage)
+
+
 func test_xp_bar_updates_after_enemy_defeats() -> void:
 	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
 	var player := session.spawn_player()

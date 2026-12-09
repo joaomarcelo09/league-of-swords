@@ -1003,6 +1003,7 @@ func refresh_inventory() -> void:
 		return
 
 	for child: Node in inventory_items_vbox.get_children():
+		inventory_items_vbox.remove_child(child)
 		child.queue_free()
 
 	var char_owner := "character:%d" % player.id
