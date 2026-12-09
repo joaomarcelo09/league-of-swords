@@ -173,6 +173,35 @@ func test_pattern_is_locked_when_hp_drops_during_windup() -> void:
 	assert_eq(boss.state_end_tick, sim.tick_count + phase2_windup_ticks)
 
 
+func test_phase2_sweep_keeps_its_area_when_boss_and_players_move() -> void:
+	var ctx := _spawn_boss_with_players()
+	var sim: WorldSim = ctx["sim"]
+	var boss: Entity = ctx["boss"]
+	var near: Entity = ctx["near"]
+	var wide: Entity = ctx["wide"]
+	boss.hp = boss.stats.max_hp * 0.2
+	sim.step(sim.tick_length)
+	var event := _last_telegraph(sim)
+	var origin: Vector2 = event["origin"]
+	var direction: Vector2 = event["dir"]
+	var ticks := int(event["duration_ticks"])
+	var tele := TelegraphView.new()
+	autofree(tele)
+	tele.setup(event, 32)
+	assert_almost_eq(tele.duration_s, ticks * sim.tick_length, 0.00001)
+	assert_eq(tele.origin, origin)
+	assert_eq(tele.dir, direction)
+	assert_almost_eq(tele.angle_deg, 220.0, 0.001)
+	boss.pos = origin + Vector2(0.0, 5.0)
+	near.pos = origin + direction.rotated(deg_to_rad(111.0)) * 2.0
+	wide.pos = origin + direction.rotated(deg_to_rad(109.0)) * 2.0
+	var damage := Combat.compute_damage(sim.effective_stats(boss), sim.effective_stats(wide), _registry) * float(_boss_config()["phase2"]["attack"]["damage_mult"])
+	for _i in range(ticks):
+		sim.step(sim.tick_length)
+	assert_eq(near.hp, 100.0)
+	assert_almost_eq(wide.hp, 100.0 - damage, 0.001)
+
+
 func test_real_boss_config_has_a_valid_phase2_attack() -> void:
 	var cfg := _boss_config()
 	assert_eq(EnemyAI.validate_config(cfg).size(), 0, "the real boss config is valid")

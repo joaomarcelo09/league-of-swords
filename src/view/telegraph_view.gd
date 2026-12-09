@@ -12,6 +12,9 @@ const DEFAULT_TRANSITION_LINE_WIDTH: float = 3.0
 var progress: float = 0.0
 var elapsed: float = 0.0
 var duration_s: float = 1.0
+var start_tick: int = 0
+var duration_ticks: int = 1
+var tick_length: float = 1.0
 
 var shape_type: String = ""
 var origin: Vector2 = Vector2.ZERO
@@ -31,12 +34,15 @@ var telegraph_line_color: Color = DEFAULT_TELEGRAPH_LINE_COLOR
 var telegraph_line_width: float = 2.0
 
 
-func setup(event: Dictionary, p_tile_px: int, registry: DataRegistry = null) -> void:
+func setup(event: Dictionary, p_tile_px: int, registry: DataRegistry = null, p_tick_length: float = 1.0) -> void:
 	tile_px = p_tile_px
 	origin = event.get("origin", Vector2.ZERO)
 	dir = event.get("dir", Vector2.RIGHT)
 	shape_type = str(event.get("shape", ""))
 	duration_s = float(event.get("duration_s", event.get("duration", 1.0)))
+	tick_length = p_tick_length
+	start_tick = int(event.get("tick", 0))
+	duration_ticks = int(event.get("duration_ticks", maxi(1, roundi(duration_s / tick_length))))
 	transition = bool(event.get("transition", false))
 
 	range_val = float(event.get("range", 0.0))
@@ -103,24 +109,21 @@ func _load_balance_config(registry: DataRegistry) -> void:
 		push_warning("TelegraphView: missing balance key 'view.transition_telegraph_line_width'")
 
 
-func advance(dt: float) -> void:
+func sync_tick(now_tick: int) -> void:
 	if is_queued_for_deletion():
 		return
 
-	elapsed += dt
-	if duration_s > 0.0:
-		progress = clampf(elapsed / duration_s, 0.0, 1.0)
+	var elapsed_ticks := maxi(0, now_tick - start_tick)
+	elapsed = float(elapsed_ticks) * tick_length
+	if duration_ticks > 0:
+		progress = clampf(float(elapsed_ticks) / float(duration_ticks), 0.0, 1.0)
 	else:
 		progress = 1.0
 
 	queue_redraw()
 
-	if elapsed >= duration_s - 1e-6:
+	if elapsed_ticks >= duration_ticks:
 		queue_free()
-
-
-func _process(delta: float) -> void:
-	advance(delta)
 
 
 func _draw() -> void:
