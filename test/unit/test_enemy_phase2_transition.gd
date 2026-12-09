@@ -131,6 +131,8 @@ func test_impact_hits_players_inside_and_spares_players_outside() -> void:
 	var impact := _first_event(sim.drain_events(), "phase_transition_impact")
 	assert_false(impact.is_empty(), "the impact emits an event")
 	assert_eq(int(impact.get("source", 0)), boss.id)
+	assert_eq(impact.get("origin"), boss.locked_origin)
+	assert_eq(int(impact.get("tick", -1)), sim.tick_count)
 	assert_almost_eq(float(impact.get("radius", 0.0)), 4.0, 0.001)
 
 

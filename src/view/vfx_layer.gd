@@ -484,12 +484,12 @@ func _on_transition_impact(ev: Dictionary) -> void:
 	var cfg := transition_impact_params(registry)
 	var origin_v: Variant = ev.get("origin", null)
 	var radius_v: Variant = ev.get("radius", 0.0)
-	if cfg.is_empty() or not (origin_v is Vector2):
+	if cfg.is_empty() or not (origin_v is Vector2) or not (origin_v as Vector2).is_finite():
 		return
 	if not (radius_v is float or radius_v is int):
 		return
 	var radius: float = float(radius_v)
-	if radius <= 0.0:
+	if not is_finite(radius) or radius <= 0.0:
 		return
 	var fx := VfxEffect.new()
 	fx.kind = KIND_CIRCLE

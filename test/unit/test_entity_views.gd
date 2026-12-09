@@ -216,6 +216,8 @@ func test_transition_circle_telegraph_grows_from_origin_with_balance_colors() ->
 	}, 32, _registry, 0.1)
 
 	assert_true(tele.transition, "the scream telegraph is flagged as a transition")
+	assert_eq(tele.position, Vector2(160.0, 192.0))
+	assert_almost_eq(tele.circle_radius_px(), 128.0, 0.001)
 	assert_eq(tele.get_circle_center_px(), Vector2.ZERO, "a transition circle is centred on the origin")
 	assert_almost_eq(tele.current_circle_radius_px(), 0.0, 0.001, "it starts empty")
 	assert_eq(tele.telegraph_fill_color, EntityView.parse_color(_registry.get_balance("view.transition_telegraph_fill_color"), Color.WHITE), "stronger tint comes from balance")
@@ -228,6 +230,23 @@ func test_transition_circle_telegraph_grows_from_origin_with_balance_colors() ->
 
 	tele.sync_tick(20)
 	assert_almost_eq(tele.current_circle_radius_px(), 4.0 * 32.0, 0.01, "full radius at impact")
+	assert_true(tele.is_queued_for_deletion())
+
+
+func test_transition_telegraph_clears_when_scream_is_interrupted() -> void:
+	var sim := WorldSim.new(_zone, _registry)
+	var layer := EntityLayer.new()
+	autofree(layer)
+	layer.setup_world(sim, _zone_view, _registry)
+	var boss := sim.spawn_enemy("thornback_warden", Vector2i(4, 10))
+	var cfg := _registry.get_entry("enemies", "thornback_warden")
+	EnemyAI._start_scream(sim, boss, cfg)
+	layer.sync()
+	var tele: TelegraphView = layer.get_telegraph_views()[0]
+	assert_false(tele.is_queued_for_deletion())
+	assert_eq(tele.source_id, boss.id)
+	boss.state = "chase"
+	layer.sync()
 	assert_true(tele.is_queued_for_deletion())
 
 
