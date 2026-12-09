@@ -460,7 +460,7 @@ func test_dash_replaces_uncommitted_movement_and_preserves_cast() -> void:
 	assert_eq(cast_events.size(), 1, "Committed cast resolves")
 
 
-func test_commands_ignored_mid_dash() -> void:
+func test_movement_waits_for_dash() -> void:
 	# Dash duration = 0.2s -> 6 ticks
 	var custom_reg := _create_fixture_registry({
 		"distance_tiles": 3.0,
@@ -476,22 +476,24 @@ func test_commands_ignored_mid_dash() -> void:
 	assert_true(player.command is Commands.Dash)
 	var orig_cmd := player.command
 
-	# Mid-dash commands submitted: all should be ignored
 	var enemy := sim.spawn("enemy", Vector2i(1, 4), 0.0)
 	sim.submit(Commands.move_to(player.id, Vector2i(1, 4)))
 	sim.submit(Commands.attack_target(player.id, enemy.id))
 	sim.submit(Commands.dash(player.id, Vector2(0.0, 1.0)))
 
 	sim.step(sim.tick_length)
-	assert_eq(player.command, orig_cmd, "Mid-dash commands must be ignored; original dash command continues")
-	assert_eq(player.path.size(), 0, "MoveTo was ignored, path remains empty")
+	assert_eq(player.command, orig_cmd, "Original dash command continues")
+	assert_eq(player.path.size(), 0, "Movement waits until dash completes")
 
-	for i in range(10):
+	while player.command is Commands.Dash:
 		sim.step(sim.tick_length)
 
 	assert_null(player.command)
 	assert_almost_eq(player.pos.x, 4.5, 0.05, "Player arrived at original dash end pos")
-	assert_almost_eq(player.pos.y, 1.5, 0.05, "Player did not move down to (1, 4)")
+	assert_almost_eq(player.pos.y, 1.5, 0.05)
+	sim.step(sim.tick_length)
+	assert_true(player.command is Commands.MoveTo)
+	assert_gt(player.pos.y, 1.5)
 
 
 func test_enemy_attack_hits_dashing_player_no_invincibility() -> void:

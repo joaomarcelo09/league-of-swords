@@ -45,6 +45,7 @@ var _swing_attack_s: float = 0.45
 var _swing_recovery_s: float = 0.2
 var _command_queue: Array[Commands.Command] = []
 var _held_moves: Dictionary = {}
+var _deferred_moves: Dictionary = {}
 var _accumulator: float = 0.0
 
 var _begin_handlers: Dictionary = {}
@@ -700,6 +701,14 @@ func step(dt: float) -> void:
 
 func _tick() -> void:
 	tick_count += 1
+	for id: Variant in _deferred_moves.keys():
+		var entity: Entity = get_entity(id)
+		if entity == null or entity.dead:
+			_deferred_moves.erase(id)
+		elif not (entity.command is Commands.Dash or entity.command is Commands.CastSkill):
+			var move: Commands.MoveTo = _deferred_moves[id]
+			_deferred_moves.erase(id)
+			_apply_command(entity, move)
 	var pending: Array[Commands.Command] = _command_queue.duplicate()
 	_command_queue.clear()
 	var held_moves := _held_moves.values()
@@ -735,6 +744,10 @@ func _check_player_exits() -> void:
 
 
 func _apply_command(entity: Entity, cmd: Commands.Command) -> void:
+	if cmd is Commands.MoveTo and (entity.command is Commands.Dash or entity.command is Commands.CastSkill):
+		if can_move_to(entity, cmd):
+			_deferred_moves[entity.id] = cmd
+		return
 	if entity.command is Commands.Dash:
 		return
 	if entity.command is Commands.CastSkill and (cmd is Commands.MoveTo or cmd is Commands.AttackTarget):

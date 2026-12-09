@@ -882,3 +882,59 @@ func test_ground_and_enemy_commands_do_not_cancel_committed_cast() -> void:
 		if event.get("type") == "skill_cast" and event.get("slot") == "Q":
 			casts += 1
 	assert_eq(casts, 1)
+
+
+func test_released_ground_requests_resume_after_dash_and_cast() -> void:
+	for action: String in ["dash", "cast"]:
+		var sim := WorldSim.new(_zone, _registry)
+		var player := sim.spawn("player", _zone.entry, 4.0)
+		var input: PlayerInput = autofree(PlayerInput.new(player.id, sim, null, _registry))
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_RIGHT
+		click.pressed = true
+		var release := InputEventMouseButton.new()
+		release.button_index = MOUSE_BUTTON_RIGHT
+		release.pressed = false
+		player.attack_ready_tick = 100.0
+		if action == "dash":
+			sim.submit(Commands.dash(player.id, Vector2.RIGHT))
+		else:
+			sim.submit(Commands.cast_skill(player.id, "Q", Vector2(4.5, 1.5)))
+		sim.step(sim.tick_length)
+		var committed := player.command
+		assert_not_null(committed)
+		input.handle_input(click, Vector2(1.5, 4.5))
+		input.handle_input(release)
+		sim.step(sim.tick_length)
+		assert_eq(player.command, committed)
+		var latest := Vector2(3.5, 4.5)
+		input.handle_input(click, latest)
+		input.handle_input(release)
+		sim.submit(Commands.move_to_point(player.id, player.pos))
+		sim.step(sim.tick_length)
+		assert_eq(player.command, committed)
+		var remaining := 20
+		while player.command == committed and remaining > 0:
+			sim.step(sim.tick_length)
+			remaining -= 1
+		assert_gt(remaining, 0)
+		assert_null(player.command)
+		var completed_pos := player.pos
+		sim.step(sim.tick_length)
+		assert_true(player.command is Commands.MoveTo)
+		if player.command is Commands.MoveTo:
+			assert_eq((player.command as Commands.MoveTo).point, latest)
+		assert_ne(player.pos, completed_pos)
+		assert_eq(player.attack_ready_tick, 100.0)
+		var events := sim.drain_events()
+		var completions := 0
+		for event in events:
+			if action == "dash" and event.get("type") == "dash":
+				completions += 1
+			if action == "cast" and event.get("type") == "skill_cast":
+				completions += 1
+		assert_eq(completions, 1)
+		if action == "dash":
+			assert_gt(player.dash_ready_tick, float(sim.tick_count))
+		else:
+			assert_gt(player.skill_ready_ticks.get("Q", 0.0), float(sim.tick_count))
