@@ -7,6 +7,8 @@ const RUIN_SOURCE_ID: int = 1
 const RUIN_TEXTURE_PATH: String = "res://assets/tiles/guardian_ruin.svg"
 const GUARDIAN_ROOM_SOURCE_ID: int = 2
 const GUARDIAN_ROOM_TEXTURE_PATH: String = "res://assets/tiles/guardian_room.svg"
+const ENTRANCE_SOURCE_ID: int = 3
+const ENTRANCE_TEXTURE_PATH: String = "res://assets/tiles/guardian_entrance.svg"
 const RUIN_LAYER_NAMES := ["Foundation", "Shadow", "Stairs", "Walls", "Pillars", "Decoration"]
 
 ## Tileset JSON read on first build unless load_tileset() was called (tests may point
@@ -22,6 +24,7 @@ var current_zone: Zone = null
 ## so props stay below entities. Purely visual: walkability is the zone legend's.
 var decor_layer: TileMapLayer = null
 var ruin_layers: Array[TileMapLayer] = []
+var entrance_layer: TileMapLayer = null
 
 const DECOR_LAYER_NAME: String = "DecorLayer"
 
@@ -67,6 +70,8 @@ func build(zone: Zone) -> void:
 	decor_layer.clear()
 	for layer: TileMapLayer in ruin_layers:
 		layer.clear()
+	if entrance_layer != null:
+		entrance_layer.clear()
 	if zone == null:
 		return
 
@@ -111,6 +116,13 @@ func _build_ruin(entrance: Vector2i) -> void:
 		for y in range(3):
 			for x in range(3):
 				layer.set_cell(entrance + Vector2i(x - 1, y - 2), RUIN_SOURCE_ID, Vector2i(x, index * 3 + y))
+	if entrance_layer == null:
+		entrance_layer = TileMapLayer.new()
+		entrance_layer.name = "RuinEntrance"
+		entrance_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		add_child(entrance_layer)
+	entrance_layer.tile_set = tile_set
+	entrance_layer.set_cell(entrance, ENTRANCE_SOURCE_ID, Vector2i.ZERO)
 
 
 func _ensure_decor_layer() -> void:
@@ -167,6 +179,11 @@ func _ensure_tileset() -> void:
 	for x in range(4):
 		room_source.create_tile(Vector2i(x, 0))
 	ts.add_source(room_source, GUARDIAN_ROOM_SOURCE_ID)
+	var entrance_source := TileSetAtlasSource.new()
+	entrance_source.texture = load(ENTRANCE_TEXTURE_PATH) as Texture2D
+	entrance_source.texture_region_size = Vector2i(32, 32)
+	entrance_source.create_tile(Vector2i.ZERO)
+	ts.add_source(entrance_source, ENTRANCE_SOURCE_ID)
 	tile_set = ts
 
 
