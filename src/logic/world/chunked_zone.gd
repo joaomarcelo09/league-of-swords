@@ -21,6 +21,7 @@ func _init(p_world: ChunkedWorld = null) -> void:
 
 ## Rebuilds the world-space view after chunks were loaded or unloaded.
 func refresh() -> void:
+	navigation_revision += 1
 	errors.clear()
 	spawns.clear()
 	exits.clear()

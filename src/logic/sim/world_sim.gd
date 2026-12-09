@@ -45,6 +45,7 @@ var _swing_attack_s: float = 0.45
 var _swing_recovery_s: float = 0.2
 var _command_queue: Array[Commands.Command] = []
 var _held_moves: Dictionary = {}
+var _rejected_held_moves: Dictionary = {}
 var _deferred_moves: Dictionary = {}
 var _accumulator: float = 0.0
 
@@ -329,6 +330,7 @@ func _travel_through_gate(entity: Entity, result: Dictionary) -> Dictionary:
 		if cmd.entity_id == entity.id:
 			_command_queue.erase(cmd)
 	_held_moves.erase(entity.id)
+	_rejected_held_moves.erase(entity.id)
 	_deferred_moves.erase(entity.id)
 	var to_world: Vector2i = result.get("to_world", entity.tile())
 	_travel_tiles[entity.id] = to_world
@@ -678,7 +680,17 @@ func submit_held_move(cmd: Commands.MoveTo) -> bool:
 			var target := get_entity((pending as Commands.AttackTarget).target_id)
 			if target != null and not target.dead:
 				return false
+	if not zone.is_walkable(cmd.target):
+		return false
+	var origin := [zone, zone.navigation_revision, entity.tile()]
+	var rejected: Dictionary = _rejected_held_moves.get(cmd.entity_id, {})
+	if rejected.get("origin") != origin:
+		rejected = {"origin": origin, "targets": {}}
+		_rejected_held_moves[cmd.entity_id] = rejected
+	if rejected.targets.has(cmd.target):
+		return false
 	if zone.find_path(entity.tile(), cmd.target).is_empty():
+		rejected.targets[cmd.target] = true
 		return false
 	if _held_moves.has(cmd.entity_id):
 		_command_queue.erase(_held_moves[cmd.entity_id])
@@ -749,6 +761,8 @@ func _check_player_exits() -> void:
 
 
 func _apply_command(entity: Entity, cmd: Commands.Command) -> void:
+	if cmd is Commands.MoveTo and entity.command is Commands.MoveTo and (zone == null or zone.find_path(entity.tile(), cmd.target).is_empty()):
+		return
 	if cmd is Commands.MoveTo and (not entity.swing_phase.is_empty() or entity.command is Commands.Dash or entity.command is Commands.CastSkill):
 		if zone != null and not zone.find_path(entity.tile(), cmd.target).is_empty() and (entity.command is Commands.Dash or can_move_to(entity, cmd)):
 			_deferred_moves[entity.id] = cmd

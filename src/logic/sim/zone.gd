@@ -9,6 +9,7 @@ var spawn_areas: Array[Dictionary] = []
 var exits: Array[Dictionary] = []
 var npcs: Array[Dictionary] = []
 var errors: Array[String] = []
+var navigation_revision: int = 0
 
 var _rows: Array[String] = []
 var _legend: Dictionary = {}
