@@ -123,11 +123,12 @@ func test_loot_marker_spawn_from_loot_drop_event() -> void:
 	var uid := _inventory.create("iron_sword", "ground:floor1")
 	assert_gt(uid, 0)
 
-	var drop_event := {
+	var items: Array[int] = [uid]
+	var drop_event: Dictionary = {
 		"type": "loot_drop",
 		"tick": 10,
 		"entity": 2,
-		"items": [uid],
+		"items": items,
 		"tile": Vector2i(5, 7),
 	}
 
@@ -140,6 +141,18 @@ func test_loot_marker_spawn_from_loot_drop_event() -> void:
 	assert_eq(marker.tile, Vector2i(5, 7))
 	assert_eq(marker.item_name, "Iron Sword")
 	assert_eq(marker.get_parent(), entities_root, "Marker must be parented to entities_root")
+	assert_eq(marker.label.text, marker.item_name)
+	assert_eq(marker.label.get_parent(), marker)
+	assert_eq(marker.marker_color, LootDropView.DEFAULT_MARKER_COLOR)
+	assert_eq(marker.marker_border_color, LootDropView.DEFAULT_BORDER_COLOR)
+	assert_gt(LootDropView.HALO_COLOR.a, 0.0)
+	assert_lt(LootDropView.HALO_COLOR.a, 0.25)
+	var backing: StyleBoxFlat = marker.label.get_theme_stylebox("normal")
+	assert_eq(backing.bg_color, LootDropView.LABEL_BACKING_COLOR)
+	assert_gt(backing.bg_color.a, 0.8)
+	assert_gte(marker.label.size.x, marker.label.get_combined_minimum_size().x)
+	assert_almost_eq(marker.label.position.x + marker.label.size.x * 0.5, 0.0, 0.001)
+	assert_lt(marker.label.position.y + marker.label.size.y, -marker.marker_size)
 
 	var expected_pos := _zone_view.tile_to_world(Vector2i(5, 7))
 	assert_eq(marker.position, expected_pos, "Marker world position must match tile center")
@@ -165,16 +178,21 @@ func test_loot_pickup_removes_marker_and_moves_item_to_owner() -> void:
 	var uid := _inventory.create("healing_draught", "ground:floor1")
 	assert_eq(_inventory.owner_of(uid), "ground:floor1")
 
-	hud.spawn_loot_drop({
+	var items: Array[int] = [uid]
+	var drop_event: Dictionary = {
 		"type": "loot_drop",
 		"tick": 1,
 		"entity": 0,
-		"items": [uid],
+		"items": items,
 		"tile": Vector2i(4, 4),
-	})
+	}
+	hud.spawn_loot_drop(drop_event)
 
 	assert_true(hud.get_loot_markers().has(uid))
 	var marker := hud.get_loot_marker(uid)
+	var label := marker.label
+	assert_eq(label.text, "Healing Draught")
+	assert_eq(label.get_parent(), marker)
 
 	# Perform pickup via HUD
 	var picked_up := hud.pickup_loot_item(uid)
@@ -187,6 +205,7 @@ func test_loot_pickup_removes_marker_and_moves_item_to_owner() -> void:
 	# Marker removed and queued for deletion
 	assert_false(hud.get_loot_markers().has(uid), "Marker must be removed from HUD tracking")
 	assert_true(marker.is_queued_for_deletion(), "Marker must be queued for deletion")
+	assert_eq(label.get_parent(), marker)
 	assert_false(hud.pickup_loot_item(uid))
 	assert_eq(_inventory.items_of(char_owner).count(uid), 1)
 
