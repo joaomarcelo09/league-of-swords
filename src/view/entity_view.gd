@@ -60,6 +60,7 @@ var tick_length: float = 0.0
 var _pending_attack_dir: Variant = null
 ## Seconds the pending slash should last (the attack windup; 0 = layout fps).
 var _pending_attack_seconds: float = 0.0
+var _guardian_windup_ticks: int = 0
 ## White hit flash on the sprite (or this node for the hexagon fallback), JGT-87.
 var flash: HitFlash = null
 
@@ -169,9 +170,18 @@ func sync(lerp_weight: float = 1.0) -> void:
 	if sprite != null:
 		var attack_dir: Variant = _pending_attack_dir
 		var attack_s := _pending_attack_seconds
-		_pending_attack_dir = null
-		_pending_attack_seconds = 0.0
-		animator.update(sprite, entity.pos, entity.dead, attack_dir, now_tick, attack_s, entity.state == "scream")
+		if entity.enemy_type_id == "ruin_guardian" and entity.state == "windup" and not entity.dead:
+			animator.update_guardian_windup(sprite, entity.pos, entity.locked_dir, now_tick, entity.state_end_tick, _guardian_windup_ticks)
+		else:
+			if entity.enemy_type_id == "ruin_guardian":
+				if entity.state == "active" and not entity.dead:
+					attack_s = float(entity.state_end_tick - now_tick) * tick_length
+				else:
+					attack_dir = null
+			_pending_attack_dir = null
+			_pending_attack_seconds = 0.0
+			var prioritize_attack := entity.enemy_type_id == "ruin_guardian" and entity.state == "active"
+			animator.update(sprite, entity.pos, entity.dead, attack_dir, now_tick, attack_s, entity.state == "scream", prioritize_attack)
 
 	queue_redraw()
 
@@ -263,6 +273,8 @@ func _build_sprite() -> void:
 		return
 	var type_id := entity.enemy_type_id if not entity.enemy_type_id.is_empty() else entity.kind
 	var enemy_entry := registry.get_entry(ENEMIES_TABLE, type_id)
+	if type_id == "ruin_guardian" and tick_length > 0.0:
+		_guardian_windup_ticks = maxi(1, int(round(float(enemy_entry.get("windup_s", 0.0)) / tick_length)))
 	view_scale = view_scale_from_entry(enemy_entry)
 	var appearance_id := str(enemy_entry.get("appearance", "")).strip_edges()
 	if appearance_id.is_empty():
@@ -290,6 +302,10 @@ func _build_sprite() -> void:
 	# Drawn behind this node's own _draw so the HP bar stays on top of the sprite.
 	new_sprite.show_behind_parent = true
 	new_sprite.set_layer_textures(textures)
+	if type_id == "ruin_guardian":
+		var material := ShaderMaterial.new()
+		material.shader = load("res://assets/characters/ruin_guardian/windup.gdshader")
+		new_sprite.get_layer_sprite("body").material = material
 	new_sprite.play(CharacterAnimator.ANIM_IDLE, AnimState.DIR_DOWN)
 	new_sprite.scale = Vector2(view_scale, view_scale)
 	add_child(new_sprite)

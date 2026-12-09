@@ -55,6 +55,17 @@
         "right": 7
       }
     },
+    "windup": {
+      "frame_count": 3,
+      "fps": 1.0,
+      "loop": false,
+      "rows": {
+        "up": 8,
+        "left": 9,
+        "down": 10,
+        "right": 11
+      }
+    },
     "slash": {
       "frame_count": 6,
       "fps": 12.0,

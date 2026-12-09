@@ -107,9 +107,32 @@ func hurt_ticks_left(now_tick: int) -> int:
 ## tick), slash_seconds is how long a new slash should last (0 = layout fps; see
 ## slash_seconds_within for attack cycles, an enemy passes its windup), and
 ## is_screaming plays the layout's "scream" row (layouts without it fall back to idle).
-func update(sprite: LayeredSprite, pos: Vector2, dead: bool, attack_dir: Variant = null, now_tick: int = 0, slash_seconds: float = 0.0, is_screaming: bool = false) -> void:
+func update_guardian_windup(sprite: LayeredSprite, pos: Vector2, direction: Vector2, now_tick: int, end_tick: int, duration_ticks: int) -> void:
+	_last_pos = pos
+	_has_last_pos = true
+	_last_tick = now_tick
+	_last_move = Vector2.ZERO
+	facing = AnimState.dir_for_vector(direction, facing, AnimState.octant_dirs_from_layout(sprite.layout))
+	if sprite.current_anim != "windup":
+		sprite.play("windup", facing)
+	else:
+		sprite.set_direction(facing)
+	var progress := clampf(1.0 - float(end_tick - now_tick) / float(maxi(duration_ticks, 1)), 0.0, 1.0)
+	sprite.speed_scale = 0.0
+	sprite.set_frame(mini(int(progress * 3.0), 2))
+	var material := sprite.get_layer_sprite("body").material as ShaderMaterial
+	if material != null:
+		material.set_shader_parameter("charge", 0.35 + 0.65 * progress)
+
+
+func update(sprite: LayeredSprite, pos: Vector2, dead: bool, attack_dir: Variant = null, now_tick: int = 0, slash_seconds: float = 0.0, is_screaming: bool = false, prioritize_attack: bool = false) -> void:
 	if sprite == null:
 		return
+	if sprite.current_anim == "windup":
+		var body := sprite.get_layer_sprite("body")
+		var material := body.material as ShaderMaterial if body != null else null
+		if material != null:
+			material.set_shader_parameter("charge", 0.0)
 	var prev_pos := _last_pos if _has_last_pos else pos
 	_last_pos = pos
 	_has_last_pos = true
@@ -125,7 +148,10 @@ func update(sprite: LayeredSprite, pos: Vector2, dead: bool, attack_dir: Variant
 	var aim: Vector2 = attack_dir as Vector2 if new_attack else Vector2.ZERO
 
 	var octant_dirs := AnimState.octant_dirs_from_layout(sprite.layout)
-	var state := AnimState.state_for(move, new_attack or finishing_slash, hurt_ticks_left(now_tick), dead, aim, facing, octant_dirs, is_screaming)
+	var hurt_ticks := hurt_ticks_left(now_tick)
+	if prioritize_attack and (new_attack or finishing_slash):
+		hurt_ticks = 0
+	var state := AnimState.state_for(move, new_attack or finishing_slash, hurt_ticks, dead, aim, facing, octant_dirs, is_screaming)
 	var anim: String = state["anim"]
 	# While a slash finishes, keep facing the swing direction.
 	if not (anim == ANIM_SLASH and not new_attack):
