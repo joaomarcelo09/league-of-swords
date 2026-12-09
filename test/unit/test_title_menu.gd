@@ -138,6 +138,7 @@ func test_title_menu_no_living_character_shows_name_prompt_and_creates_character
 	cs.id = "char_1"
 	cs.name = "Alden"
 	cs.status = "dead"
+	cs.stats = Stats.new(100.0, 10.0, 2.0, 1.5, 1.0, 5.0)
 	_store.save_character("slot_dead", cs)
 
 	var menu := TitleMenu.new()
@@ -225,3 +226,20 @@ func test_title_menu_corrupt_world_blocks_actions() -> void:
 	assert_not_null(file)
 	assert_eq(file.get_as_text(), "{ bad json", "Corrupt world file must remain intact and not overwritten")
 	file.close()
+
+
+func test_title_menu_corrupt_character_blocks_actions() -> void:
+	var world := WorldState.new()
+	assert_true(_store.save_world("slot_bad_character", world).get("ok", false))
+	_write_raw_file("slot_bad_character/characters/char_1.json", "{ invalid")
+	var world_path := _store.get_world_file_path("slot_bad_character")
+	var world_before := FileAccess.get_file_as_string(world_path)
+	var menu := TitleMenu.new()
+	autofree(menu)
+	menu.setup(TEST_ROOT, "slot_bad_character", _registry)
+	assert_true(menu.continue_button.disabled)
+	assert_true(menu.new_world_button.disabled)
+	assert_true(menu.error_label.visible)
+	assert_true(menu.error_label.text.contains("JSON parse error"))
+	assert_eq(FileAccess.get_file_as_string(world_path), world_before)
+	assert_eq(FileAccess.get_file_as_string(_store.get_character_file_path("slot_bad_character", "char_1")), "{ invalid")

@@ -116,6 +116,7 @@ func test_continue_flow_keeps_the_floor1_chunk_tile_and_zone() -> void:
 	var east_tile := Vector2i(220, 64)
 	view1.player.pos = Vector2(east_tile) + Vector2(0.5, 0.5)
 
+	view1.player.hp = 23.5
 	var save_res := view1.save_now()
 	assert_true(save_res.get("ok", false), "save_now() must succeed: %s" % str(save_res.get("error", "")))
 	assert_eq(view1.character_state.zone, "floor1", "the save keeps the floor id")
@@ -135,6 +136,7 @@ func test_continue_flow_keeps_the_floor1_chunk_tile_and_zone() -> void:
 	assert_eq(view2.character_state.zone, "floor1", "continue keeps the floor id")
 	assert_eq(view2.character_state.chunk, "floor1_x6_y2", "continue keeps the chunk")
 	assert_eq(view2.player.tile(), east_tile, "continue restores the player's world tile")
+	assert_eq(view2.player.hp, 23.5, "continue restores current HP")
 	assert_true(view2.chunked_world.is_loaded("floor1_x6_y2"), "continue streams the saved chunk back in")
 
 	var tile_px := float(view2.registry.get_balance("view.tile_px"))
@@ -143,3 +145,85 @@ func test_continue_flow_keeps_the_floor1_chunk_tile_and_zone() -> void:
 		tile_px
 	)
 	assert_eq(view2.camera.map_bounds, expected_bounds, "the camera clamps to the whole 9x4 floor")
+
+
+func test_continue_invalid_position_uses_start() -> void:
+	LaunchRequest.mode = "new"
+	var view := MainView.new()
+	view.save_root = TEST_ROOT
+	view.save_slot = TEST_SLOT
+	view._ready()
+	var char_id := view.character_state.id
+	view.character_state.position = [-1.0, 0.5]
+	assert_true(view.save_store.save_character(TEST_SLOT, view.character_state).get("ok", false))
+	view.free()
+	LaunchRequest.mode = "continue"
+	LaunchRequest.character_id = char_id
+	var resumed := MainView.new()
+	autofree(resumed)
+	resumed.save_root = TEST_ROOT
+	resumed.save_slot = TEST_SLOT
+	resumed._ready()
+	var start := ChunkResume.start_position(resumed.chunked_world)
+	assert_eq(resumed.player.pos, start.get("world_pos"))
+
+
+func test_continue_corrupt_character_preserves_files() -> void:
+	LaunchRequest.mode = "new"
+	var view := MainView.new()
+	view.save_root = TEST_ROOT
+	view.save_slot = TEST_SLOT
+	view._ready()
+	var char_id := view.character_state.id
+	var char_path := view.save_store.get_character_file_path(TEST_SLOT, char_id)
+	var world_path := view.save_store.get_world_file_path(TEST_SLOT)
+	view.free()
+	var world_before := FileAccess.get_file_as_string(world_path)
+	var file := FileAccess.open(char_path, FileAccess.WRITE)
+	file.store_string("{invalid")
+	file.close()
+	LaunchRequest.mode = "continue"
+	LaunchRequest.character_id = char_id
+	var resumed := MainView.new()
+	autofree(resumed)
+	resumed.save_root = TEST_ROOT
+	resumed.save_slot = TEST_SLOT
+	resumed._ready()
+	assert_push_error_count(1, "Loading a corrupt character must push an error")
+	assert_true(resumed.load_error.contains("JSON parse error"))
+	assert_false(resumed.save_now().get("ok", true))
+	assert_eq(FileAccess.get_file_as_string(char_path), "{invalid")
+	assert_eq(FileAccess.get_file_as_string(world_path), world_before)
+
+
+func test_continue_unwalkable_position_uses_start() -> void:
+	LaunchRequest.mode = "new"
+	var view := MainView.new()
+	view.save_root = TEST_ROOT
+	view.save_slot = TEST_SLOT
+	view._ready()
+	var char_id := view.character_state.id
+	var chunk := view.character_state.chunk
+	var chunk_zone := view.chunked_world.zone_for(chunk)
+	var blocked := Vector2i(-1, -1)
+	for y in range(chunk_zone.height):
+		for x in range(chunk_zone.width):
+			var tile := Vector2i(x, y)
+			if not chunk_zone.is_walkable(tile) and tile != Vector2i(30, 25):
+				blocked = tile
+				break
+		if blocked.x >= 0:
+			break
+	assert_ne(blocked, Vector2i(-1, -1), "the starting chunk has an unwalkable tile")
+	view.character_state.position = [float(blocked.x) + 0.5, float(blocked.y) + 0.5]
+	assert_true(view.save_store.save_character(TEST_SLOT, view.character_state).get("ok", false))
+	view.free()
+	LaunchRequest.mode = "continue"
+	LaunchRequest.character_id = char_id
+	var resumed := MainView.new()
+	autofree(resumed)
+	resumed.save_root = TEST_ROOT
+	resumed.save_slot = TEST_SLOT
+	resumed._ready()
+	var start := ChunkResume.start_position(resumed.chunked_world)
+	assert_eq(resumed.player.pos, start.get("world_pos"))

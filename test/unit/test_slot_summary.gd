@@ -127,6 +127,7 @@ func test_dead_only_character() -> void:
 	char_state.level = 5
 	char_state.zone = "floor1"
 	char_state.status = "dead"
+	char_state.stats = Stats.new(100.0, 10.0, 2.0, 1.5, 1.0, 5.0)
 	_store.save_character("slot_dead", char_state)
 
 	var summary := SlotSummary.inspect(_store, "slot_dead", _item_db)

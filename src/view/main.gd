@@ -64,6 +64,7 @@ var merchant_id: String = ""
 var npc_views: Array[NpcView] = []
 var _pending_death_event: Dictionary = {}
 var _death_persisted: bool = false
+var load_error: String = ""
 
 var last_events: Array[Dictionary]:
 	get:
@@ -155,9 +156,14 @@ func _init_game() -> void:
 			if w_res.get("ok", false) and w_res.get("value") is WorldState:
 				world_state = w_res["value"]
 			else:
-				push_error("Failed to load existing world '%s': %s" % [world_path, str(w_res.get("error", "unknown error"))])
-				# Existing world file failed to load: do not write anything, do not overwrite!
+				load_error = "Failed to load existing world '%s': %s" % [world_path, str(w_res.get("error", "unknown error"))]
+				_show_load_error()
+				return
 		else:
+			if LaunchRequest.mode == "continue":
+				load_error = "Cannot continue: world file not found: %s" % world_path
+				_show_load_error()
+				return
 			world_state = WorldState.new()
 			var seed_val: Variant = registry.get_balance("sim.seed")
 			if seed_val != null:
@@ -183,14 +189,27 @@ func _init_game() -> void:
 			var load_res := Lifecycle.load_playable(save_store, save_slot, target_char_id, item_db)
 			if load_res.get("ok", false) and load_res.get("value") is CharacterState:
 				character_state = load_res["value"]
+			else:
+				load_error = "Cannot continue character '%s': %s" % [target_char_id, str(load_res.get("error", "unknown error"))]
+				_show_load_error()
+				return
 
 		if character_state == null and LaunchRequest.mode != "new":
 			var list_res := save_store.list_characters(save_slot)
-			if list_res.get("ok", false) and list_res.get("value") is Array:
+			if not list_res.get("ok", false):
+				load_error = str(list_res.get("error", "Failed to list characters"))
+				_show_load_error()
+				return
+			if list_res.get("value") is Array:
 				for cid in list_res["value"]:
-					var load_res := Lifecycle.load_playable(save_store, save_slot, str(cid), item_db)
-					if load_res.get("ok", false) and load_res.get("value") is CharacterState:
-						character_state = load_res["value"]
+					var load_res := save_store.load_character(save_slot, str(cid), item_db)
+					if not load_res.get("ok", false):
+						load_error = str(load_res.get("error", "Failed to load character"))
+						_show_load_error()
+						return
+					var loaded: CharacterState = load_res.get("value")
+					if loaded != null and loaded.status == "alive":
+						character_state = loaded
 						break
 
 		if character_state == null:
@@ -236,8 +255,10 @@ func _init_game() -> void:
 		if bool(resumed.get("ok", false)) and bool(resumed.get("chunked", false)):
 			var resumed_tile: Vector2i = resumed.get("world_tile", Vector2i(-1, -1))
 			chunked_world.update(resumed_tile)
-			resume_spawn = resumed.get("world_pos", resumed_tile)
-		else:
+			var resumed_zone := chunked_world.zone_at(resumed_tile)
+			if resumed_zone != null and resumed_zone.is_walkable(chunked_world.local_tile_at(resumed_tile)):
+				resume_spawn = resumed.get("world_pos", resumed_tile)
+		if resume_spawn == null:
 			var start := ChunkResume.start_position(chunked_world)
 			if bool(start.get("ok", false)):
 				var start_tile: Vector2i = start.get("world_tile", Vector2i(-1, -1))
@@ -276,7 +297,7 @@ func _init_game() -> void:
 		player.pos = resume_spawn
 	if character_state != null and character_state.stats != null:
 		player.stats = character_state.stats.duplicate()
-		player.hp = player.stats.max_hp
+		player.hp = character_state.hp if character_state.hp >= 0.0 else player.stats.max_hp
 	if character_state != null:
 		player.level = character_state.level
 		player.xp = character_state.xp
@@ -347,6 +368,14 @@ func _init_game() -> void:
 
 	# Initial view update
 	_update_views()
+
+
+func _show_load_error() -> void:
+	push_error(load_error)
+	var label := Label.new()
+	label.text = load_error
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(label)
 
 
 func _create_hud() -> void:
@@ -1038,11 +1067,14 @@ func _sync_progression_to_character() -> void:
 		return
 	character_state.level = player.level
 	character_state.xp = player.xp
+	character_state.hp = player.hp
 	if player.stats != null:
 		character_state.stats = player.stats.duplicate()
 
 
 func save_now() -> Dictionary:
+	if not load_error.is_empty():
+		return {"ok": false, "error": load_error, "value": null}
 	if save_store == null or world_state == null:
 		return {"ok": false, "error": "MainView is not initialized", "value": null}
 

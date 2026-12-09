@@ -158,6 +158,13 @@ func load_character(slot: String, char_id: String, p_item_db: ItemDB = null) -> 
 			"value": null
 		}
 
+	if character.id != char_id:
+		return {
+			"ok": false,
+			"error": "%s: Character id does not match file name" % target_path,
+			"value": null
+		}
+
 	return {
 		"ok": true,
 		"error": "",

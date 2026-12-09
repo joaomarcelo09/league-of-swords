@@ -65,6 +65,9 @@ static func inspect(store: SaveStore, slot: String, item_db: ItemDB = null) -> D
 					result["dead_count"] += 1
 
 	var list_res := store.list_characters(slot)
+	if not list_res.get("ok", false):
+		result["error"] = str(list_res.get("error", "Failed to list characters"))
+		return result
 	if list_res.get("ok", false) and list_res.get("value") is Array:
 		var char_ids: Array = list_res.get("value")
 		for cid_variant: Variant in char_ids:
@@ -79,6 +82,9 @@ static func inspect(store: SaveStore, slot: String, item_db: ItemDB = null) -> D
 					result["living_zone"] = char_state.zone
 			else:
 				var char_res := store.load_character(slot, cid, item_db)
+				if not char_res.get("ok", false):
+					result["error"] = str(char_res.get("error", "Failed to load character"))
+					return result
 				if char_res.get("ok", false) and char_res.get("value") is CharacterState:
 					var cs: CharacterState = char_res["value"]
 					if cs.status == "dead":
