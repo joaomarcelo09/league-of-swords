@@ -3,10 +3,94 @@ extends GutTest
 const DIR := "res://data/zones/floor1"
 const CHUNK := "floor1_x1_y1"
 const CARTOGRAPHER := "floor1_cartographer"
+const BASELINE_MAP := "res://test/fixtures/floor1_x1_y1_baseline.map"
 
 
 func _load_room(stem: String) -> Zone:
 	return Zone.load_files(DIR + "/" + stem + ".map", DIR + "/" + stem + ".json")
+
+
+func test_northwest_court_preserves_baseline_and_connects_streets() -> void:
+	var baseline := Zone.load_files(BASELINE_MAP, DIR + "/chunk_x1_y1.json")
+	var zone := _load_room("chunk_x1_y1")
+	assert_true(baseline.is_valid(), str(baseline.errors))
+	assert_true(zone.is_valid(), str(zone.errors))
+	var opened := 0
+	for y in range(32):
+		for x in range(32):
+			var tile := Vector2i(x, y)
+			if baseline.is_walkable(tile):
+				assert_true(zone.is_walkable(tile), str(tile))
+				assert_eq(zone.is_safe(tile), baseline.is_safe(tile), str(tile))
+			elif zone.is_walkable(tile):
+				opened += 1
+				assert_true(zone.is_safe(tile), str(tile))
+				assert_eq(zone.tile_type(tile), "court_floor", str(tile))
+	assert_eq(opened, 47)
+	assert_eq(zone.entry, Vector2i(16, 16))
+	assert_true(zone.spawns.is_empty())
+	var view: ZoneView = autofree(ZoneView.new())
+	view.build(zone)
+	for y in range(20, 26):
+		for x in range(17, 25):
+			var tile := Vector2i(x, y)
+			assert_true(zone.is_walkable(tile), str(tile))
+			assert_eq(zone.decor_at(tile), "", str(tile))
+			assert_eq(view.get_cell_atlas_coords(tile), Vector2i(3, 3), str(tile))
+	var chunked := ChunkedWorld.load_file(DIR + "/world.json", DIR)
+	chunked.update(chunked.start_entry())
+	var field := ChunkedZone.new(chunked)
+	var court := chunked.map.chunk_to_world(CHUNK, Vector2i(20, 22))
+	var points: Array[Vector2i] = [chunked.start_entry()]
+	for tile: Vector2i in [Vector2i(16, 22), Vector2i(25, 22), Vector2i(19, 18), Vector2i(28, 18), Vector2i(19, 17), Vector2i(28, 17)]:
+		points.append(chunked.map.chunk_to_world(CHUNK, tile))
+	for point: Vector2i in points:
+		assert_false(field.find_path(point, court).is_empty(), str(point))
+		assert_false(field.find_path(court, point).is_empty(), str(point))
+
+
+func test_northwest_court_visits_both_houses_and_returns() -> void:
+	var registry := DataRegistry.new()
+	registry.load_dir("res://data")
+	var db := ItemDB.new(registry)
+	var inventory := Inventory.new(db)
+	var chunked := ChunkedWorld.load_file(DIR + "/world.json", DIR)
+	chunked.update(chunked.start_entry())
+	var session := GameSession.new(ChunkedZone.new(chunked), registry, inventory, db)
+	session.zone_loader = Callable(self, "_load_room")
+	session.spawn_player(chunked.start_entry())
+	var court := chunked.map.chunk_to_world(CHUNK, Vector2i(20, 22))
+	for house: Dictionary in [
+		{"door": Vector2i(19, 17), "outside": Vector2i(19, 18), "zone": "watchkeeper_house"},
+		{"door": Vector2i(28, 17), "outside": Vector2i(28, 18), "zone": "cartographer_house"},
+	]:
+		session.world.submit(Commands.move_to(session.player.id, court))
+		for tick in range(600):
+			session.step(session.world.tick_length)
+			if session.player.tile() == court:
+				break
+		assert_eq(session.player.tile(), court)
+		var door := chunked.map.chunk_to_world(CHUNK, house["door"])
+		session.world.submit(Commands.move_to(session.player.id, door))
+		for tick in range(600):
+			session.step(session.world.tick_length)
+			if session.zone_id == house["zone"]:
+				break
+		assert_true(session.take_travel().get("ok", false))
+		assert_eq(session.zone_id, house["zone"])
+		session.world.submit(Commands.move_to(session.player.id, Vector2i(5, 6)))
+		for tick in range(120):
+			session.step(session.world.tick_length)
+			if session.in_chunked_world():
+				break
+		assert_true(session.take_travel().get("ok", false))
+		assert_eq(session.player.tile(), chunked.map.chunk_to_world(CHUNK, house["outside"]))
+	session.world.submit(Commands.move_to(session.player.id, court))
+	for tick in range(600):
+		session.step(session.world.tick_length)
+		if session.player.tile() == court:
+			break
+	assert_eq(session.player.tile(), court)
 
 
 func test_cartographer_layout_and_cues() -> void:

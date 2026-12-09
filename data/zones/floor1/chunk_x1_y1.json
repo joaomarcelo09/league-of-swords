@@ -77,6 +77,11 @@
       "type": "gate_post",
       "walkable": false
     },
+    "Q": {
+      "type": "court_floor",
+      "walkable": true,
+      "safe": true
+    },
     "R": {
       "type": "road",
       "walkable": true,
