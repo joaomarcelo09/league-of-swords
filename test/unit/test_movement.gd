@@ -393,3 +393,18 @@ func test_spawn_rejects_wall_and_out_of_bounds_tiles() -> void:
 	assert_eq(ok_player.tile(), Vector2i(1, 1))
 	assert_eq(ok_player.pos, Vector2(1.5, 1.5))
 
+
+
+func test_invalid_replacement_keeps_previous_destination() -> void:
+	var sim := WorldSim.new(_zone, _registry)
+	var entity := sim.spawn("player", Vector2i(1, 1), _player_speed)
+	var move := Commands.move_to(entity.id, Vector2i(4, 1))
+	sim.submit(move)
+	sim.step(sim.tick_length)
+	var before := entity.pos
+	sim.submit(Commands.attack_target(entity.id, 99999))
+	sim.submit(Commands.move_to_point(entity.id, entity.pos))
+	sim.step(sim.tick_length)
+	assert_eq(entity.command, move)
+	assert_gt(entity.pos.x, before.x)
+	assert_eq(entity.path.back(), Vector2i(4, 1))

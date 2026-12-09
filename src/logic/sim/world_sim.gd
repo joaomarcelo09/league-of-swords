@@ -45,6 +45,7 @@ var _swing_attack_s: float = 0.45
 var _swing_recovery_s: float = 0.2
 var _command_queue: Array[Commands.Command] = []
 var _held_moves: Dictionary = {}
+var _deferred_moves: Dictionary = {}
 var _accumulator: float = 0.0
 
 var _begin_handlers: Dictionary = {}
@@ -700,6 +701,14 @@ func step(dt: float) -> void:
 
 func _tick() -> void:
 	tick_count += 1
+	for id: Variant in _deferred_moves.keys():
+		var entity: Entity = get_entity(id)
+		if entity == null or entity.dead:
+			_deferred_moves.erase(id)
+		elif not (entity.command is Commands.Dash or entity.command is Commands.CastSkill):
+			var move: Commands.MoveTo = _deferred_moves[id]
+			_deferred_moves.erase(id)
+			_apply_command(entity, move)
 	var pending: Array[Commands.Command] = _command_queue.duplicate()
 	_command_queue.clear()
 	var held_moves := _held_moves.values()
@@ -735,9 +744,17 @@ func _check_player_exits() -> void:
 
 
 func _apply_command(entity: Entity, cmd: Commands.Command) -> void:
+	if cmd is Commands.MoveTo and (entity.command is Commands.Dash or entity.command is Commands.CastSkill):
+		if can_move_to(entity, cmd):
+			_deferred_moves[entity.id] = cmd
+		return
 	if entity.command is Commands.Dash:
 		return
-	if not entity.swing_phase.is_empty() and cmd is Commands.AttackTarget and cmd.target_id == entity.swing_target_id:
+	if entity.command is Commands.CastSkill and (cmd is Commands.MoveTo or cmd is Commands.AttackTarget):
+		return
+	if not entity.swing_phase.is_empty() and entity.command is Commands.AttackTarget and cmd is Commands.AttackTarget and cmd.target_id == entity.command.target_id:
+		return
+	if not entity.swing_phase.is_empty() and not (cmd is Commands.MoveTo or cmd is Commands.AttackTarget):
 		return
 	var old_command := entity.command
 	var old_path := entity.path.duplicate()
@@ -755,12 +772,10 @@ func _apply_command(entity: Entity, cmd: Commands.Command) -> void:
 
 	var accepted: bool = handler.call(entity, cmd)
 	if accepted:
-		if not entity.swing_phase.is_empty():
-			_clear_swing(entity)
 		if not entity.enemy_type_id.is_empty():
 			entity.state = "idle"
 			entity.target_id = 0
-	elif not entity.swing_phase.is_empty():
+	elif cmd is Commands.MoveTo or cmd is Commands.AttackTarget or not entity.swing_phase.is_empty():
 		entity.command = old_command
 		entity.path.assign(old_path)
 		entity.path_index = old_path_index
@@ -1009,6 +1024,7 @@ func _begin_attack_target(entity: Entity, cmd: Commands.AttackTarget) -> bool:
 	else:
 		entity.path.clear()
 		entity.path_index = 0
+		entity.path_goal = Vector2.INF
 		cmd.last_target_tile = Vector2i(-1, -1)
 	return true
 
@@ -1330,6 +1346,8 @@ func _begin_cast_skill(entity: Entity, cmd: Commands.CastSkill) -> bool:
 		})
 		return false
 
+	if entity.command is Commands.CastSkill:
+		return false
 	entity.path.clear()
 	entity.path_index = 0
 
@@ -1395,6 +1413,8 @@ func _begin_dash(entity: Entity, cmd: Commands.Dash) -> bool:
 		})
 		return false
 
+	if entity.command is Commands.CastSkill:
+		return false
 	var dash_dict: Dictionary = dash_data as Dictionary
 	var distance_tiles: float = float(dash_dict.get("distance_tiles", 0.0))
 	var duration_s: float = float(dash_dict.get("duration_s", 0.0))

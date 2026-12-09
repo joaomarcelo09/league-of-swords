@@ -579,14 +579,14 @@ func test_ai_enemy_accepts_commands_and_cleans_up() -> void:
 			break
 	assert_lt(target_dummy.hp, 100.0, "Enemy executing AttackTarget should damage target")
 
-	# Case 4: Invalid/unhandled command or targeting self/unknown is rejected cleanly
+	var attack_command := enemy3.command
 	sim.submit(Commands.attack_target(enemy3.id, enemy3.id))
 	sim.step(sim.tick_length)
-	assert_null(enemy3.command, "Targeting self should clear command cleanly without crash")
+	assert_eq(enemy3.command, attack_command, "Targeting self preserves the valid attack")
 
 	sim.submit(Commands.attack_target(enemy3.id, 99999))
 	sim.step(sim.tick_length)
-	assert_null(enemy3.command, "Targeting unknown id should clear command cleanly without crash")
+	assert_eq(enemy3.command, attack_command, "Targeting unknown id preserves the valid attack")
 
 	# Dead target ends command
 	target_dummy.hp = 0.0

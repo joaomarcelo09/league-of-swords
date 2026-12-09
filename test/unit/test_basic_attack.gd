@@ -974,7 +974,7 @@ func test_player_swing_repeated_and_rejected_commands_preserve_context() -> void
 	assert_eq(_events_of_type(sim.drain_events(), "swing_strike").size(), 1)
 
 
-func test_player_swing_interruptions_and_spent_cadence() -> void:
+func test_player_swing_commands_preserve_committed_strike_and_cadence() -> void:
 	for kind in ["move", "retarget", "dash", "skill"]:
 		var f := _swing_fixture()
 		var sim: WorldSim = f.sim
@@ -989,13 +989,17 @@ func test_player_swing_interruptions_and_spent_cadence() -> void:
 			"dash": sim.submit(Commands.dash(player.id, Vector2.LEFT))
 			"skill": sim.submit(Commands.cast_skill(player.id, "R", player.pos + Vector2.RIGHT))
 		_advance(sim, 1)
-		assert_eq(player.swing_phase, "", kind)
-		assert_eq(target.hp, 1000.0, kind)
-		assert_eq(_events_of_type(sim.drain_events(), "swing_strike").size(), 0, kind)
+		assert_eq(player.swing_phase, "attacking", kind)
+		assert_lt(target.hp, 1000.0, kind)
+		assert_eq(_events_of_type(sim.drain_events(), "swing_strike").size(), 1, kind)
 		assert_almost_eq(player.attack_ready_tick, 31.0, 0.001)
+		if kind == "move":
+			assert_true(player.command is Commands.MoveTo)
+		if kind == "retarget":
+			assert_eq((player.command as Commands.AttackTarget).target_id, other.id)
 
 
-func test_player_swing_post_strike_interrupt_and_death() -> void:
+func test_player_swing_post_strike_command_and_death() -> void:
 	var f := _swing_fixture()
 	var sim: WorldSim = f.sim
 	var player: Entity = f.player
@@ -1004,12 +1008,9 @@ func test_player_swing_post_strike_interrupt_and_death() -> void:
 	_advance(sim, 6)
 	sim.submit(Commands.move_to(player.id, Vector2i(1, 2)))
 	_advance(sim, 1)
-	assert_eq(player.swing_phase, "")
+	assert_eq(player.swing_phase, "attacking")
 	assert_eq(_events_of_type(sim.drain_events(), "swing_strike").size(), 1)
 	assert_lt(target.hp, 1000.0)
-	_advance(sim, 24)
-	sim.submit(Commands.attack_target(player.id, target.id))
-	_advance(sim, 1)
 	sim.apply_damage(target.id, player, 1000.0)
 	assert_eq(player.swing_phase, "")
 	_advance(sim, 6)
@@ -1073,3 +1074,19 @@ func test_exit_and_new_session_clear_pending_swing() -> void:
 	var replacement := new_session.spawn_player(Vector2i(1, 1))
 	assert_eq(replacement.swing_phase, "")
 	assert_eq(replacement.swing_next_start_tick, 0.0)
+
+
+func test_invalid_replacement_preserves_attack_approach() -> void:
+	var sim := WorldSim.new(_zone, _registry)
+	var stats := Stats.new(100.0, 10.0, 0.0, 1.0, 1.0, 0.0)
+	var player := sim.spawn("player", Vector2i(1, 1), 4.0, 100.0, stats)
+	var target := sim.spawn("enemy", Vector2i(4, 1), 0.0, 100.0, stats.duplicate())
+	var attack := Commands.attack_target(player.id, target.id)
+	sim.submit(attack)
+	sim.step(sim.tick_length)
+	var before := player.pos
+	sim.submit(Commands.attack_target(player.id, player.id))
+	sim.step(sim.tick_length)
+	assert_eq(player.command, attack)
+	assert_gt(player.pos.x, before.x)
+	assert_eq(player.path.back(), target.tile())

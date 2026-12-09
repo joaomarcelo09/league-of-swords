@@ -472,7 +472,7 @@ func test_failed_cast_during_w_cast_leaves_w_to_resolve_with_effects() -> void:
 	assert_null(player.command, "W cast command should clear after resolving")
 
 
-func test_cast_time_delays_effects_and_moveto_mid_cast_cancels_it() -> void:
+func test_cast_time_delays_effects_and_moveto_preserves_cast() -> void:
 	var sim := WorldSim.new(_zone, _registry)
 	var player := sim.spawn("player", Vector2i(1, 1), 4.0)
 	var enemy := sim.spawn("enemy", Vector2i(3, 1), 0.0, 500.0)
@@ -496,26 +496,31 @@ func test_cast_time_delays_effects_and_moveto_mid_cast_cancels_it() -> void:
 			had_damage = true
 	assert_true(had_damage, "Damage should occur upon cast resolve")
 
-	# Now test MoveTo mid-cast cancelling:
-	# Put Q ready again
 	player.skill_ready_ticks["Q"] = 0.0
 	sim.submit(Commands.cast_skill(player.id, "Q", enemy.pos))
-	sim.step(sim.tick_length) # Tick 1 of cast
+	sim.step(sim.tick_length)
 	sim.drain_events()
 
-	# Mid-cast: submit MoveTo
+	var cast_position := player.pos
 	sim.submit(Commands.move_to(player.id, Vector2i(1, 2)))
-	# Step past cast duration
-	for i in range(8):
+	sim.submit(Commands.cast_skill(player.id, "W", enemy.pos))
+	sim.step(sim.tick_length)
+	assert_true(player.command is Commands.CastSkill)
+	assert_eq((player.command as Commands.CastSkill).slot, "Q")
+	assert_eq(player.pos, cast_position)
+	for i in range(7):
 		sim.step(sim.tick_length)
 
-	var cancel_events := sim.drain_events()
-	for ev in cancel_events:
-		assert_ne(ev["type"], "skill_cast", "Cancelled cast must not emit skill_cast")
-		assert_ne(ev["type"], "damage", "Cancelled cast must not deal damage")
-
-	# Verify cancelled cast did NOT go on cooldown
-	assert_eq(player.skill_ready_ticks.get("Q", 0.0), 0.0, "Cancelled cast must not start cooldown")
+	var cast_count := 0
+	var damage_count := 0
+	for ev in sim.drain_events():
+		if ev["type"] == "skill_cast":
+			cast_count += 1
+		if ev["type"] == "damage":
+			damage_count += 1
+	assert_eq(cast_count, 1)
+	assert_eq(damage_count, 1)
+	assert_gt(player.skill_ready_ticks.get("Q", 0.0), float(sim.tick_count))
 
 
 func test_heal_capped_at_max_hp_and_never_revives_dead() -> void:
