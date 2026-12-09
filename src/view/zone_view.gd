@@ -17,6 +17,8 @@ const ROAD_EDGE_SOURCE_ID: int = 6
 const ROAD_EDGE_TEXTURE_PATH: String = "res://assets/tiles/road_edges.svg"
 const FOLIAGE_SOURCE_ID: int = 7
 const FOLIAGE_TEXTURE_PATH: String = "res://assets/tiles/foliage.svg"
+const SMITH_CUE_SOURCE_ID: int = 8
+const SMITH_CUE_TEXTURE_PATH: String = "res://assets/tiles/smith_cues.svg"
 const ROAD_EDGE_DIRECTIONS: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const RUIN_LAYER_NAMES := ["Foundation", "Shadow", "Stairs", "Walls", "Pillars", "Decoration"]
 
@@ -108,6 +110,15 @@ func build(zone: Zone, neighbor_type: Callable = Callable()) -> void:
 					shop_cue_layer.set_cell(t, SHOP_CUE_SOURCE_ID, Vector2i(1, 0))
 				elif decor_id == "shop_parapet_l":
 					shop_cue_layer.set_cell(t, SHOP_CUE_SOURCE_ID, Vector2i.ZERO)
+			if decor_id == "shop_wall_smith":
+				shop_cue_layer.set_cell(t, SMITH_CUE_SOURCE_ID, Vector2i.ZERO)
+			if decor_id in ["workshop_forge", "workshop_anvil"]:
+				var cue := Vector2i(2, 0) if decor_id == "workshop_forge" else Vector2i(3, 0)
+				decor_layer.set_cell(t, SMITH_CUE_SOURCE_ID, cue)
+				continue
+			if decor_id == "workshop_exit":
+				shop_cue_layer.set_cell(t, SMITH_CUE_SOURCE_ID, Vector2i(1, 0))
+				continue
 			if decor_id == "guardian_room_wall":
 				set_cell(t, GUARDIAN_ROOM_SOURCE_ID, Vector2i(2, 0))
 				continue
@@ -285,6 +296,14 @@ func _ensure_tileset() -> void:
 	for x in range(2):
 		foliage_source.create_tile(Vector2i(x, 0))
 	ts.add_source(foliage_source, FOLIAGE_SOURCE_ID)
+	var smith_cue_source := TileSetAtlasSource.new()
+	smith_cue_source.texture = load(SMITH_CUE_TEXTURE_PATH) as Texture2D
+	smith_cue_source.texture_region_size = Vector2i(32, 32)
+	smith_cue_source.create_tile(Vector2i.ZERO)
+	smith_cue_source.create_tile(Vector2i(1, 0))
+	smith_cue_source.create_tile(Vector2i(2, 0))
+	smith_cue_source.create_tile(Vector2i(3, 0))
+	ts.add_source(smith_cue_source, SMITH_CUE_SOURCE_ID)
 	tile_set = ts
 
 

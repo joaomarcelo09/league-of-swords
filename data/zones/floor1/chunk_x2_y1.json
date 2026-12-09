@@ -177,6 +177,12 @@
       "safe": true,
       "decor": "shop_door"
     },
+    "Y": {
+      "type": "town_floor",
+      "walkable": false,
+      "safe": true,
+      "decor": "shop_wall_smith"
+    },
     "u": {
       "type": "hub_floor",
       "walkable": false,

@@ -111,7 +111,7 @@ func test_old_strip_chunks_and_dungeon_door_are_gone() -> void:
 		assert_false(world.has_chunk(old_id), "%s must be removed" % old_id)
 	for chunk_id: String in world.chunk_ids():
 		for transition: Dictionary in world.transitions_of(chunk_id):
-			assert_true(str(transition["id"]).begins_with("boss_gate_") or str(transition["id"]) in ["guardian_hole", "tavi_house_door"])
+			assert_true(str(transition["id"]).begins_with("boss_gate_") or str(transition["id"]) in ["guardian_hole", "tavi_house_door", "orrin_workshop_door"])
 
 
 func test_no_dangling_transition_refs() -> void:
