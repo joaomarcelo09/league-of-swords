@@ -875,7 +875,9 @@ func test_far_from_origin_dash_and_move_duration_ticks() -> void:
 	sim.submit(Commands.move_to(player.id, move_dest_tile))
 	var elapsed_move_ticks := 0
 	while elapsed_move_ticks < expected_move_ticks + 5:
+		var before := player.pos
 		sim.step(sim.tick_length)
+		assert_lte(player.pos.distance_to(before), player.speed * sim.tick_length + 0.00002)
 		elapsed_move_ticks += 1
 		if player.command == null:
 			break
@@ -891,6 +893,12 @@ func test_far_from_origin_dash_and_move_duration_ticks() -> void:
 		player.pos.is_equal_approx(expected_move_dest),
 		"Player should arrive at move destination %s, got %s" % [str(expected_move_dest), str(player.pos)]
 	)
+	assert_lte(player.pos.distance_to(expected_move_dest), sim.arrival_epsilon)
+	var arrived := player.pos
+	for i in range(10):
+		sim.step(sim.tick_length)
+		assert_eq(player.pos, arrived)
+		assert_null(player.command)
 
 
 
