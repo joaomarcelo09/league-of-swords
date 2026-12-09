@@ -259,3 +259,41 @@ func test_dead_hexagon_view_frees_immediately() -> void:
 	layer.sync()
 	assert_false(layer.has_entity_view(enemy.id))
 	assert_true(view.is_queued_for_deletion())
+
+
+func test_comparison_includes_guardian_and_both_boss_phases_at_both_scales() -> void:
+	var scene = load("res://scenes/debug/enemy_sprites.tscn").instantiate()
+	add_child_autofree(scene)
+	assert_eq(scene.ENEMY_IDS.count("ruin_guardian"), 1)
+	assert_eq(scene.ENEMY_IDS.count("thornback_warden"), 2)
+	assert_eq(scene.ROW_WEAPON_LAYERS[scene.ROW_WEAPON_LAYERS.size() - 1], "weapon_phase2")
+	assert_gt(scene._comparison_sprites.size(), 0)
+	scene.set_gameplay_scale(false)
+	for sprite: LayeredSprite in scene._comparison_sprites:
+		assert_eq(sprite.scale, Vector2.ONE)
+	scene.set_gameplay_scale(true)
+	for i: int in scene._comparison_sprites.size():
+		var expected: float = scene._comparison_scales[i]
+		assert_eq(scene._comparison_sprites[i].scale, Vector2(expected, expected))
+	assert_true(scene._comparison_scales.has(1.25))
+	assert_true(scene._comparison_scales.has(1.5))
+	for enabled: bool in [false, true]:
+		scene.set_gameplay_scale(enabled)
+		var bounds: Array[Rect2] = []
+		for sprite: LayeredSprite in scene._comparison_sprites:
+			var frame_size := Vector2(CharacterAppearance.frame_size(sprite.layout)) * sprite.scale
+			var offset := LayeredSprite.offset_from_layout(sprite.layout) * sprite.scale
+			var world_rect := Rect2(sprite.position + offset - frame_size / 2.0, frame_size)
+			assert_true(Rect2(Vector2.ZERO, Vector2(scene.FLOOR_SIZE * scene.TILE_PX)).encloses(world_rect))
+			var screen_rect := Rect2(Vector2(640, 360) + (world_rect.position - scene.CAMERA_TILE * scene.TILE_PX) * scene.CAMERA_ZOOM, world_rect.size * scene.CAMERA_ZOOM)
+			assert_true(Rect2(0, 0, 1280, 720).encloses(screen_rect))
+			for previous: Rect2 in bounds:
+				assert_false(screen_rect.intersects(previous), "comparison frames must not overlap")
+			bounds.append(screen_rect)
+		var labels: Array[Node] = scene.get_node("Labels").get_children()
+		for row: int in scene.ENEMY_IDS.size():
+			var label: Label = labels[1 + scene.COLUMN_ANIMS.size() + row]
+			var label_rect := Rect2(label.position, label.get_combined_minimum_size())
+			assert_true(Rect2(0, 0, 1280, 720).encloses(label_rect))
+			for sprite_rect: Rect2 in bounds:
+				assert_false(label_rect.intersects(sprite_rect), "row labels must not overlap sprites")

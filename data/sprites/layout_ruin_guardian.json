@@ -1,0 +1,93 @@
+{
+  "frame_width": 96,
+  "frame_height": 96,
+  "frame_size": [
+    96,
+    96
+  ],
+  "sprite_offset": [
+    0,
+    -40
+  ],
+  "sprite_scale": 1.0,
+  "hp_bar_y_offset": -76.0,
+  "hurt_seconds": 0.4,
+  "octant_dirs": [
+    "right",
+    "right",
+    "down",
+    "left",
+    "left",
+    "left",
+    "up",
+    "right"
+  ],
+  "slash_speed_scale_range": [
+    0.25,
+    4.0
+  ],
+  "layer_draw_order": [
+    "body"
+  ],
+  "layers": [
+    "body"
+  ],
+  "animations": {
+    "idle": {
+      "frame_count": 2,
+      "fps": 2.0,
+      "loop": true,
+      "rows": {
+        "up": 0,
+        "left": 1,
+        "down": 2,
+        "right": 3
+      }
+    },
+    "walk": {
+      "frame_count": 9,
+      "fps": 8.0,
+      "loop": true,
+      "rows": {
+        "up": 4,
+        "left": 5,
+        "down": 6,
+        "right": 7
+      }
+    },
+    "slash": {
+      "frame_count": 6,
+      "fps": 12.0,
+      "loop": false,
+      "rows": {
+        "up": 8,
+        "left": 9,
+        "down": 10,
+        "right": 11
+      }
+    },
+    "hurt": {
+      "frame_count": 6,
+      "fps": 10.0,
+      "loop": false,
+      "rows": {
+        "up": 12,
+        "left": 13,
+        "down": 14,
+        "right": 15
+      }
+    },
+    "death": {
+      "frame_count": 6,
+      "fps": 8.0,
+      "loop": false,
+      "rows": {
+        "up": 16,
+        "left": 17,
+        "down": 18,
+        "right": 19
+      },
+      "hold_last": true
+    }
+  }
+}

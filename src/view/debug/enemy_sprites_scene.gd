@@ -1,30 +1,18 @@
 extends Node2D
-## Debug showcase for tools/screenshot.sh: the three Floor 1 enemies plus the boss
-## Gorvak side by side on the test arena floor, one column per layout animation (idle
-## fallback, walk, slash, scream, hurt, death), frozen on a representative frame. A
-## fifth row repeats the boss with its phase 2 weapon layer (cleaver, targe gone) so
-## both phases show in one shot; only the boss has the scream rows.
-##
-##   tools/screenshot.sh --scene=res://scenes/debug/enemy_sprites.tscn \
-##       --frames=30 --out=.screenshots/enemy_sprites.png
-##
-## Art and layers come from data/appearances.json, exactly like the real enemy views.
-
 const DATA_DIR: String = "res://data"
 const APPEARANCES_PATH: String = "res://data/appearances.json"
 const ARENA_MAP: String = "res://data/zones/floor1/test_arena.map"
 const ARENA_JSON: String = "res://data/zones/floor1/test_arena.json"
 const TILE_PX: int = 32
-const CAMERA_ZOOM: float = 1.25
-const CAMERA_TILE: Vector2 = Vector2(11.0, 13.0)
+const CAMERA_ZOOM: float = 0.64
+const CAMERA_TILE: Vector2 = Vector2(18.0, 16.0)
+const FLOOR_SIZE: Vector2i = Vector2i(38, 34)
 
-## Rows: the three Floor 1 regulars, Gorvak in phase 1, then the same boss with its
-## phase 2 weapon layer (cleaver instead of pick and targe, see data/enemies.json).
-const ENEMY_IDS: Array[String] = ["ash_stalker", "bog_slime", "cinder_bat", "thornback_warden", "thornback_warden"]
-const ROW_WEAPON_LAYERS: Array[String] = ["", "", "", "", "weapon_phase2"]
-const ROW_LABEL_SUFFIXES: Array[String] = ["", "", "", "", "  (phase 2)"]
-const ROW_TILES: Array[float] = [5.5, 9.0, 12.5, 16.0, 19.5]
-const COLUMN_TILES: Array[float] = [3.0, 6.2, 9.4, 12.6, 15.8, 19.0]
+const ENEMY_IDS: Array[String] = ["ash_stalker", "bog_slime", "cinder_bat", "ruin_guardian", "thornback_warden", "thornback_warden"]
+const ROW_WEAPON_LAYERS: Array[String] = ["", "", "", "", "", "weapon_phase2"]
+const ROW_LABEL_SUFFIXES: Array[String] = ["", "", "", "", "  (phase 1)", "  (phase 2)"]
+const ROW_TILES: Array[float] = [5.0, 10.0, 15.0, 20.0, 25.0, 30.0]
+const COLUMN_TILES: Array[float] = [7.0, 12.3, 17.6, 22.9, 28.2, 33.5]
 const COLUMN_ANIMS: Array[String] = ["idle", "walk", "slash", "scream", "hurt", "death"]
 ## Representative frame of each column (death holds its last frame).
 const COLUMN_FRAMES: Array[int] = [0, 4, 3, 3, 3, 5]
@@ -34,9 +22,14 @@ const CLEAVER_SLASH_FRAME: int = 2
 const PHASE2_WEAPON_LAYER: String = "weapon_phase2"
 
 var _registry: DataRegistry = null
+var gameplay_scale: bool = false
+var _comparison_sprites: Array[LayeredSprite] = []
+var _comparison_scales: Array[float] = []
+var _scale_label: Label = null
 
 
 func _ready() -> void:
+	gameplay_scale = "--gameplay-scale" in OS.get_cmdline_user_args()
 	_registry = DataRegistry.new()
 	_registry.load_dir(DATA_DIR)
 	_build_floor()
@@ -65,6 +58,11 @@ func _build_floor() -> void:
 	zone_view.name = "Arena"
 	zone_view.setup(_registry)
 	zone_view.build(zone)
+	zone_view.decor_layer.clear()
+	for y in FLOOR_SIZE.y:
+		for x in FLOOR_SIZE.x:
+			var tile := Vector2i(x, y)
+			zone_view.set_cell(tile, ZoneView.ATLAS_SOURCE_ID, zone_view.tileset.coords_for("floor", tile))
 	add_child(zone_view)
 
 
@@ -102,6 +100,9 @@ func _build_row(appearances: Dictionary, row_idx: int) -> void:
 		if anim == AnimState.ANIM_SLASH and weapon_layer == PHASE2_WEAPON_LAYER:
 			frame = CLEAVER_SLASH_FRAME
 		sprite.set_frame(frame)
+		_comparison_sprites.append(sprite)
+		_comparison_scales.append(EntityView.view_scale_from_entry(enemy))
+		_apply_scale(sprite, _comparison_scales.back())
 		sprite.process_mode = Node.PROCESS_MODE_DISABLED
 		add_child(sprite)
 
@@ -119,12 +120,40 @@ func _add_labels() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "Labels"
 	add_child(layer)
-	_add_label(layer, "Floor 1 enemy sprites  -  Gorvak phase 1 and phase 2  -  idle / walk / slash / scream / hurt / death", Vector2(220, 8), 20)
+	_scale_label = Label.new()
+	_scale_label.position = Vector2(220, 8)
+	_scale_label.add_theme_font_size_override("font_size", 20)
+	layer.add_child(_scale_label)
+	_update_scale_label()
 	for col_idx in COLUMN_ANIMS.size():
 		_add_label(layer, COLUMN_ANIMS[col_idx], Vector2(_column_screen_x(col_idx) - 26, 40), 18)
 	for row_idx in ENEMY_IDS.size():
 		var display_name := str(_registry.get_entry("enemies", ENEMY_IDS[row_idx]).get("name", ENEMY_IDS[row_idx]))
-		_add_label(layer, display_name + ROW_LABEL_SUFFIXES[row_idx], Vector2(36, _row_screen_y(ROW_TILES[row_idx]) - 16), 18)
+		_add_label(layer, display_name + ROW_LABEL_SUFFIXES[row_idx], Vector2(20, _row_screen_y(ROW_TILES[row_idx]) - 36), 18)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_G:
+		set_gameplay_scale(not gameplay_scale)
+
+
+func set_gameplay_scale(enabled: bool) -> void:
+	gameplay_scale = enabled
+	for i in _comparison_sprites.size():
+		_apply_scale(_comparison_sprites[i], _comparison_scales[i])
+	_update_scale_label()
+
+
+func _apply_scale(sprite: LayeredSprite, configured_scale: float) -> void:
+	var value := configured_scale if gameplay_scale else 1.0
+	sprite.scale = Vector2(value, value)
+
+
+func _update_scale_label() -> void:
+	if _scale_label == null:
+		return
+	var mode := "configured gameplay" if gameplay_scale else "equal"
+	_scale_label.text = "Floor 1 enemies  -  %s scale  -  G to toggle" % mode
 
 
 func _add_label(layer: CanvasLayer, text: String, pos: Vector2, font_size: int) -> void:
