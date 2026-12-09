@@ -229,6 +229,14 @@
       "label": "Tavi's House"
     },
     {
+      "id": "orrin_workshop_door",
+      "kind": "door",
+      "from": {"chunk": "floor1_x2_y1", "tile": [14, 9]},
+      "to": {"zone": "orrin_workshop", "tile": [5, 5]},
+      "return": {"tile": [5, 6], "chunk": "floor1_x2_y1", "to_tile": [14, 10]},
+      "label": "Orrin's Workshop"
+    },
+    {
       "id": "guardian_hole",
       "kind": "door",
       "from": {"chunk": "floor1_x7_y2", "tile": [15, 14]},

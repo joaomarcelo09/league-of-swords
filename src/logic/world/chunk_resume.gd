@@ -55,6 +55,10 @@ static func resume(world_map: WorldMap, loader: ChunkLoader, character_state: Ch
 		local_tile = Vector2i(30, 26)
 		world_tile = world_map.chunk_to_world(chunk, local_tile)
 		world_pos = Vector2(world_tile) + Vector2(0.5, 0.5)
+	if chunk == "floor1_x2_y1" and local_tile == Vector2i(14, 9):
+		local_tile = Vector2i(14, 10)
+		world_tile = world_map.chunk_to_world(chunk, local_tile)
+		world_pos = Vector2(world_tile) + Vector2(0.5, 0.5)
 	return {
 		"ok": true,
 		"chunked": true,

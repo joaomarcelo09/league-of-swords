@@ -1,0 +1,17 @@
+{
+  "legend": {
+    "#": {"type": "wall", "walkable": false, "safe": true},
+    ".": {"type": "town_floor", "walkable": true, "safe": true},
+    "c": {"type": "town_floor", "walkable": false, "safe": true, "decor": "crate"},
+    "b": {"type": "town_floor", "walkable": false, "safe": true, "decor": "barrel"},
+    "f": {"type": "town_floor", "walkable": false, "safe": true, "decor": "workshop_forge"},
+    "a": {"type": "town_floor", "walkable": false, "safe": true, "decor": "workshop_anvil"},
+    "x": {"type": "town_floor", "walkable": true, "safe": true, "decor": "workshop_exit"}
+  },
+  "entry": [5, 5],
+  "npcs": [
+    {"id": "floor1_smith", "kind": "merchant", "name": "Smith Orrin", "visual": "town", "tile": [5, 2]}
+  ],
+  "spawns": [],
+  "exits": []
+}
