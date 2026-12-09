@@ -6,6 +6,7 @@
     "floor": [1, 0],
     "grass": [2, 0],
     "town_floor": [2, 1],
+    "court_floor": [3, 3],
     "gate": [0, 3],
     "gate_post": [1, 3],
     "hub_floor": [2, 3],

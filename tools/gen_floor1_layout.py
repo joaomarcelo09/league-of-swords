@@ -15,7 +15,8 @@ Layout (see .team/plans/floor1-layout-sketch.md):
     wall, and a diamond tower at the exact centre (JGT-134).
   - The four quarters between the roads hold mirrored rows of houses and shops,
     each fronted by a two tile alley (JGT-137); the roads are dressed with
-    torches, barrels and crates on the town floor beside them.
+    torches, barrels and crates on the town floor beside them. The northwest
+    court replaces the footprint at world x49..56, y52..57.
   - Everything else is open plains (grass) with enemy spawns, including the
     three plains chunk columns east of the city (x6..x8).
 Chunks are joined seamlessly: neighbouring chunks share open edges, so the
@@ -154,6 +155,7 @@ LEGEND = {
     ".": {"type": "grass", "walkable": True},
     ",": {"type": "grass", "walkable": True, "decor": "grass_tuft"},
     "T": {"type": "town_floor", "walkable": True, "safe": True},
+    "Q": {"type": "court_floor", "walkable": True, "safe": True},
     "o": {"type": "hub_floor", "walkable": True, "safe": True},
     "R": {"type": "road", "walkable": True, "safe": True},
     "X": {"type": "hub_floor", "walkable": False, "safe": True, "decor": "tower"},
@@ -653,6 +655,10 @@ def build_world(rng: random.Random) -> list[list[str]]:
         grid[ty][tx] = "t"
     for tx, ty, char in road_props(grid, buildings):
         grid[ty][tx] = char
+
+    for y in range(52, 58):
+        for x in range(49, 57):
+            grid[y][x] = "Q"
 
     for x in range(GATE_X0 - 1, GATE_X0 + GATE_W + 1):
         grid[GATE_Y][x] = "P" if x in (GATE_X0 - 1, GATE_X0 + GATE_W) else "G"
