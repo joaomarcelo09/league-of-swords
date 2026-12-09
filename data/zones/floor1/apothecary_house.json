@@ -1,0 +1,15 @@
+{
+  "legend": {
+    "#": {"type": "wall", "walkable": false, "safe": true},
+    ".": {"type": "town_floor", "walkable": true, "safe": true},
+    "s": {"type": "town_floor", "walkable": false, "safe": true, "decor": "apothecary_shelf"},
+    "h": {"type": "town_floor", "walkable": false, "safe": true, "decor": "apothecary_herbs"},
+    "x": {"type": "town_floor", "walkable": true, "safe": true, "decor": "apothecary_exit"}
+  },
+  "entry": [5, 5],
+  "npcs": [
+    {"id": "floor1_apothecary", "kind": "merchant", "name": "Apothecary Elowen", "visual": "town", "tile": [5, 2]}
+  ],
+  "spawns": [],
+  "exits": []
+}
