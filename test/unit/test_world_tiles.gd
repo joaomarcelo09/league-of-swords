@@ -4,7 +4,7 @@ extends GutTest
 ## inside the atlas, ground cells are opaque, decor cells are transparent props.
 
 const TILESET_PATH: String = "res://data/tilesets/floor1.json"
-const ATLAS_PATH: String = "res://assets/tiles/world_tiles.png"
+const ATLAS_PATH: String = "res://assets/tiles/floor1_tiles.png"
 const TILE_PX: int = 32
 const ATLAS_COLS: int = 8
 const ATLAS_ROWS: int = 7
@@ -188,3 +188,52 @@ func test_road_edge_texture_stays_within_each_tile() -> void:
 					assert_lt(distance, 5, "stone remains at the road edge")
 		assert_gt(visible, 0, "each side has stone texture")
 		assert_eq(img.get_pixel(direction * 32 + 16, 16).a, 0.0, "road centre remains clear")
+
+
+func _tile_luminance(img: Image, cell: Vector2i) -> float:
+	var total := 0.0
+	for y: int in range(TILE_PX):
+		for x: int in range(TILE_PX):
+			total += img.get_pixel(cell.x * TILE_PX + x, cell.y * TILE_PX + y).get_luminance()
+	return total / float(TILE_PX * TILE_PX)
+
+
+func test_dungeon_variants_keep_wall_floor_contrast_and_wall_bevel() -> void:
+	var ts := _tileset()
+	var img := _atlas_image()
+	if img == null:
+		return
+	for wall: Vector2i in ts.variants["wall"]:
+		for floor: Vector2i in ts.variants["floor"]:
+			assert_gt(_tile_luminance(img, floor) - _tile_luminance(img, wall), 0.15, "wall %s contrasts with floor %s" % [wall, floor])
+		var origin := wall * TILE_PX
+		assert_gt(img.get_pixel(origin.x + 5, origin.y + 1).get_luminance(), img.get_pixel(origin.x + 5, origin.y + 28).get_luminance(), "wall has a raised bevel")
+
+
+func test_other_atlas_cells_preserve_original_art() -> void:
+	var original := load("res://assets/tiles/world_tiles.png") as Texture2D
+	var img := _atlas_image()
+	assert_not_null(original)
+	if original == null or img == null:
+		return
+	var original_image := original.get_image()
+	var source_original := Image.new()
+	var source_new := Image.new()
+	var original_error := source_original.load_png_from_buffer(FileAccess.get_file_as_bytes("res://assets/tiles/world_tiles.png"))
+	var new_error := source_new.load_png_from_buffer(FileAccess.get_file_as_bytes(ATLAS_PATH))
+	assert_eq(original_error, OK)
+	assert_eq(new_error, OK)
+	if original_error != OK or new_error != OK:
+		return
+	var changed: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(4, 0), Vector2i(5, 0), Vector2i(6, 0), Vector2i(7, 0)]
+	for y: int in range(img.get_height()):
+		for x: int in range(img.get_width()):
+			if not changed.has(Vector2i(x / TILE_PX, y / TILE_PX)):
+				var original_pixel := original_image.get_pixel(x, y)
+				var pixel := img.get_pixel(x, y)
+				if source_new.get_pixel(x, y) != source_original.get_pixel(x, y):
+					fail_test("original source atlas changed at %s" % str(Vector2i(x, y)))
+					return
+				if pixel.a != original_pixel.a or (pixel.a > 0.0 and pixel != original_pixel):
+					fail_test("original visible atlas changed at %s" % str(Vector2i(x, y)))
+					return

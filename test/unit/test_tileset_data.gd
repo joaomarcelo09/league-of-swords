@@ -45,7 +45,7 @@ func _mixed_zone() -> Zone:
 func test_default_json_matches_original_coords() -> void:
 	var ts := TilesetData.load_file(TilesetData.DEFAULT_PATH)
 	assert_false(ts.is_default, "floor1.json should load (not the built-in default)")
-	assert_eq(ts.atlas_path, "res://assets/tiles/world_tiles.png")
+	assert_eq(ts.atlas_path, "res://assets/tiles/floor1_tiles.png")
 	assert_eq(ts.tile_px, 32)
 	# Base coords of the original 4 tiles stay put (JGT-80 only adds variants/decor).
 	assert_eq(ts.tiles["wall"], Vector2i(0, 0))
@@ -263,3 +263,18 @@ func test_variant_index_is_not_a_checkerboard() -> void:
 			if TilesetData.variant_index(Vector2i(x, y), 2) == (x + y) % 2:
 				same_as_parity += 1
 	assert_between(same_as_parity, 1, 63, "two-variant pick should not follow x+y parity")
+
+
+func test_dungeon_presentation_preserves_arena_walkability() -> void:
+	var zone: Zone = Zone.load_files(ARENA_MAP_PATH, ARENA_JSON_PATH)
+	assert_true(zone.is_valid())
+	var before: Dictionary = {}
+	for y: int in range(zone.height):
+		for x: int in range(zone.width):
+			var cell := Vector2i(x, y)
+			before[cell] = zone.is_walkable(cell)
+	var zv: ZoneView = autofree(ZoneView.new())
+	zv.build(zone)
+	for cell: Vector2i in before:
+		assert_eq(zone.is_walkable(cell), before[cell], "walkability at %s" % str(cell))
+		assert_eq(zv.get_cell_atlas_coords(cell), zv.tileset.coords_for(zone.tile_type(cell), cell))
