@@ -878,6 +878,93 @@ func test_elowen_herb_ground_ownership_prevents_replacement() -> void:
 	assert_eq(state.inventory.items_of(owner), [herb])
 
 
+func test_neris_marker_atomic_quest_and_retry() -> void:
+	var state := WorldState.new()
+	state.inventory = Inventory.new(_item_db)
+	var sim := WorldSim.new(_zone, _registry, state.inventory, _item_db)
+	var player := _player(sim, _center())
+	var owner := "character:%d" % player.id
+	var store := FailingQuestStore.new(TEST_ROOT, _item_db)
+	assert_true(store.save_world("marker", state).get("ok", false))
+	var main := MainView.new()
+	autofree(main)
+	main.world_state = state
+	main.inventory = state.inventory
+	main.item_db = _item_db
+	main.player = player
+	main.save_store = store
+	main.save_slot = "marker"
+	main.character_state = CharacterState.new()
+	main.character_state.id = "char_1"
+	var panel := MerchantPanel.new()
+	add_child_autofree(panel)
+	panel.marker_commit = main._commit_marker
+	panel.open_for({"id": "floor1_cartographer"}, state.inventory, _item_db, owner, state.flags)
+	assert_true(panel.marker_label.text.contains("southeast of the ruin"))
+	assert_false(panel.ledger_button.visible)
+	assert_false(state.flags.has("q03_ledger.state"))
+	store.fail_write = true
+	panel.marker_button.pressed.emit()
+	assert_false(state.flags.has("q03_marker.state"))
+	assert_true(panel.marker_label.text.contains("try again"))
+	store.fail_write = false
+	panel.marker_button.pressed.emit()
+	assert_eq(state.flags.get("q03_marker.state"), "active")
+	store.fail_write = true
+	assert_false(main._commit_marker("collect", owner))
+	assert_eq(state.inventory.items_of(owner).size(), 0)
+	store.fail_write = false
+	assert_true(main._commit_marker("collect", owner))
+	var marker := state.inventory.items_of(owner)[0]
+	assert_eq(state.inventory.def_id_of(marker), "q03_marker")
+	assert_false(main._commit_marker("collect", owner))
+	var saved: WorldState = store.load_world("marker").get("value")
+	assert_eq(saved.inventory.items_of("character:char_1"), [marker])
+	panel.refresh()
+	store.fail_write = true
+	panel.marker_button.pressed.emit()
+	assert_eq(state.inventory.items_of(owner), [marker])
+	assert_eq(state.flags.get("q03_marker.state"), "active")
+	saved = store.load_world("marker").get("value")
+	assert_eq(saved.inventory.items_of("character:char_1"), [marker])
+	store.fail_write = false
+	panel.marker_button.pressed.emit()
+	assert_eq(state.flags.get("q03_marker.state"), "completed")
+	assert_true(state.inventory.is_consumed(marker))
+	var rewards := state.inventory.items_of(owner)
+	assert_eq(rewards.size(), 1)
+	assert_eq(state.inventory.def_id_of(rewards[0]), "healing_draught")
+	panel.marker_button.pressed.emit()
+	assert_eq(state.inventory.items_of(owner), rewards)
+	saved = store.load_world("marker").get("value")
+	assert_eq(saved.flags.get("q03_marker.state"), "completed")
+	assert_true(saved.inventory.is_consumed(marker))
+	assert_eq(saved.inventory.items_of("character:char_1"), rewards)
+
+
+func test_neris_marker_ground_ownership_prevents_replacement() -> void:
+	var state := WorldState.new()
+	state.inventory = Inventory.new(_item_db)
+	state.flags["q03_marker.state"] = "active"
+	var sim := WorldSim.new(_zone, _registry, state.inventory, _item_db)
+	var player := _player(sim, _center())
+	var owner := "character:%d" % player.id
+	var marker := state.inventory.create("q03_marker", "ground:floor1")
+	var main := MainView.new()
+	autofree(main)
+	main.world_state = state
+	main.inventory = state.inventory
+	main.item_db = _item_db
+	main.player = player
+	main.save_store = FailingQuestStore.new(TEST_ROOT, _item_db)
+	main.save_slot = "marker_ground"
+	main.character_state = CharacterState.new()
+	main.character_state.id = "char_1"
+	assert_false(main._commit_marker("collect", owner))
+	assert_true(state.inventory.pickup(marker, owner))
+	assert_eq(state.inventory.items_of(owner), [marker])
+
+
 func test_watchkeeper_slime_quest_atomic_progress_and_reward() -> void:
 	var state := WorldState.new()
 	state.inventory = Inventory.new(_item_db)

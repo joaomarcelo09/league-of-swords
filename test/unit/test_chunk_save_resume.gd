@@ -916,3 +916,32 @@ func test_ledger_cue_interaction_priority() -> void:
 	input.handle_input(click, WorldSim.tile_center(tile))
 	assert_eq(ledger_calls.size(), 1)
 	assert_eq(npc_calls, ["test_merchant"])
+
+
+func test_marker_cue_persists_through_quest_states_and_resume() -> void:
+	var root := TEST_ROOT.path_join("marker_cue")
+	var view := _new_view(root, "slot")
+	var tile := view.chunked_world.map.chunk_to_world("floor1_x7_y2", Vector2i(19, 18))
+	view.session.update_chunks(tile)
+	view._sync_chunk_views()
+	var chunk: ZoneView = view.chunk_views["floor1_x7_y2"]
+	var cue: Node2D = null
+	for child: Node in chunk.get_children():
+		if child.get_script() == MainView.MarkerCue:
+			cue = child as Node2D
+	assert_not_null(cue)
+	if cue == null:
+		return
+	assert_eq(cue.position, ZoneView.tile_to_world_coords(Vector2i(19, 18), view.zone_view.tile_px))
+	var owner := "character:%d" % view.player.id
+	for action: String in ["accept", "collect", "hand_in"]:
+		assert_true(view._commit_marker(action, owner))
+		assert_true(cue.visible)
+	var resumed := _new_view(root, "slot")
+	assert_eq(resumed.world.quest_flags.get("q03_marker.state"), "completed")
+	var rewards := 0
+	for uid: int in resumed.inventory.items_of("character:%d" % resumed.player.id):
+		if resumed.inventory.def_id_of(uid) == "healing_draught":
+			rewards += 1
+	assert_eq(rewards, 1)
+	assert_false(resumed._commit_marker("hand_in", "character:%d" % resumed.player.id))
