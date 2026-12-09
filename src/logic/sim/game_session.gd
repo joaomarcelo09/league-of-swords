@@ -256,6 +256,7 @@ func _spawn_in_zone(new_zone: Zone, spawn_tile: Vector2i, new_zone_id: String) -
 		world.spawn_timers = old_world.spawn_timers
 		world.quest_flags = old_world.quest_flags
 		world.ruin_diamond_commit = old_world.ruin_diamond_commit
+		world.slime_defeat_commit = old_world.slime_defeat_commit
 	player = world.spawn("player", spawn_tile, speed, hp, stats)
 	if player != null:
 		player.skills = skills

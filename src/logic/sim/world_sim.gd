@@ -30,6 +30,7 @@ var _events: Array[Dictionary] = []
 var bosses_defeated: Array[String] = []
 var quest_flags: Dictionary = {}
 var ruin_diamond_commit: Callable
+var slime_defeat_commit: Callable
 ## Last exit tile each entity stood on (entity id -> Vector2i); cleared when it leaves.
 var _exit_tiles: Dictionary = {}
 ## Last world tile checked for a gate/door transition (entity id -> Vector2i).
@@ -1237,6 +1238,12 @@ func apply_damage(source_id: int, target: Entity, amount: float) -> void:
 		"amount": final_amount,
 	})
 	if target.hp <= 0.0:
+		var source := get_entity(source_id)
+		if _qualifies_for_slime_quest(target, source):
+			if not slime_defeat_commit.is_valid() or not bool(slime_defeat_commit.call("defeat", "character:%d" % source_id)):
+				target.hp = previous_hp
+				_events.append({"type": "slime_quest_save_failed", "tick": tick_count})
+				return
 		var committed_ruin := false
 		if target.spawn_id == "floor1_ruin_guardian" and ruin_diamond_commit.is_valid():
 			if not _commit_ruin_guardian(target):
@@ -1253,6 +1260,16 @@ func apply_damage(source_id: int, target: Entity, amount: float) -> void:
 		})
 		_award_defeat_xp(source_id, target)
 		_handle_entity_death(target, committed_ruin)
+
+
+func _qualifies_for_slime_quest(target: Entity, source: Entity) -> bool:
+	if target.enemy_type_id != "bog_slime":
+		return false
+	if source == null or source.kind != "player":
+		return false
+	if str(quest_flags.get("q12_slime.state", "not_started")) != "active":
+		return false
+	return int(quest_flags.get("q12_slime.count", 0)) < 3
 
 
 func _commit_ruin_guardian(guardian: Entity) -> bool:

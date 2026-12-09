@@ -478,6 +478,8 @@ func _check_door_inventory(change_id: bool) -> void:
 	assert_true(session.inventory.equip(owner, sword))
 	assert_true(session.inventory.equip(owner, armor))
 	session.world.quest_flags["diamond_quest"] = "seeking"
+	session.world.quest_flags["q12_slime.state"] = "active"
+	session.world.quest_flags["q12_slime.count"] = 2
 	session.world.bosses_defeated.append("floor1_ruin_guardian")
 	var expected := [sword, armor, diamond]
 	for crossing in range(2):
@@ -504,6 +506,8 @@ func _assert_door_inventory(session: GameSession, expected: Array) -> void:
 	assert_eq(session.inventory.get_equipped(owner, "armor"), expected[1])
 	assert_eq(session.inventory.to_dict()["items"].size(), expected.size())
 	assert_eq(session.world.quest_flags.get("diamond_quest"), "seeking")
+	assert_eq(session.world.quest_flags.get("q12_slime.state"), "active")
+	assert_eq(session.world.quest_flags.get("q12_slime.count"), 2)
 	assert_has(session.world.bosses_defeated, "floor1_ruin_guardian")
 
 

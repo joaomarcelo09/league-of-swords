@@ -578,6 +578,8 @@ func test_reward_equipment_recovers_after_death_save_and_retry() -> void:
 	var world := WorldState.new()
 	world.inventory = Inventory.new(_item_db)
 	world.flags["diamond_quest"] = "completed"
+	world.flags["q12_slime.state"] = "active"
+	world.flags["q12_slime.count"] = 2
 	var character := CharacterState.new()
 	character.id = "old"
 	character.name = "Old"
@@ -602,6 +604,8 @@ func test_reward_equipment_recovers_after_death_save_and_retry() -> void:
 	assert_almost_eq(reloaded.inventory.equipped_stats(successor.stats, owner).atk, successor.stats.atk + 5.0, 0.001)
 	assert_false(reloaded.flags.has("pending_ruin_sword"))
 	assert_eq(reloaded.flags.get("diamond_quest"), "completed")
+	assert_eq(reloaded.flags.get("q12_slime.state"), "active")
+	assert_eq(reloaded.flags.get("q12_slime.count"), 2)
 
 
 func test_create_character_instance_method() -> void:
