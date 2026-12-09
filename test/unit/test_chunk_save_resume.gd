@@ -854,3 +854,50 @@ func test_ledger_cue_interaction_requires_active_quest_and_range() -> void:
 	player.pos = WorldSim.tile_center(tile)
 	input.handle_input(click, WorldSim.tile_center(tile))
 	assert_eq(calls.size(), 1)
+	var ledger := inventory.create("q03_ledger", "character:%d" % player.id)
+	assert_gt(ledger, 0)
+	var move := input.handle_input(click, WorldSim.tile_center(tile))
+	assert_true(move is Commands.MoveTo)
+	assert_eq(calls.size(), 1)
+	for owner: String in ["character:other", "merchant:floor1_city_merchant", "ground:floor1"]:
+		assert_true(inventory.transfer(ledger, owner))
+		move = input.handle_input(click, WorldSim.tile_center(tile))
+		assert_true(move is Commands.MoveTo, owner)
+		assert_eq(calls.size(), 1, owner)
+		assert_eq(inventory.owner_of(ledger), owner)
+	assert_eq(inventory.to_dict()["items"].size(), 1)
+
+
+func test_ledger_cue_interaction_priority() -> void:
+	var chunked := _chunked_world()
+	var tile := chunked.chunk_offset("floor1_x1_y1") + Vector2i(12, 28)
+	chunked.update(tile)
+	var zone := ChunkedZone.new(chunked)
+	zone.npcs.append({"id": "test_merchant", "kind": "merchant", "name": "Test", "tile": [tile.x, tile.y]})
+	var inventory := Inventory.new(_item_db)
+	var sim := WorldSim.new(zone, _registry, inventory, _item_db)
+	var player := sim.spawn("player", tile, 0.0)
+	player.pos = WorldSim.tile_center(tile)
+	sim.quest_flags["q03_ledger.state"] = "active"
+	var input := PlayerInput.new()
+	add_child_autofree(input)
+	input.setup(player.id, sim, null, _registry)
+	var ledger_calls: Array[int] = []
+	var npc_calls: Array[String] = []
+	input.ledger_interact.connect(func() -> void: ledger_calls.append(1))
+	input.npc_interact.connect(func(id: String) -> void: npc_calls.append(id))
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	input.attack_target_mode = true
+	input.handle_input(click, WorldSim.tile_center(tile))
+	assert_eq(ledger_calls.size(), 0)
+	assert_eq(npc_calls.size(), 0)
+	input.handle_input(click, WorldSim.tile_center(tile))
+	assert_eq(ledger_calls.size(), 1)
+	assert_eq(npc_calls.size(), 0)
+	var ledger := inventory.create("q03_ledger", "merchant:floor1_city_merchant")
+	assert_gt(ledger, 0)
+	input.handle_input(click, WorldSim.tile_center(tile))
+	assert_eq(ledger_calls.size(), 1)
+	assert_eq(npc_calls, ["test_merchant"])

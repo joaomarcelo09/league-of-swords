@@ -155,7 +155,7 @@ func handle_input(event: InputEvent, override_mouse_pos: Vector2 = Vector2.INF) 
 					world.submit(cmd)
 				return cmd
 			else:
-				if world != null and world.zone is ChunkedZone and str(world.quest_flags.get("q03_ledger.state", "not_started")) == "active":
+				if _ledger_available():
 					var ledger_pos := Vector2(44.5, 60.5)
 					if mouse_pos.distance_to(ledger_pos) <= npc_pick_radius and player_pos.distance_to(ledger_pos) <= world.npc_interact_range():
 						is_holding_right = false
@@ -235,6 +235,18 @@ func handle_input(event: InputEvent, override_mouse_pos: Vector2 = Vector2.INF) 
 		return cmd
 
 	return null
+
+
+func _ledger_available() -> bool:
+	if world == null or not world.zone is ChunkedZone or world.inventory == null:
+		return false
+	if str(world.quest_flags.get("q03_ledger.state", "not_started")) != "active":
+		return false
+	var items: Dictionary = world.inventory.to_dict()["items"]
+	for item: Dictionary in items.values():
+		if str(item.get("def_id", "")) == "q03_ledger":
+			return false
+	return true
 
 
 func handle_process(_delta: float, override_mouse_pos: Vector2 = Vector2.INF) -> Commands.Command:
