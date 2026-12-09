@@ -585,3 +585,29 @@ func test_locked_travel_event_shows_a_short_message() -> void:
 
 	hud._advance_travel_message(HUD.DEFAULT_TRAVEL_MESSAGE_DURATION_S + 0.1)
 	assert_false(label.visible, "the message disappears after its duration")
+
+
+func test_actual_actions_display_cooldown_until_ready() -> void:
+	for key: String in ["Q", "W", "R", "E"]:
+		var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+		var player := session.spawn_player()
+		var hud := HUD.new()
+		autofree(hud)
+		hud.setup(session, session.world, player, _inventory, _item_db, _registry)
+		if key == "E":
+			session.world.submit(Commands.dash(player.id, Vector2.RIGHT))
+		else:
+			session.world.submit(Commands.cast_skill(player.id, key, player.pos + Vector2.RIGHT))
+		for i in range(10):
+			session.step(session.world.tick_length)
+		var ready: float = player.dash_ready_tick if key == "E" else player.skill_ready_ticks.get(key, 0.0)
+		var slot: HUD.SkillSlotComponent = hud.get_skill_slot(key)
+		hud.update_view()
+		assert_gt(ready, float(session.world.tick_count), key)
+		assert_gt(slot.cd_fraction, 0.0, key)
+		assert_true(slot.cd_label.visible, key)
+		session.world.tick_count = int(ceil(ready))
+		hud.update_view()
+		assert_eq(slot.cd_fraction, 0.0, key)
+		assert_false(slot.cd_label.visible, key)
+	assert_eq(HUD.cooldown_remaining_text(0.001), "0.1")

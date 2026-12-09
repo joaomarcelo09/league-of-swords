@@ -1106,9 +1106,9 @@ static func cooldown_remaining_seconds(ready_tick: float, now_tick: float, tick_
 
 
 static func cooldown_remaining_text(remaining_s: float) -> String:
-	if remaining_s <= 0.001:
+	if remaining_s <= 0.0:
 		return ""
-	return "%.1f" % remaining_s
+	return "%.1f" % maxf(remaining_s, 0.1)
 
 
 static func format_cooldown_text(remaining_s: float) -> String:

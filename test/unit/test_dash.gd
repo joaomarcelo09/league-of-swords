@@ -997,3 +997,33 @@ func test_dash_buffers_current_position_over_older_destination() -> void:
 			sim.step(sim.tick_length)
 		assert_null(player.command)
 		assert_true(player.pos.is_equal_approx(return_pos))
+
+
+func test_retry_during_wall_dash_reports_cooldown_and_damage_applies() -> void:
+	var custom_reg := _create_fixture_registry({
+		"distance_tiles": 6.0,
+		"duration_s": 1.0,
+		"cooldown_s": 5.0,
+	})
+	var sim := WorldSim.new(_zone, custom_reg)
+	var player := sim.spawn("player", Vector2i(1, 1), 4.0, 100.0)
+	sim.submit(Commands.dash(player.id, Vector2.RIGHT))
+	sim.step(sim.tick_length)
+	assert_true(player.command is Commands.Dash)
+	var ready := player.dash_ready_tick
+	sim.drain_events()
+	sim.submit(Commands.dash(player.id, Vector2.RIGHT))
+	sim.step(sim.tick_length)
+	var events: Array[Dictionary] = sim.drain_events()
+	var failures := _find_events(events, "dash_failed")
+	assert_eq(failures.size(), 1)
+	assert_eq(failures[0].get("reason"), "cooldown")
+	assert_eq(player.dash_ready_tick, ready)
+	assert_true(player.command is Commands.Dash)
+	sim.apply_damage(999, player, 10.0)
+	assert_eq(player.hp, 90.0)
+	for i in range(30):
+		sim.step(sim.tick_length)
+	assert_null(player.command)
+	assert_eq(player.tile().x, 4)
+	assert_true(_zone.is_walkable(player.tile()))
