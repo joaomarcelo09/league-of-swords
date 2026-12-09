@@ -57,6 +57,14 @@
     "stats": {"atk": 5.0},
     "effects": {}
   },
+  "q03_herb": {
+    "id": "q03_herb",
+    "name": "Elowen's Herb",
+    "type": "quest",
+    "floor_tier": 1,
+    "stats": {},
+    "effects": {}
+  },
   "q03_tool": {
     "id": "q03_tool",
     "name": "Orrin's Tool",
