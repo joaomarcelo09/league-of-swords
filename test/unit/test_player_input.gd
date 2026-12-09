@@ -910,7 +910,9 @@ func test_released_ground_requests_resume_after_dash_and_cast() -> void:
 		var latest := Vector2(3.5, 4.5)
 		input.handle_input(click, latest)
 		input.handle_input(release)
-		sim.submit(Commands.move_to_point(player.id, player.pos))
+		sim.submit(Commands.move_to_point(player.id, Vector2(5.5, 2.5)))
+		if action == "cast":
+			sim.submit(Commands.move_to_point(player.id, player.pos))
 		sim.step(sim.tick_length)
 		assert_eq(player.command, committed)
 		var remaining := 20

@@ -745,7 +745,7 @@ func _check_player_exits() -> void:
 
 func _apply_command(entity: Entity, cmd: Commands.Command) -> void:
 	if cmd is Commands.MoveTo and (not entity.swing_phase.is_empty() or entity.command is Commands.Dash or entity.command is Commands.CastSkill):
-		if zone != null and not zone.find_path(entity.tile(), cmd.target).is_empty() and can_move_to(entity, cmd):
+		if zone != null and not zone.find_path(entity.tile(), cmd.target).is_empty() and (entity.command is Commands.Dash or can_move_to(entity, cmd)):
 			_deferred_moves[entity.id] = cmd
 		return
 	if entity.command is Commands.Dash:
