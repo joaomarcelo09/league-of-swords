@@ -5,6 +5,7 @@ signal attack_mode_changed(active: bool)
 signal ground_move_requested(pos: Vector2)
 signal ledger_interact
 signal supply_cache_interact
+signal ruin_cache_interact
 signal tool_interact
 signal herb_interact
 signal marker_interact
@@ -175,6 +176,14 @@ func handle_input(event: InputEvent, override_mouse_pos: Vector2 = Vector2.INF) 
 				return cmd
 			else:
 				if world != null and world.zone is ChunkedZone:
+					var ruin_cache_pos := Vector2(244.5, 80.5)
+					if mouse_pos.distance_to(ruin_cache_pos) <= npc_pick_radius and player_pos.distance_to(ruin_cache_pos) <= world.npc_interact_range():
+						is_holding_right = false
+						hold_timer = 0.0
+						held_destination = Vector2.INF
+						world.stop_movement(player_id)
+						ruin_cache_interact.emit()
+						return null
 					var marker_pos := Vector2(243.5, 82.5)
 					if mouse_pos.distance_to(marker_pos) <= npc_pick_radius and player_pos.distance_to(marker_pos) <= world.npc_interact_range():
 						is_holding_right = false

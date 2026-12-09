@@ -449,3 +449,14 @@ func test_completed_reward_survives_death_and_cannot_be_repeated() -> void:
 	panel.open_for({"id": "floor1_city_merchant"}, restored.inventory, db, successor_owner, restored.flags)
 	panel._on_quest_pressed()
 	assert_eq(restored.inventory.items_of(successor_owner).size(), 1)
+
+
+func test_ruin_cache_and_approach_reach_the_entrance() -> void:
+	var field := ChunkedZone.new(chunked)
+	var entrance := chunked.map.chunk_to_world(CHUNK, Vector2i(15, 14))
+	var outside := chunked.map.chunk_to_world(CHUNK, Vector2i(15, 16))
+	for local_tile: Vector2i in [Vector2i(20, 16), Vector2i(19, 16), Vector2i(20, 17), Vector2i(19, 18), Vector2i(12, 18)]:
+		var tile := chunked.map.chunk_to_world(CHUNK, local_tile)
+		assert_true(field.is_walkable(tile))
+		assert_false(field.find_path(outside, tile).is_empty())
+		assert_false(field.find_path(tile, entrance).is_empty())
