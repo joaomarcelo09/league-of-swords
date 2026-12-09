@@ -23,6 +23,8 @@ const APOTHECARY_CUE_SOURCE_ID: int = 9
 const APOTHECARY_CUE_TEXTURE_PATH: String = "res://assets/tiles/apothecary_cues.svg"
 const WATCHKEEPER_CUE_SOURCE_ID: int = 10
 const WATCHKEEPER_CUE_TEXTURE_PATH: String = "res://assets/tiles/watchkeeper_cues.svg"
+const CARTOGRAPHER_CUE_SOURCE_ID: int = 11
+const CARTOGRAPHER_CUE_TEXTURE_PATH: String = "res://assets/tiles/cartographer_cues.svg"
 const ROAD_EDGE_DIRECTIONS: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const RUIN_LAYER_NAMES := ["Foundation", "Shadow", "Stairs", "Walls", "Pillars", "Decoration"]
 
@@ -120,6 +122,12 @@ func build(zone: Zone, neighbor_type: Callable = Callable()) -> void:
 				shop_cue_layer.set_cell(t, APOTHECARY_CUE_SOURCE_ID, Vector2i.ZERO)
 			if decor_id == "house_b_wall_watchkeeper":
 				shop_cue_layer.set_cell(t, WATCHKEEPER_CUE_SOURCE_ID, Vector2i.ZERO)
+			if decor_id == "house_a_wall_cartographer":
+				shop_cue_layer.set_cell(t, CARTOGRAPHER_CUE_SOURCE_ID, Vector2i.ZERO)
+			if decor_id in ["cartographer_map", "cartographer_scrolls", "cartographer_exit"]:
+				var cue := ["cartographer_map", "cartographer_scrolls", "cartographer_exit"].find(decor_id) + 1
+				decor_layer.set_cell(t, CARTOGRAPHER_CUE_SOURCE_ID, Vector2i(cue, 0))
+				continue
 			if decor_id in ["watchkeeper_map", "watchkeeper_exit"]:
 				var cue := 1 if decor_id == "watchkeeper_map" else 2
 				decor_layer.set_cell(t, WATCHKEEPER_CUE_SOURCE_ID, Vector2i(cue, 0))
@@ -332,6 +340,12 @@ func _ensure_tileset() -> void:
 	for x in range(3):
 		watchkeeper_cue_source.create_tile(Vector2i(x, 0))
 	ts.add_source(watchkeeper_cue_source, WATCHKEEPER_CUE_SOURCE_ID)
+	var cartographer_cue_source := TileSetAtlasSource.new()
+	cartographer_cue_source.texture = load(CARTOGRAPHER_CUE_TEXTURE_PATH) as Texture2D
+	cartographer_cue_source.texture_region_size = Vector2i(32, 32)
+	for x in range(4):
+		cartographer_cue_source.create_tile(Vector2i(x, 0))
+	ts.add_source(cartographer_cue_source, CARTOGRAPHER_CUE_SOURCE_ID)
 	tile_set = ts
 
 

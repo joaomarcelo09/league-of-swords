@@ -758,3 +758,49 @@ func test_watchkeeper_interaction_save_resume_and_exit() -> void:
 		var restored := ChunkResume.resume(view.chunked_world.map, view.chunked_world.loader, _save_and_load(character))
 		var expected := outside if tile == Vector2i(19, 17) else view.chunked_world.map.chunk_to_world("floor1_x1_y1", tile)
 		assert_eq(restored.get("world_tile"), expected)
+
+
+func _enter_cartographer_house(view: MainView) -> void:
+	var entrance := view.chunked_world.map.chunk_to_world("floor1_x1_y1", Vector2i(28, 17))
+	view.session.update_chunks(entrance)
+	view.player.pos = WorldSim.tile_center(entrance)
+	var travel := view.session.check_world_travel(view.player.id)
+	assert_true(travel.get("ok", false), str(travel))
+	view._handle_travel(travel)
+
+
+func test_cartographer_interaction_save_resume_and_exit() -> void:
+	var root := TEST_ROOT.path_join("cartographer")
+	var view := _new_view(root, "slot")
+	var outside := view.chunked_world.map.chunk_to_world("floor1_x1_y1", Vector2i(28, 18))
+	_enter_cartographer_house(view)
+	assert_eq(view.session.zone_id, "cartographer_house")
+	view.player.pos = WorldSim.tile_center(Vector2i(5, 3))
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	view.player_input.handle_input(click, WorldSim.npc_center(view.world.get_npc("floor1_cartographer")))
+	var panel := view.hud.get_merchant_panel()
+	assert_true(panel.is_shown())
+	assert_eq(panel.merchant_id, "floor1_cartographer")
+	panel.close()
+	assert_true(view.save_now().get("ok", false))
+	var saved: CharacterState = view.save_store.load_character("slot", view.character_state.id).get("value")
+	assert_eq(saved.version, 1)
+	assert_eq(saved.chunk, "floor1_x1_y1")
+	assert_eq(saved.position, [28.0, 18.0])
+	var resumed := _new_view(root, "slot")
+	assert_eq(resumed.player.tile(), outside)
+	_enter_cartographer_house(resumed)
+	assert_eq(resumed.session.zone_id, "cartographer_house")
+	resumed.player.pos = WorldSim.tile_center(Vector2i(5, 6))
+	var travel := resumed.session.check_world_travel(resumed.player.id)
+	assert_true(travel.get("ok", false), str(travel))
+	resumed._handle_travel(travel)
+	assert_eq(resumed.player.tile(), outside)
+	assert_false(resumed.session.check_world_travel(resumed.player.id).get("ok", false))
+	for tile: Vector2i in [Vector2i(28, 17), Vector2i(28, 18), Vector2i(29, 18)]:
+		var character := _make_character("floor1_x1_y1", [float(tile.x) + 0.25, float(tile.y) + 0.75])
+		var restored := ChunkResume.resume(view.chunked_world.map, view.chunked_world.loader, _save_and_load(character))
+		var expected := outside if tile == Vector2i(28, 17) else view.chunked_world.map.chunk_to_world("floor1_x1_y1", tile)
+		assert_eq(restored.get("world_tile"), expected)

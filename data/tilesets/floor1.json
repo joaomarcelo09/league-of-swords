@@ -38,6 +38,7 @@
     "house_a_roof_m": [4, 4],
     "house_a_roof_r": [5, 4],
     "house_a_wall": [6, 4],
+    "house_a_wall_cartographer": [6, 4],
     "house_a_window": [7, 4],
     "house_a_door": [0, 5],
     "house_b_ridge_l": [1, 5],
