@@ -180,7 +180,8 @@ func sync(lerp_weight: float = 1.0) -> void:
 					attack_dir = null
 			_pending_attack_dir = null
 			_pending_attack_seconds = 0.0
-			animator.update(sprite, entity.pos, entity.dead, attack_dir, now_tick, attack_s, entity.state == "scream")
+			var prioritize_attack := entity.enemy_type_id == "ruin_guardian" and entity.state == "active"
+			animator.update(sprite, entity.pos, entity.dead, attack_dir, now_tick, attack_s, entity.state == "scream", prioritize_attack)
 
 	queue_redraw()
 

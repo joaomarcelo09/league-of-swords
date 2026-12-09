@@ -125,7 +125,7 @@ func update_guardian_windup(sprite: LayeredSprite, pos: Vector2, direction: Vect
 		material.set_shader_parameter("charge", 0.35 + 0.65 * progress)
 
 
-func update(sprite: LayeredSprite, pos: Vector2, dead: bool, attack_dir: Variant = null, now_tick: int = 0, slash_seconds: float = 0.0, is_screaming: bool = false) -> void:
+func update(sprite: LayeredSprite, pos: Vector2, dead: bool, attack_dir: Variant = null, now_tick: int = 0, slash_seconds: float = 0.0, is_screaming: bool = false, prioritize_attack: bool = false) -> void:
 	if sprite == null:
 		return
 	if sprite.current_anim == "windup":
@@ -148,7 +148,10 @@ func update(sprite: LayeredSprite, pos: Vector2, dead: bool, attack_dir: Variant
 	var aim: Vector2 = attack_dir as Vector2 if new_attack else Vector2.ZERO
 
 	var octant_dirs := AnimState.octant_dirs_from_layout(sprite.layout)
-	var state := AnimState.state_for(move, new_attack or finishing_slash, hurt_ticks_left(now_tick), dead, aim, facing, octant_dirs, is_screaming)
+	var hurt_ticks := hurt_ticks_left(now_tick)
+	if prioritize_attack and (new_attack or finishing_slash):
+		hurt_ticks = 0
+	var state := AnimState.state_for(move, new_attack or finishing_slash, hurt_ticks, dead, aim, facing, octant_dirs, is_screaming)
 	var anim: String = state["anim"]
 	# While a slash finishes, keep facing the swing direction.
 	if not (anim == ANIM_SLASH and not new_attack):
