@@ -123,6 +123,26 @@ func test_health_display_tracks_damage_healing_and_maximum() -> void:
 	assert_true(bar.is_low_health())
 
 
+func test_boss_bar_tracks_encounter_health_and_end() -> void:
+	var world := WorldSim.new(_zone, _registry)
+	var hud := HUD.new()
+	add_child_autofree(hud)
+	hud.setup(null, world, null, null, null, _registry)
+	var boss := world.spawn_enemy("ruin_guardian", Vector2i(2, 2))
+	boss.is_boss = true
+	boss.target_id = 99
+	boss.hp = boss.stats.max_hp * 0.5
+	hud.update_view()
+	var bar := hud.get_boss_bar()
+	assert_true(bar.visible)
+	assert_eq(bar.get_boss_name(), "Ruin Guardian")
+	assert_almost_eq(bar.get_ratio(), 0.5, 0.001)
+	assert_eq(bar.hp_label.text, HUD.format_hp_text(boss.hp, boss.stats.max_hp))
+	boss.target_id = 0
+	hud.update_view()
+	assert_false(bar.visible)
+
+
 func test_inventory_row_building_and_equipped_marker() -> void:
 	var unequipped_row := HUD.format_inventory_row("Iron Sword", false)
 	assert_eq(unequipped_row, "Iron Sword")

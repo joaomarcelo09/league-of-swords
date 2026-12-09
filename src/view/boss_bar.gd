@@ -13,6 +13,10 @@ const DEFAULT_BG_COLOR := Color(0.1, 0.06, 0.06, 0.88)
 const DEFAULT_FILL_COLOR := Color(0.78, 0.16, 0.14, 1.0)
 const DEFAULT_BORDER_COLOR := Color(0.05, 0.03, 0.03, 0.95)
 const NAME_COLOR := Color(1.0, 0.9, 0.75, 1.0)
+const GUARDIAN_FILL_COLOR := Color(0.22, 0.62, 0.78, 1.0)
+const GORVAK_FILL_COLOR := Color(0.82, 0.29, 0.14, 1.0)
+const VIEWPORT_SIDE_MARGIN: float = 16.0
+const BAR_INSET: float = 3.0
 const ENEMIES_TABLE: String = "enemies"
 
 var bar_width: float = DEFAULT_WIDTH
@@ -20,6 +24,7 @@ var bar_height: float = DEFAULT_HEIGHT
 var bg_color: Color = DEFAULT_BG_COLOR
 var fill_color: Color = DEFAULT_FILL_COLOR
 var border_color: Color = DEFAULT_BORDER_COLOR
+var active_fill_color: Color = DEFAULT_FILL_COLOR
 
 var ratio: float = 1.0
 var boss_entity_id: int = 0
@@ -46,6 +51,8 @@ func _make_label(p_name: String, font_size: int, color: Color) -> Label:
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl.add_theme_font_size_override("font_size", font_size)
 	lbl.add_theme_color_override("font_color", color)
+	lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.03, 1.0))
+	lbl.add_theme_constant_override("outline_size", 2)
 	lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.9))
 	lbl.add_theme_constant_override("shadow_offset_x", 1)
 	lbl.add_theme_constant_override("shadow_offset_y", 1)
@@ -64,6 +71,10 @@ func _relayout() -> void:
 
 ## Centres the bar at the top of a viewport of the given width.
 func place_top_center(viewport_width: float) -> void:
+	var width := minf(DEFAULT_WIDTH, maxf(0.0, viewport_width - VIEWPORT_SIDE_MARGIN * 2.0))
+	if not is_equal_approx(bar_width, width):
+		bar_width = width
+		_relayout()
 	position = Vector2((viewport_width - bar_width) / 2.0, DEFAULT_TOP_MARGIN)
 
 
@@ -77,6 +88,7 @@ func apply_registry(registry: DataRegistry) -> void:
 	var fill: Variant = registry.get_balance("view.hud_boss_bar_fill_color")
 	if fill != null:
 		fill_color = HUD.parse_color(fill, DEFAULT_FILL_COLOR)
+	active_fill_color = fill_color
 	var border: Variant = registry.get_balance("view.hud_boss_bar_border_color")
 	if border != null:
 		border_color = HUD.parse_color(border, DEFAULT_BORDER_COLOR)
@@ -93,6 +105,11 @@ func update_from_world(world: WorldSim, registry: DataRegistry) -> void:
 		visible = false
 		return
 	boss_entity_id = boss.id
+	active_fill_color = fill_color
+	if boss.enemy_type_id == "ruin_guardian":
+		active_fill_color = GUARDIAN_FILL_COLOR
+	elif boss.enemy_type_id == "thornback_warden":
+		active_fill_color = GORVAK_FILL_COLOR
 	var max_hp := boss.stats.max_hp if boss.stats != null and boss.stats.max_hp > 0.0 else maxf(boss.hp, 1.0)
 	set_boss(boss_display_name(boss, registry), boss.hp, max_hp)
 	visible = true
@@ -139,7 +156,8 @@ static func boss_display_name(boss: Entity, registry: DataRegistry) -> String:
 func _draw() -> void:
 	var r := Rect2(0.0, NAME_HEIGHT, bar_width, bar_height)
 	draw_rect(r, bg_color)
-	var fill_w := bar_width * ratio
+	var inner_width := maxf(0.0, bar_width - BAR_INSET * 2.0)
+	var fill_w := inner_width * ratio
 	if fill_w > 0.0:
-		draw_rect(Rect2(0.0, NAME_HEIGHT, fill_w, bar_height), fill_color)
+		draw_rect(Rect2(BAR_INSET, NAME_HEIGHT + BAR_INSET, fill_w, maxf(0.0, bar_height - BAR_INSET * 2.0)), active_fill_color)
 	draw_rect(r, border_color, false, 2.0)

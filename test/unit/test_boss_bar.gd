@@ -55,6 +55,49 @@ func test_visible_with_name_and_hp_ratio_when_aggroed() -> void:
 	assert_eq(bar.get_boss_name(), "Gorvak the Ashen Warden", "name comes from enemies.json")
 	assert_almost_eq(bar.get_ratio(), 0.25, 1e-4)
 	assert_eq(bar.boss_entity_id, boss.id)
+	assert_eq(bar.hp_label.text, HUD.format_hp_text(boss.hp, boss.stats.max_hp))
+	assert_eq(bar.active_fill_color, BossBar.GORVAK_FILL_COLOR)
+	assert_eq(bar.name_label.get_theme_constant("outline_size"), 2)
+	assert_eq(bar.hp_label.get_theme_constant("outline_size"), 2)
+
+
+func test_encounter_colors_follow_boss_identity_and_reset() -> void:
+	var bar := _new_bar()
+	var guardian := _world.spawn_enemy("ruin_guardian", Vector2i(2, 2))
+	guardian.is_boss = true
+	guardian.target_id = 99
+	bar.update_from_world(_world, _registry)
+	assert_eq(bar.get_boss_name(), "Ruin Guardian")
+	assert_eq(bar.active_fill_color, BossBar.GUARDIAN_FILL_COLOR)
+	guardian.hp = guardian.stats.max_hp * 0.5
+	bar.update_from_world(_world, _registry)
+	assert_almost_eq(bar.get_ratio(), 0.5, 0.001)
+	assert_eq(bar.hp_label.text, HUD.format_hp_text(guardian.hp, guardian.stats.max_hp))
+	guardian.dead = true
+	var boss := _spawn_boss()
+	boss.target_id = 99
+	bar.update_from_world(_world, _registry)
+	assert_eq(bar.get_boss_name(), "Gorvak the Ashen Warden")
+	assert_eq(bar.active_fill_color, BossBar.GORVAK_FILL_COLOR)
+	boss.enemy_type_id = "unknown_boss"
+	bar.update_from_world(_world, _registry)
+	assert_eq(bar.get_boss_name(), "unknown_boss")
+	assert_eq(bar.active_fill_color, bar.fill_color)
+	_world.entities.erase(boss.id)
+	bar.update_from_world(_world, _registry)
+	assert_false(bar.visible)
+	assert_eq(bar.boss_entity_id, 0)
+
+
+func test_bar_stays_within_viewport_and_recovers_width() -> void:
+	var bar := _new_bar()
+	bar.place_top_center(320.0)
+	assert_eq(bar.bar_width, 288.0)
+	assert_eq(bar.position.x, 16.0)
+	assert_eq(bar.hp_label.size.x, bar.bar_width)
+	bar.place_top_center(1280.0)
+	assert_eq(bar.bar_width, BossBar.DEFAULT_WIDTH)
+	assert_eq(bar.position.x, 430.0)
 
 
 func test_hides_on_death_and_leash_reset() -> void:
