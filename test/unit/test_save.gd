@@ -53,6 +53,72 @@ func _write_raw_file(rel_path: String, content: String) -> void:
 		f.close()
 
 
+class FailingStockStore extends SaveStore:
+	var fail_write := false
+
+	func save_world(slot: String, world_state: WorldState) -> Dictionary:
+		if fail_write:
+			return {"ok": false, "error": "injected failure", "value": null}
+		return super.save_world(slot, world_state)
+
+
+func test_smith_stock_old_world_take_equip_death_and_resume() -> void:
+	var world := WorldState.new()
+	world.inventory = Inventory.new(_item_db)
+	var recovered := world.inventory.create("healing_draught", "merchant:floor1_smith")
+	world.flags["quest_progress"] = true
+	assert_true(_store.save_world("slot_1", world).get("ok", false))
+	var loaded: WorldState = _store.load_world("slot_1").get("value")
+	assert_true(_store.initialize_smith_stock("slot_1", loaded).get("ok", false))
+	var stock := loaded.get_stock("floor1_smith")
+	assert_eq(stock.size(), 3)
+	assert_eq(stock[0], recovered)
+	assert_eq(loaded.inventory.def_id_of(stock[1]), "iron_sword")
+	assert_eq(loaded.inventory.def_id_of(stock[2]), "leather_vest")
+	assert_true(loaded.flags["quest_progress"])
+	for uid: int in [stock[1], stock[2]]:
+		assert_true(MerchantPanel.take_item(loaded.inventory, "floor1_smith", uid, "character:hero"))
+		assert_true(loaded.inventory.equip("character:hero", uid))
+	assert_eq(loaded.inventory.get_equipped("character:hero", "weapon"), stock[1])
+	assert_eq(loaded.inventory.get_equipped("character:hero", "armor"), stock[2])
+	assert_true(_store.save_world("slot_1", loaded).get("ok", false))
+	loaded = _store.load_world("slot_1").get("value")
+	assert_true(_store.initialize_smith_stock("slot_1", loaded).get("ok", false))
+	assert_eq(loaded.get_stock("floor1_smith"), [recovered])
+	var character := CharacterState.new()
+	character.id = "hero"
+	character.name = "Hero"
+	assert_true(Lifecycle.on_player_death(loaded, character, "trap", "2026-11-10").get("ok", false))
+	assert_true(_store.save_world("slot_1", loaded).get("ok", false))
+	loaded = _store.load_world("slot_1").get("value")
+	assert_true(_store.initialize_smith_stock("slot_1", loaded).get("ok", false))
+	assert_eq(loaded.get_stock("floor1_smith"), stock)
+
+
+func test_smith_stock_new_world_empty_stock_and_failed_save_retry() -> void:
+	var store := FailingStockStore.new(TEST_ROOT, _item_db)
+	var world := WorldState.new()
+	world.inventory = Inventory.new(_item_db)
+	assert_true(store.save_world("slot_1", world).get("ok", false))
+	var before := world.to_dict()
+	store.fail_write = true
+	assert_false(store.initialize_smith_stock("slot_1", world).get("ok", false))
+	assert_eq(world.to_dict(), before)
+	var durable: WorldState = store.load_world("slot_1").get("value")
+	assert_eq(durable.to_dict(), before)
+	store.fail_write = false
+	assert_true(store.initialize_smith_stock("slot_1", world).get("ok", false))
+	var stock := world.get_stock("floor1_smith")
+	assert_eq(stock.size(), 2)
+	for uid: int in stock:
+		assert_true(MerchantPanel.take_item(world.inventory, "floor1_smith", uid, "character:hero"))
+	assert_true(store.save_world("slot_1", world).get("ok", false))
+	world = store.load_world("slot_1").get("value")
+	assert_true(store.initialize_smith_stock("slot_1", world).get("ok", false))
+	assert_eq(world.get_stock("floor1_smith"), [])
+	assert_eq(world.inventory.items_of("character:hero"), stock)
+
+
 func test_world_round_trip_equals() -> void:
 	var world := WorldState.new()
 	world.seed = 4242

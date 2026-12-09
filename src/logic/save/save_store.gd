@@ -74,6 +74,29 @@ func save_world(slot: String, world_state: WorldState) -> Dictionary:
 	return _write_json_atomic(target_path, world_state.to_dict())
 
 
+func initialize_smith_stock(slot: String, world_state: WorldState) -> Dictionary:
+	if world_state == null or world_state.inventory == null or world_state.inventory.item_db == null:
+		return {"ok": false, "error": "Cannot initialize smith stock", "value": null}
+	if world_state.flags.get("floor1_smith_stock_initialized", false) == true:
+		return {"ok": true, "error": "", "value": null}
+	var db := world_state.inventory.item_db
+	if not db.has_item("iron_sword") or not db.has_item("leather_vest"):
+		return {"ok": false, "error": "Smith stock definitions are missing", "value": null}
+	var snapshot := WorldState.from_dict(world_state.to_dict(), db)
+	if snapshot == null:
+		return {"ok": false, "error": "Cannot validate world for smith stock", "value": null}
+	for def_id: String in ["iron_sword", "leather_vest"]:
+		if snapshot.inventory.create(def_id, "merchant:floor1_smith") < 0:
+			return {"ok": false, "error": "Cannot create smith stock", "value": null}
+	snapshot.flags["floor1_smith_stock_initialized"] = true
+	var result := save_world(slot, snapshot)
+	if not result.get("ok", false):
+		return result
+	world_state.inventory.restore(snapshot.inventory.to_dict())
+	world_state.flags = snapshot.flags.duplicate(true)
+	return result
+
+
 func load_world(slot: String, p_item_db: ItemDB = null) -> Dictionary:
 	if not is_valid_name(slot):
 		return {
