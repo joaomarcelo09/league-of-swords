@@ -245,6 +245,14 @@
       "label": "Apothecary's House"
     },
     {
+      "id": "watchkeeper_house_door",
+      "kind": "door",
+      "from": {"chunk": "floor1_x1_y1", "tile": [19, 17]},
+      "to": {"zone": "watchkeeper_house", "tile": [5, 5]},
+      "return": {"tile": [5, 6], "chunk": "floor1_x1_y1", "to_tile": [19, 18]},
+      "label": "Watchkeeper's House"
+    },
+    {
       "id": "guardian_hole",
       "kind": "door",
       "from": {"chunk": "floor1_x7_y2", "tile": [15, 14]},

@@ -41,6 +41,7 @@ func test_storefront_cues_cover_existing_shops_without_covering_doors() -> void:
 	var signs := 0
 	var awnings := 0
 	var doors := 0
+	var watchkeeper_signs := 0
 	for chunk_id: String in world.chunk_ids():
 		var stem := world.zone_stem(chunk_id)
 		var zone := Zone.load_files(zones_dir.path_join(stem + ".map"), zones_dir.path_join(stem + ".json"))
@@ -64,9 +65,17 @@ func test_storefront_cues_cover_existing_shops_without_covering_doors() -> void:
 					assert_eq(source, -1)
 					assert_true(zone.is_walkable(tile))
 					assert_eq(view.decor_layer.get_cell_atlas_coords(tile), view.tileset.decor_coords(decor))
+				elif decor == "house_b_wall_watchkeeper":
+					watchkeeper_signs += 1
+					assert_eq(chunk_id, "floor1_x1_y1")
+					assert_eq(tile, Vector2i(18, 17))
+					assert_false(zone.is_walkable(tile))
+					assert_eq(source, ZoneView.WATCHKEEPER_CUE_SOURCE_ID)
+					assert_eq(view.shop_cue_layer.get_cell_atlas_coords(tile), Vector2i.ZERO)
 				elif decor.begins_with("house_"):
 					assert_eq(source, -1)
 		view.free()
+	assert_eq(watchkeeper_signs, 1)
 	assert_gt(signs, 0)
 	assert_eq(signs, doors)
 	assert_gt(awnings, signs)
