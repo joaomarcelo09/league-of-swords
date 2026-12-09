@@ -28,6 +28,10 @@ var character_owner: String = ""
 var quest_flags: Dictionary = {}
 var quest_commit: Callable
 var quest_error: String = ""
+var herb_commit: Callable
+var herb_error: String = ""
+var herb_label: Label = null
+var herb_button: Button = null
 var tool_commit: Callable
 var tool_error: String = ""
 var tool_label: Label = null
@@ -103,6 +107,16 @@ func _init() -> void:
 	tool_button.pressed.connect(_on_tool_pressed)
 	vbox.add_child(tool_button)
 
+	herb_label = Label.new()
+	herb_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	herb_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	vbox.add_child(herb_label)
+
+	herb_button = Button.new()
+	herb_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	herb_button.pressed.connect(_on_herb_pressed)
+	vbox.add_child(herb_button)
+
 	var scroll := ScrollContainer.new()
 	scroll.name = "Scroll"
 	scroll.custom_minimum_size = Vector2(0.0, LIST_HEIGHT)
@@ -141,6 +155,7 @@ func open_for(p_npc: Dictionary, p_inventory: Inventory, p_item_db: ItemDB, p_ch
 	quest_error = ""
 	ledger_error = ""
 	tool_error = ""
+	herb_error = ""
 	npc = p_npc
 	merchant_id = str(p_npc.get("id", ""))
 	inventory = p_inventory
@@ -172,6 +187,7 @@ func refresh() -> void:
 	_refresh_quest()
 	_refresh_ledger()
 	_refresh_tool()
+	_refresh_herb()
 	for child: Node in rows_vbox.get_children():
 		rows_vbox.remove_child(child)
 		child.queue_free()
@@ -327,6 +343,53 @@ func _on_tool_pressed() -> void:
 		tool_error = "That did not work. Please try again."
 	else:
 		tool_error = ""
+		quest_changed.emit()
+	refresh()
+
+
+func _refresh_herb() -> void:
+	var is_elowen := merchant_id == "floor1_apothecary"
+	herb_label.visible = is_elowen
+	herb_button.visible = is_elowen
+	if not is_elowen:
+		return
+	var state := str(quest_flags.get("q03_herb.state", "not_started"))
+	match state:
+		"not_started":
+			herb_label.text = "Herb request: Gather an herb southwest of the ruin. Return it for one Healing Draught. If you fall, retrieve it free from Tavi's Take list."
+			herb_button.text = "Accept herb quest"
+			herb_button.disabled = false
+		"active":
+			herb_label.text = "Active: Gather the herb southwest of the ruin and return it for one Healing Draught. If you fall, retrieve it free from Tavi's Take list."
+			herb_button.text = "Return herb"
+			herb_button.disabled = _herb_uid() == 0
+		"completed":
+			herb_label.text = "Completed: Thank you for bringing my herb. Your reward was one Healing Draught."
+			herb_button.visible = false
+	if not herb_error.is_empty():
+		herb_label.text = herb_error
+
+
+func _herb_uid() -> int:
+	if inventory == null:
+		return 0
+	for uid: int in inventory.items_of(character_owner):
+		if inventory.def_id_of(uid) == "q03_herb":
+			return uid
+	return 0
+
+
+func _on_herb_pressed() -> void:
+	if merchant_id != "floor1_apothecary" or inventory == null:
+		return
+	var state := str(quest_flags.get("q03_herb.state", "not_started"))
+	var action := "accept" if state == "not_started" else "hand_in"
+	if state not in ["not_started", "active"]:
+		return
+	if not herb_commit.is_valid() or not bool(herb_commit.call(action, character_owner)):
+		herb_error = "That did not work. Please try again."
+	else:
+		herb_error = ""
 		quest_changed.emit()
 	refresh()
 

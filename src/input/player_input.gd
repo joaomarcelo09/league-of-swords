@@ -5,6 +5,7 @@ signal attack_mode_changed(active: bool)
 signal ground_move_requested(pos: Vector2)
 signal ledger_interact
 signal tool_interact
+signal herb_interact
 ## Right-click on a zone NPC while within `npc_interact_range`; the view opens its UI.
 signal npc_interact(npc_id: String)
 
@@ -149,6 +150,10 @@ func handle_input(event: InputEvent, override_mouse_pos: Vector2 = Vector2.INF) 
 
 	if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode == KEY_F or event.keycode == KEY_F):
 		if not attack_target_mode and world != null and world.zone is ChunkedZone:
+			var herb_pos := Vector2(236.5, 82.5)
+			if player_pos.distance_to(herb_pos) <= world.npc_interact_range():
+				herb_interact.emit()
+				return null
 			var tool_pos := Vector2(72.5, 58.5)
 			if player_pos.distance_to(tool_pos) <= world.npc_interact_range():
 				tool_interact.emit()
@@ -163,6 +168,15 @@ func handle_input(event: InputEvent, override_mouse_pos: Vector2 = Vector2.INF) 
 					world.submit(cmd)
 				return cmd
 			else:
+				if herb_available():
+					var herb_pos := Vector2(236.5, 82.5)
+					if mouse_pos.distance_to(herb_pos) <= npc_pick_radius and player_pos.distance_to(herb_pos) <= world.npc_interact_range():
+						is_holding_right = false
+						hold_timer = 0.0
+						held_destination = Vector2.INF
+						world.stop_movement(player_id)
+						herb_interact.emit()
+						return null
 				if tool_available():
 					var tool_pos := Vector2(72.5, 58.5)
 					if mouse_pos.distance_to(tool_pos) <= npc_pick_radius and player_pos.distance_to(tool_pos) <= world.npc_interact_range():
@@ -288,6 +302,31 @@ func tool_message() -> String:
 		return "Ask Orrin about this tool first."
 	if not tool_available():
 		return "The tool is elsewhere. Check the ground, your inventory, or Tavi's recovery stock."
+	return ""
+
+
+func herb_available() -> bool:
+	if world == null or not world.zone is ChunkedZone or world.inventory == null:
+		return false
+	if str(world.quest_flags.get("q03_herb.state", "not_started")) != "active":
+		return false
+	var items: Dictionary = world.inventory.to_dict()["items"]
+	for item: Dictionary in items.values():
+		if str(item.get("def_id", "")) == "q03_herb":
+			return false
+	return true
+
+
+func herb_message() -> String:
+	if world == null:
+		return "The herb is unavailable."
+	var state := str(world.quest_flags.get("q03_herb.state", "not_started"))
+	if state == "completed":
+		return "Elowen's herb has already been returned."
+	if state != "active":
+		return "Ask Elowen about this herb first."
+	if not herb_available():
+		return "The herb is elsewhere. Check the ground, your inventory, or Tavi's recovery stock."
 	return ""
 
 

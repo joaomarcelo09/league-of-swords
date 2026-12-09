@@ -789,3 +789,90 @@ func test_orrin_tool_ground_ownership_prevents_replacement() -> void:
 	assert_false(main._commit_tool("collect", owner))
 	assert_true(state.inventory.pickup(tool, owner))
 	assert_eq(state.inventory.items_of(owner), [tool])
+
+
+func test_elowen_herb_atomic_quest_and_retry() -> void:
+	var state := WorldState.new()
+	state.inventory = Inventory.new(_item_db)
+	var sim := WorldSim.new(_zone, _registry, state.inventory, _item_db)
+	var player := _player(sim, _center())
+	var owner := "character:%d" % player.id
+	var store := FailingQuestStore.new(TEST_ROOT, _item_db)
+	assert_true(store.save_world("herb", state).get("ok", false))
+	var main := MainView.new()
+	autofree(main)
+	main.world_state = state
+	main.inventory = state.inventory
+	main.item_db = _item_db
+	main.player = player
+	main.save_store = store
+	main.save_slot = "herb"
+	main.character_state = CharacterState.new()
+	main.character_state.id = "char_1"
+	var panel := MerchantPanel.new()
+	add_child_autofree(panel)
+	panel.herb_commit = main._commit_herb
+	panel.open_for({"id": "floor1_apothecary"}, state.inventory, _item_db, owner, state.flags)
+	assert_true(panel.herb_label.text.contains("southwest of the ruin"))
+	assert_false(panel.ledger_button.visible)
+	assert_false(state.flags.has("q03_ledger.state"))
+	store.fail_write = true
+	panel.herb_button.pressed.emit()
+	assert_false(state.flags.has("q03_herb.state"))
+	assert_true(panel.herb_label.text.contains("try again"))
+	store.fail_write = false
+	panel.herb_button.pressed.emit()
+	assert_eq(state.flags.get("q03_herb.state"), "active")
+	store.fail_write = true
+	assert_false(main._commit_herb("collect", owner))
+	assert_eq(state.inventory.items_of(owner).size(), 0)
+	store.fail_write = false
+	assert_true(main._commit_herb("collect", owner))
+	var herb := state.inventory.items_of(owner)[0]
+	assert_eq(state.inventory.def_id_of(herb), "q03_herb")
+	assert_false(main._commit_herb("collect", owner))
+	var saved: WorldState = store.load_world("herb").get("value")
+	assert_eq(saved.inventory.items_of("character:char_1"), [herb])
+	panel.refresh()
+	store.fail_write = true
+	panel.herb_button.pressed.emit()
+	assert_eq(state.inventory.items_of(owner), [herb])
+	assert_eq(state.flags.get("q03_herb.state"), "active")
+	saved = store.load_world("herb").get("value")
+	assert_eq(saved.inventory.items_of("character:char_1"), [herb])
+	store.fail_write = false
+	panel.herb_button.pressed.emit()
+	assert_eq(state.flags.get("q03_herb.state"), "completed")
+	assert_true(state.inventory.is_consumed(herb))
+	var rewards := state.inventory.items_of(owner)
+	assert_eq(rewards.size(), 1)
+	assert_eq(state.inventory.def_id_of(rewards[0]), "healing_draught")
+	panel.herb_button.pressed.emit()
+	assert_eq(state.inventory.items_of(owner), rewards)
+	saved = store.load_world("herb").get("value")
+	assert_eq(saved.flags.get("q03_herb.state"), "completed")
+	assert_true(saved.inventory.is_consumed(herb))
+	assert_eq(saved.inventory.items_of("character:char_1"), rewards)
+
+
+func test_elowen_herb_ground_ownership_prevents_replacement() -> void:
+	var state := WorldState.new()
+	state.inventory = Inventory.new(_item_db)
+	state.flags["q03_herb.state"] = "active"
+	var sim := WorldSim.new(_zone, _registry, state.inventory, _item_db)
+	var player := _player(sim, _center())
+	var owner := "character:%d" % player.id
+	var herb := state.inventory.create("q03_herb", "ground:floor1")
+	var main := MainView.new()
+	autofree(main)
+	main.world_state = state
+	main.inventory = state.inventory
+	main.item_db = _item_db
+	main.player = player
+	main.save_store = FailingQuestStore.new(TEST_ROOT, _item_db)
+	main.save_slot = "herb_ground"
+	main.character_state = CharacterState.new()
+	main.character_state.id = "char_1"
+	assert_false(main._commit_herb("collect", owner))
+	assert_true(state.inventory.pickup(herb, owner))
+	assert_eq(state.inventory.items_of(owner), [herb])
