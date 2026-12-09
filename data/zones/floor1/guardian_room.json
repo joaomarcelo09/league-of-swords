@@ -2,11 +2,13 @@
   "legend": {
     "#": {
       "type": "wall",
-      "walkable": false
+      "walkable": false,
+      "decor": "guardian_room_wall"
     },
     ".": {
       "type": "floor",
-      "walkable": true
+      "walkable": true,
+      "decor": "guardian_room_floor"
     }
   },
   "entry": [
