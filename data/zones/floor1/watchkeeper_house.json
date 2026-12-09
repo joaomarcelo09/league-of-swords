@@ -1,6 +1,7 @@
 {
   "legend": {
     "#": {"type": "wall", "walkable": false, "safe": true},
+    "n": {"type": "wall", "walkable": false, "safe": true, "decor": "watchkeeper_notice"},
     ".": {"type": "town_floor", "walkable": true, "safe": true},
     "c": {"type": "town_floor", "walkable": false, "safe": true, "decor": "crate"},
     "b": {"type": "town_floor", "walkable": false, "safe": true, "decor": "barrel"},
