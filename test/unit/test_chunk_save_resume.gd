@@ -254,6 +254,9 @@ func test_new_character_after_death_starts_in_the_town_chunk() -> void:
 	view._process(0.016)
 	view.world.apply_damage(99, view.player, 9999.0)
 	view._process(0.016)
+	view.player_flash.advance(view.player_flash.duration_s)
+	view.camera.advance_shake(view.camera.shake_duration_s)
+	view._process(0.016)
 	assert_true(view.death_screen.is_open(), "the death screen opens")
 
 	view.death_screen.name_input.text = "Wanderer"

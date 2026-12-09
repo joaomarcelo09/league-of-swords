@@ -35,6 +35,54 @@ func _clean_dir(path: String) -> void:
 	DirAccess.remove_absolute(path)
 
 
+func _finish_death_feedback(view: MainView) -> void:
+	for _sequence in range(100):
+		if view.death_screen.is_open():
+			return
+		if view.player_flash != null:
+			view.player_flash.advance(view.player_flash.duration_s)
+		if view.camera != null:
+			view.camera.advance_shake(view.camera.shake_duration_s)
+		view._process(0.016)
+
+
+func test_death_waits_for_all_hit_feedback() -> void:
+	var view := MainView.new()
+	view.save_root = TEST_ROOT
+	view.save_slot = TEST_SLOT
+	autofree(view)
+	view._ready()
+
+	view.world.apply_damage(99, view.player, 1.0)
+	view.world.apply_damage(99, view.player, 1.0)
+	view.world.apply_damage(99, view.player, 9999.0)
+	view._process(0.016)
+	assert_true(view.player.dead)
+	assert_true(view._death_persisted)
+	assert_eq(view.player_input.process_mode, Node.PROCESS_MODE_DISABLED)
+	var tick := view.world.tick_count
+	for sequence in range(1, 4):
+		assert_false(view.death_screen.is_open())
+		assert_true(view.player_flash.active)
+		assert_true(view.camera.shaking)
+		assert_eq(view.camera.shake_seed, sequence)
+		var flash_color: Color = view.player_flash.target.modulate
+		view._handle_player_death({"type": "death", "target": view.player.id})
+		assert_eq(view.world_state.cemetery.size(), 1)
+		view.player_flash.advance(view.player_flash.duration_s * 0.5)
+		view.camera.advance_shake(view.camera.shake_duration_s * 0.5)
+		assert_gt(flash_color.r, view.player_flash.target.modulate.r)
+		view._process(0.016)
+		assert_false(view.death_screen.is_open())
+		assert_eq(view.world.tick_count, tick)
+		view.player_flash.advance(view.player_flash.duration_s)
+		view.camera.advance_shake(view.camera.shake_duration_s)
+		view._process(0.016)
+	assert_true(view.death_screen.is_open())
+	assert_true(view.death_screen.visible)
+	assert_eq(view.world.tick_count, tick)
+
+
 func test_death_screen_flow_full() -> void:
 	# 1. Instantiate MainView with temporary save root
 	var view := MainView.new()
@@ -67,6 +115,7 @@ func test_death_screen_flow_full() -> void:
 
 	# Step view to drain events and trigger death handler
 	view._process(0.016)
+	_finish_death_feedback(view)
 
 	# 3. Assert DeathScreen is visible and shows cemetery entry
 	assert_true(view.death_screen.is_open(), "Death screen should be open")
@@ -113,6 +162,11 @@ func test_death_screen_flow_full() -> void:
 	assert_gte(view.world_state.cemetery.size(), 1, "Cemetery must still contain prior entry")
 	assert_eq(view.world_state.cemetery[0].get("character_id", ""), char_a_id)
 	assert_eq(view.world_state.cemetery[0].get("name", ""), char_a_name)
+	var saved_world_result := view.save_store.load_world(TEST_SLOT)
+	assert_true(saved_world_result.get("ok", false))
+	var saved_world: WorldState = saved_world_result.get("value")
+	assert_eq(saved_world.cemetery[0].get("character_id", ""), char_a_id)
+	assert_eq(saved_world.cemetery[0].get("name", ""), char_a_name)
 
 	# New player entity in world is alive and positioned at zone entry
 	assert_not_null(view.player, "New player entity should exist")
@@ -161,6 +215,7 @@ func test_handoff_clears_held_input_and_persists_same_world() -> void:
 
 	view.world.apply_damage(99, view.player, 9999.0)
 	view._process(0.016)
+	_finish_death_feedback(view)
 	assert_true(view.death_screen.is_open())
 	view._handle_player_death({"type": "death", "target": view.player.id})
 	assert_eq(view.world_state.cemetery.size(), 1)
@@ -204,6 +259,7 @@ func test_respawn_after_death_far_from_town_starts_in_town() -> void:
 
 	view.world.apply_damage(99, view.player, 9999.0)
 	view._process(0.016)
+	_finish_death_feedback(view)
 	assert_true(view.death_screen.is_open(), "the death screen opens")
 
 	view.death_screen.name_input.text = "Wanderer"
@@ -234,6 +290,7 @@ func test_replacement_guardian_defeat_persists_and_recovers_after_diamond_loss()
 	view.world_state.bosses_defeated.append("floor1_warden")
 	view.world.apply_damage(99, view.player, 9999.0)
 	view._process(0.016)
+	_finish_death_feedback(view)
 	view.death_screen.name_input.text = "Wanderer"
 	view.death_screen.start_button.pressed.emit()
 	assert_false(view.death_screen.is_open())
@@ -313,6 +370,7 @@ func test_death_save_failure_blocks_new_character() -> void:
 
 	# Step view to trigger death handler
 	view._process(0.016)
+	_finish_death_feedback(view)
 
 	# Assert death screen is open and shows error
 	assert_true(view.death_screen.is_open(), "Death screen should be open")

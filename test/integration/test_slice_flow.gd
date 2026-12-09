@@ -187,6 +187,12 @@ func test_milestone1_slice_end_to_end_flow() -> void:
 
 	# Process 1 frame to trigger death persistence and death screen
 	view._process(FIXED_DT)
+	for _sequence in range(100):
+		if view.death_screen.is_open():
+			break
+		view.player_flash.advance(view.player_flash.duration_s)
+		view.camera.advance_shake(view.camera.shake_duration_s)
+		view._process(0.016)
 
 	# -------------------------------------------------------------------------
 	# 8. Death handled by Lifecycle (cemetery entry, items to merchant)

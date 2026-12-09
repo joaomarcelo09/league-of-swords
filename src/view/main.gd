@@ -64,6 +64,8 @@ var death_screen: DeathScreen = null
 var merchant_id: String = ""
 var npc_views: Array[NpcView] = []
 var _pending_death_event: Dictionary = {}
+var _pending_death_entry: Dictionary = {}
+var _pending_death_error: String = ""
 var _death_persisted: bool = false
 var load_error: String = ""
 
@@ -635,7 +637,7 @@ func _persist_player_death(death_event: Dictionary) -> Dictionary:
 
 
 func _handle_player_death(death_event: Dictionary) -> void:
-	if death_screen != null and death_screen.is_open():
+	if not _pending_death_event.is_empty():
 		return
 
 	if player_input != null:
@@ -665,10 +667,18 @@ func _handle_player_death(death_event: Dictionary) -> void:
 			"date": SaveDate.get_date_string(),
 		}
 
-	if death_screen != null:
-		death_screen.show_death(cem_entry)
-		if not _death_persisted:
-			death_screen.show_error(str(res.get("error", "Failed to save player death")))
+	_pending_death_entry = cem_entry.duplicate(true)
+	_pending_death_error = "" if _death_persisted else str(res.get("error", "Failed to save player death"))
+
+
+func _show_pending_death_screen() -> void:
+	if death_screen == null or death_screen.is_open() or _pending_death_event.is_empty():
+		return
+	if pending_player_hit_feedback > 0 or (player_flash != null and player_flash.active) or (camera != null and camera.shaking):
+		return
+	death_screen.show_death(_pending_death_entry)
+	if not _death_persisted:
+		death_screen.show_error(_pending_death_error)
 
 
 func _on_new_character_requested(new_name: String) -> void:
@@ -773,6 +783,8 @@ func _respawn_new_character() -> void:
 		death_screen.close()
 
 	_pending_death_event.clear()
+	_pending_death_entry.clear()
+	_pending_death_error = ""
 	_death_persisted = false
 
 	_update_views()
@@ -972,6 +984,9 @@ func _on_ground_move_requested(pos: Vector2) -> void:
 
 func _process(delta: float) -> void:
 	_advance_player_hit_feedback()
+	if not _pending_death_event.is_empty():
+		_show_pending_death_screen()
+		return
 	if TelegraphWindupPreview.is_active or LayeredSpritePreview.is_active or HudPreview.is_active or DeathScreenPreview.is_active or VfxPreview.is_active or HitSequencePreview.is_active:
 		_update_views()
 		return
@@ -1054,6 +1069,7 @@ func _update_views() -> void:
 
 	if hud != null:
 		hud.update_view()
+	_show_pending_death_screen()
 
 
 ## View-only: the player was hit this frame -> flash the player and shake the camera.
