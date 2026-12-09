@@ -398,6 +398,7 @@ func test_player_design_walk_phase_and_strike_deduplication() -> void:
 	assert_eq(design.current_dir, "right")
 	var frame: int = design.current_frame
 	player.facing_dir = Vector2(-1, -1)
+	player.pos += player.facing_dir
 	design.sync_player(player, world, [], 0.0)
 	assert_eq(design.current_frame, frame)
 	assert_eq(design.current_dir, "left")
@@ -459,6 +460,7 @@ func test_player_design_octant_boundaries_and_stillness() -> void:
 	var cases := [[22.4, "right"], [22.6, "right"], [67.4, "right"], [67.6, "down"], [112.4, "down"], [112.6, "left"], [157.4, "left"], [157.6, "left"], [202.4, "left"], [202.6, "left"], [247.4, "left"], [247.6, "up"], [292.4, "up"], [292.6, "right"], [337.4, "right"], [337.6, "right"]]
 	for sample in cases:
 		player.facing_dir = Vector2.RIGHT.rotated(deg_to_rad(sample[0]))
+		player.pos += player.facing_dir
 		design.sync_player(player, world, [], 0.0)
 		assert_eq(design.current_dir, sample[1])
 	var last_dir: String = design.current_dir
@@ -605,3 +607,33 @@ func test_player_design_reaction_reuse_in_every_direction() -> void:
 		assert_eq(design.current_anim, "death")
 		assert_eq(design.current_frame, 0)
 		assert_eq(design.current_dir, direction)
+
+
+func test_player_design_facing_uses_displacement_through_turns() -> void:
+	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
+	assert_true(design.setup())
+	var world := WorldSim.new(null, null)
+	var player := Entity.new(1, "player", Vector2.ZERO, 4.0, 100.0)
+	var events: Array[Dictionary] = []
+	design.sync_player(player, world, events, 0.0)
+	world.tick_count = 1
+	player.walking_tick = 1
+	player.walking_distance = 1.2
+	player.pos += Vector2.RIGHT
+	player.facing_dir = Vector2.UP
+	design.sync_player(player, world, events, 0.0)
+	assert_eq(design.current_anim, "walk")
+	assert_eq(design.current_dir, "right")
+	var frame: int = design.current_frame
+	design.sync_player(player, world, events, 0.0)
+	assert_eq(design.current_dir, "right")
+	world.tick_count = 2
+	player.walking_tick = 2
+	player.pos += Vector2.DOWN
+	design.sync_player(player, world, events, 0.0)
+	assert_eq(design.current_dir, "down")
+	assert_eq(design.current_frame, frame)
+	world.tick_count = 3
+	design.sync_player(player, world, events, 0.0)
+	assert_eq(design.current_anim, "idle")
+	assert_eq(design.current_dir, "down")
