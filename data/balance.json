@@ -147,6 +147,8 @@
     "hit": {
       "flash_duration_s": 0.16,
       "flash_tint": [3.0, 3.0, 3.0, 1.0],
+      "enemy_flash_duration_s": 0.12,
+      "enemy_flash_tint": [1.5, 1.5, 1.5, 1.0],
       "shake_duration_s": 0.22,
       "shake_amplitude_px": 5.0,
       "shake_frequency_hz": 24.0,

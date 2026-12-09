@@ -79,6 +79,8 @@ static func parse_color(val: Variant, default_val: Color) -> Color:
 
 
 func setup(p_entity: Entity, p_zone_view: ZoneView, p_registry: DataRegistry) -> void:
+	if flash != null:
+		flash.stop()
 	entity = p_entity
 	if entity != null:
 		entity_id = entity.id
@@ -89,6 +91,8 @@ func setup(p_entity: Entity, p_zone_view: ZoneView, p_registry: DataRegistry) ->
 	_build_sprite()
 	if flash == null:
 		flash = HitFlash.attach(self, sprite if sprite != null else self, registry)
+		flash.duration_s = maxf(HitFlash.balance_number(registry, "enemy_flash_duration_s"), 0.0)
+		flash.tint = HitFlash.balance_color(registry, "enemy_flash_tint", Color.WHITE)
 	sync(1.0)
 
 
@@ -154,6 +158,8 @@ func _load_balance_config() -> void:
 func sync(lerp_weight: float = 1.0) -> void:
 	if entity == null:
 		return
+	if entity.dead and flash != null:
+		flash.stop()
 
 	if zone_view != null:
 		var target_pos: Vector2 = zone_view.entity_to_world(entity.pos)
@@ -259,6 +265,8 @@ func notify_attack(dir: Vector2, p_seconds: float = 0.0) -> void:
 
 ## View-only: the entity took damage at sim tick p_tick.
 func notify_hurt(p_tick: int, p_tick_length: float) -> void:
+	if entity == null or entity.dead:
+		return
 	if flash != null:
 		flash.trigger()
 	if sprite != null:
