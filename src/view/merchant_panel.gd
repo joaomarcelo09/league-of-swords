@@ -48,6 +48,10 @@ var tool_commit: Callable
 var tool_error: String = ""
 var tool_label: Label = null
 var tool_button: Button = null
+var supply_commit: Callable
+var supply_error: String = ""
+var supply_label: Label = null
+var supply_button: Button = null
 var note_commit: Callable
 var note_error: String = ""
 var note_label: Label = null
@@ -122,6 +126,16 @@ func _init() -> void:
 	bat_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
 	bat_button.pressed.connect(_on_bat_pressed)
 	vbox.add_child(bat_button)
+
+	supply_label = Label.new()
+	supply_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	supply_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	vbox.add_child(supply_label)
+
+	supply_button = Button.new()
+	supply_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	supply_button.pressed.connect(_on_supply_pressed)
+	vbox.add_child(supply_button)
 
 	note_label = Label.new()
 	note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -213,6 +227,7 @@ func open_for(p_npc: Dictionary, p_inventory: Inventory, p_item_db: ItemDB, p_ch
 	bat_error = ""
 	ledger_error = ""
 	note_error = ""
+	supply_error = ""
 	tool_error = ""
 	herb_error = ""
 	marker_error = ""
@@ -248,6 +263,7 @@ func refresh() -> void:
 	_refresh_slime()
 	_refresh_bat()
 	_refresh_note()
+	_refresh_supply()
 	_refresh_ledger()
 	_refresh_tool()
 	_refresh_herb()
@@ -391,6 +407,63 @@ func _on_bat_pressed() -> void:
 		bat_error = "That did not work. Please try again."
 	else:
 		bat_error = ""
+		quest_changed.emit()
+	refresh()
+
+
+func _refresh_supply() -> void:
+	var is_tavi := merchant_id == "floor1_city_merchant"
+	var is_elowen := merchant_id == "floor1_apothecary"
+	supply_label.visible = is_tavi or is_elowen
+	supply_button.visible = false
+	if not supply_label.visible:
+		return
+	var state := str(quest_flags.get("q03_supply_request.state", "not_started"))
+	match state:
+		"not_started":
+			if is_elowen:
+				supply_label.text = "Delivery: Take my supply request to Tavi at her house for one Healing Draught. If you fall, retrieve it free from Tavi's Take list."
+				supply_button.text = "Accept supply delivery"
+				supply_button.visible = true
+				supply_button.disabled = false
+			else:
+				supply_label.visible = false
+		"active":
+			supply_label.text = "Active: Deliver Elowen's supply request to Tavi at her house for one Healing Draught. If you fall, retrieve it free from Tavi's Take list."
+			if is_tavi:
+				supply_button.text = "Deliver supply request"
+				supply_button.visible = true
+				supply_button.disabled = _supply_uid() == 0
+		"completed":
+			supply_label.text = "Completed: Elowen's supply request reached Tavi at her house. The reward was one Healing Draught."
+	if not supply_error.is_empty():
+		supply_label.text = supply_error
+
+
+func _supply_uid() -> int:
+	if inventory == null:
+		return 0
+	for uid: int in inventory.items_of(character_owner):
+		if inventory.def_id_of(uid) == "q03_supply_request":
+			return uid
+	return 0
+
+
+func _on_supply_pressed() -> void:
+	if inventory == null:
+		return
+	var state := str(quest_flags.get("q03_supply_request.state", "not_started"))
+	var action := ""
+	if merchant_id == "floor1_apothecary" and state == "not_started":
+		action = "accept"
+	elif merchant_id == "floor1_city_merchant" and state == "active":
+		action = "hand_in"
+	else:
+		return
+	if not supply_commit.is_valid() or not bool(supply_commit.call(action, character_owner)):
+		supply_error = "That did not work. Please try again."
+	else:
+		supply_error = ""
 		quest_changed.emit()
 	refresh()
 
