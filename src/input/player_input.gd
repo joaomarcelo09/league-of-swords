@@ -237,7 +237,11 @@ func handle_input(event: InputEvent, override_mouse_pos: Vector2 = Vector2.INF) 
 						get_viewport().set_input_as_handled()
 					return null
 				var notes_pos := Vector2(3.5, 1.5)
-				if world != null and not world.zone is ChunkedZone and world.zone.decor_at(Vector2i(3, 1)) == "cartographer_route_notes" and mouse_pos.distance_to(notes_pos) <= npc_pick_radius and player_pos.distance_to(notes_pos) <= world.npc_interact_range():
+				var notes_zone := world != null and not world.zone is ChunkedZone
+				var notes_available := notes_zone and world.zone.decor_at(Vector2i(3, 1)) == "cartographer_route_notes"
+				var notes_picked := notes_available and mouse_pos.distance_to(notes_pos) <= npc_pick_radius
+				var notes_in_range := notes_picked and player_pos.distance_to(notes_pos) <= world.npc_interact_range()
+				if notes_in_range:
 					is_holding_right = false
 					hold_timer = 0.0
 					held_destination = Vector2.INF
