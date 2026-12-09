@@ -303,6 +303,7 @@ func _init_game() -> void:
 	world = session.world
 	world.ruin_diamond_commit = _commit_merchant_quest
 	world.slime_defeat_commit = _commit_slime_quest
+	world.bat_defeat_commit = _commit_bat_quest
 	var player_speed: float = float(registry.get_balance("player.move_speed_tiles_per_s", 4.0))
 	var spawn_pos: Variant = zone.entry
 	var saved_pos: Variant = null
@@ -389,6 +390,7 @@ func _init_game() -> void:
 		m_panel.tool_commit = _commit_tool
 		m_panel.herb_commit = _commit_herb
 		m_panel.slime_commit = _commit_slime_quest
+		m_panel.bat_commit = _commit_bat_quest
 	if m_panel != null and not m_panel.item_taken.is_connected(_on_merchant_item_taken):
 		m_panel.item_taken.connect(_on_merchant_item_taken)
 	if m_panel != null and not m_panel.quest_changed.is_connected(_on_quest_changed):
@@ -713,6 +715,57 @@ func _commit_slime_quest(action: String, owner: String) -> bool:
 	return true
 
 
+func _commit_bat_quest(action: String, owner: String) -> bool:
+	if save_store == null or world_state == null or player == null or player.dead or character_state == null:
+		return false
+	if owner != "character:%d" % player.id or world_state.inventory != inventory:
+		return false
+	var snapshot := WorldState.from_dict(world_state.to_dict(), item_db)
+	if snapshot == null:
+		return false
+	var state := str(snapshot.flags.get("q13_bat.state", "not_started"))
+	var count: Variant = snapshot.flags.get("q13_bat.count", 0)
+	if not (count is int or (count is float and is_finite(count) and floor(count) == count)) or int(count) < 0 or int(count) > 3:
+		return false
+	match action:
+		"accept":
+			if state != "not_started" or int(count) != 0:
+				return false
+			snapshot.flags["q13_bat.state"] = "active"
+			snapshot.flags["q13_bat.count"] = 0
+		"defeat":
+			if state != "active" or int(count) >= 3:
+				return false
+			snapshot.flags["q13_bat.count"] = int(count) + 1
+		"hand_in":
+			if state != "active" or int(count) != 3 or item_db == null or not item_db.has_item("healing_draught"):
+				return false
+			var reward := item_db.get_item("healing_draught")
+			if str(reward.get("type", "")) != "consumable" or not ItemDB.validate_item(reward).is_empty():
+				return false
+			if snapshot.inventory.create("healing_draught", owner) < 0:
+				return false
+			snapshot.flags["q13_bat.state"] = "completed"
+		_:
+			return false
+	var live_inventory := snapshot.inventory.to_dict()
+	var persistent_owner := character_state.id if character_state.id.begins_with("character:") else "character:" + character_state.id
+	if owner != persistent_owner:
+		var equipped := snapshot.inventory.get_all_equipped(owner)
+		for uid: int in snapshot.inventory.items_of(owner):
+			if not snapshot.inventory.transfer(uid, persistent_owner):
+				return false
+		for slot: Variant in equipped.keys():
+			if not snapshot.inventory.equip(persistent_owner, int(equipped[slot])):
+				return false
+	if not bool(save_store.save_world(save_slot, snapshot).get("ok", false)):
+		return false
+	inventory.restore(live_inventory)
+	world_state.flags.clear()
+	world_state.flags.merge(snapshot.flags, true)
+	return true
+
+
 func _on_ledger_interact() -> void:
 	if player == null or not _commit_ledger("collect", "character:%d" % player.id):
 		if hud != null:
@@ -935,6 +988,8 @@ func _create_death_screen() -> void:
 
 
 func _on_event_emitted(ev: Dictionary) -> void:
+	if ev.get("type") == "bat_quest_save_failed" and hud != null:
+		hud.show_travel_message("Could not save bat progress. Please try again.")
 	if ev.get("type") == "slime_quest_save_failed" and hud != null:
 		hud.show_travel_message("Could not save slime progress. Please try again.")
 	if ev.get("type") == "death":
@@ -1090,6 +1145,7 @@ func _respawn_new_character() -> void:
 	world = session.world
 	world.ruin_diamond_commit = _commit_merchant_quest
 	world.slime_defeat_commit = _commit_slime_quest
+	world.bat_defeat_commit = _commit_bat_quest
 
 	var player_speed: float = float(registry.get_balance("player.move_speed_tiles_per_s", 4.0))
 	player = session.spawn_player(zone.entry, player_speed)
