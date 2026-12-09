@@ -81,6 +81,14 @@
     "stats": {},
     "effects": {}
   },
+  "q03_tavi_note": {
+    "id": "q03_tavi_note",
+    "name": "Tavi's Note",
+    "type": "quest",
+    "floor_tier": 1,
+    "stats": {},
+    "effects": {}
+  },
   "q03_ledger": {
     "id": "q03_ledger",
     "name": "Tavi's Ledger",
