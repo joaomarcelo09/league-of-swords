@@ -1,5 +1,5 @@
 {
-  "atlas": "res://assets/tiles/world_tiles.png",
+  "atlas": "res://assets/tiles/floor1_tiles.png",
   "tile_px": 32,
   "tiles": {
     "wall": [0, 0],
