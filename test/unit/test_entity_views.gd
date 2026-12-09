@@ -150,6 +150,52 @@ func test_telegraph_view_line_and_circle_shapes() -> void:
 	assert_true(circle_tele.is_queued_for_deletion())
 
 
+func test_telegraph_boundaries_follow_event_geometry_and_ticks() -> void:
+	var events: Array[Dictionary] = [
+		{"shape": "cone", "origin": Vector2(2, 3), "dir": Vector2.RIGHT, "range": 3.0, "angle_deg": 90.0},
+		{"shape": "line", "origin": Vector2(2, 3), "dir": Vector2.UP, "range": 3.0, "width": 2.0},
+		{"shape": "circle", "origin": Vector2(2, 3), "dir": Vector2(4, 0), "range": 3.0, "radius": 1.5},
+	]
+	for event: Dictionary in events:
+		event["tick"] = 10
+		event["duration_ticks"] = 4
+		var tele: TelegraphView = autofree(TelegraphView.new())
+		tele.setup(event, 32, _registry, 0.1)
+		assert_eq(tele.position, Vector2(64, 96))
+		if tele.shape_type == "cone":
+			var points: PackedVector2Array = tele.cone_points(tele.range_val * 32.0)
+			assert_eq(points[0], Vector2.ZERO)
+			assert_almost_eq(points[1].length(), 96.0, 0.001)
+			assert_almost_eq(points[1].angle(), -PI / 4.0, 0.001)
+			assert_almost_eq(points[points.size() - 1].angle(), PI / 4.0, 0.001)
+		elif tele.shape_type == "line":
+			var points: PackedVector2Array = tele.line_points(tele.range_val * 32.0)
+			assert_eq(points, PackedVector2Array([Vector2(-32, 0), Vector2(32, 0), Vector2(32, -96), Vector2(-32, -96)]))
+		else:
+			assert_eq(tele.get_circle_center_px(), Vector2(96, 0))
+			assert_eq(tele.circle_radius_px(), 48.0)
+		tele.sync_tick(12)
+		assert_eq(tele.progress, 0.5)
+		assert_false(tele.is_queued_for_deletion())
+		tele.sync_tick(14)
+		assert_eq(tele.progress, 1.0)
+		assert_true(tele.is_queued_for_deletion())
+
+
+func test_normal_telegraph_rendering_colors_keep_fill_translucent() -> void:
+	var tele: TelegraphView = autofree(TelegraphView.new())
+	var event: Dictionary = {"shape": "circle", "radius": 1.0}
+	tele.setup(event, 32, _registry)
+	assert_eq(tele.telegraph_color, TelegraphView.DEFAULT_TELEGRAPH_COLOR)
+	assert_eq(tele.telegraph_fill_color, TelegraphView.DEFAULT_TELEGRAPH_FILL_COLOR)
+	assert_eq(tele.telegraph_line_color, TelegraphView.DEFAULT_TELEGRAPH_LINE_COLOR)
+	assert_lt(tele.telegraph_color.a + tele.telegraph_fill_color.a, 0.5)
+	assert_gt(tele.telegraph_line_color.r, tele.telegraph_line_color.g * 2.0)
+	assert_gt(TelegraphView.TELEGRAPH_EDGE_COLOR.a, 0.9)
+	assert_lt(TelegraphView.TELEGRAPH_EDGE_COLOR.r, 0.2)
+	assert_gt(TelegraphView.TELEGRAPH_EDGE_WIDTH, tele.telegraph_line_width)
+
+
 func test_telegraph_follows_batched_simulation_ticks_through_activation() -> void:
 	var sim := WorldSim.new(_zone, _registry)
 	var layer := EntityLayer.new()
