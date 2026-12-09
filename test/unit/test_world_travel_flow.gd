@@ -166,6 +166,22 @@ func test_gate_travel_clears_the_old_move_command() -> void:
 	assert_eq(session.player.path.size(), 0, "the old path must be cleared")
 
 
+func test_gate_discards_queued_and_deferred_moves() -> void:
+	var session := _make_session(_make_map())
+	_place(session, TOWN_GATE_WORLD)
+	var player := session.player
+	session.world.submit_held_move(Commands.move_to(player.id, Vector2i(30, 5)))
+	session.world._deferred_moves[player.id] = Commands.move_to(player.id, Vector2i(30, 5))
+	var result := session.check_world_travel(player.id)
+	assert_true(result.get("ok", false), str(result))
+	var arrival := player.pos
+	session.world.step(session.world.tick_length)
+	assert_eq(player.pos, arrival)
+	assert_null(player.command)
+	assert_false(session.world._held_moves.has(player.id))
+	assert_false(session.world._deferred_moves.has(player.id))
+
+
 func test_arriving_on_the_return_gate_does_not_instantly_travel_back() -> void:
 	var map := _make_map()
 	var session := _make_session(map)
@@ -359,6 +375,29 @@ func test_successful_door_travel_discards_pending_swing() -> void:
 	assert_true(_find_event(session.world.drain_events(), "swing_strike").is_empty())
 
 
+func test_stale_door_command_cannot_control_the_replacement_player() -> void:
+	var session := _make_session(_make_map())
+	session.update_chunks(DOOR_WORLD)
+	_place(session, DOOR_WORLD)
+	var stale := Commands.move_to(session.player.id, DOOR_SPAWN + Vector2i.RIGHT)
+	var enter := session.check_world_travel(session.player.id)
+	assert_true(enter.get("ok", false), str(enter))
+	var arrival := session.player.pos
+	session.world.submit(stale)
+	session.world.step(session.world.tick_length)
+	assert_eq(session.player.pos, arrival)
+	session.world.submit(Commands.move_to(session.player.id, DOOR_SPAWN + Vector2i.RIGHT))
+	session.world.step(session.world.tick_length)
+	assert_ne(session.player.pos, arrival)
+	_place(session, DOOR_RETURN)
+	var leave := session.check_world_travel(session.player.id)
+	assert_true(leave.get("ok", false), str(leave))
+	var returned := session.player.pos
+	session.world.submit(stale)
+	session.world.step(session.world.tick_length)
+	assert_eq(session.player.pos, returned)
+
+
 func test_door_arrival_on_the_return_tile_does_not_leave_immediately() -> void:
 	var map := _make_map()
 	var session := _make_session(map)
@@ -424,7 +463,7 @@ func _check_door_inventory(change_id: bool) -> void:
 		var enter := session.check_world_travel(session.player.id)
 		assert_true(enter.get("ok", false), str(enter))
 		if crossing == 0:
-			assert_eq(session.player.id != old_id, change_id)
+			assert_ne(session.player.id, old_id)
 		_assert_door_inventory(session, expected)
 		_place(session, DOOR_RETURN)
 		var leave := session.check_world_travel(session.player.id)

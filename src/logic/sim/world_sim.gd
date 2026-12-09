@@ -325,6 +325,11 @@ func check_world_transition(entity_id: int) -> Dictionary:
 ## Teleports entity to the gate's destination world tile and streams chunks around it.
 func _travel_through_gate(entity: Entity, result: Dictionary) -> Dictionary:
 	_clear_swing(entity)
+	for cmd: Commands.Command in _command_queue.duplicate():
+		if cmd.entity_id == entity.id:
+			_command_queue.erase(cmd)
+	_held_moves.erase(entity.id)
+	_deferred_moves.erase(entity.id)
 	var to_world: Vector2i = result.get("to_world", entity.tile())
 	_travel_tiles[entity.id] = to_world
 	entity.command = null
