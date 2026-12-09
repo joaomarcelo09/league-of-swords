@@ -47,6 +47,9 @@ func setup(
 	world = p_world
 	zone_view = p_zone_view
 	registry = p_registry
+	is_holding_right = false
+	hold_timer = 0.0
+	held_destination = Vector2.INF
 
 	if attack_target_mode:
 		cancel_attack_mode()
