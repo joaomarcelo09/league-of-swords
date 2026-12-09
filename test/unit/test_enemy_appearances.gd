@@ -154,3 +154,41 @@ func _has_art(frame: Image) -> bool:
 		if data[i] > 0:
 			return true
 	return false
+
+func test_guardian_uses_original_complete_directional_art() -> void:
+	var enemy: Dictionary = _enemies.get("ruin_guardian", {})
+	assert_eq(str(enemy.get("appearance", "")), "ruin_guardian")
+	assert_eq(str(enemy.get("layout", "")), "ruin_guardian")
+	assert_almost_eq(float(enemy.get("view_scale", 0.0)), 1.25, 0.001)
+	var appearance := CharacterAppearance.get_appearance(_appearances, "ruin_guardian")
+	var layers: Dictionary = appearance.get("layers", {})
+	assert_eq(layers.size(), 1)
+	assert_eq(str(layers.get("body", "")), SHEET_DIR + "ruin_guardian/body.png")
+	var layout := CharacterAppearance.load_json(EntityView.layout_path_for("ruin_guardian"))
+	assert_eq(CharacterAppearance.frame_size(layout), Vector2i(96, 96))
+	var images: Dictionary = CharacterAppearance.build_images(appearance, layout).get("layers", {})
+	var sheet: Image = images.get("body", null)
+	assert_not_null(sheet)
+	if sheet == null:
+		return
+	var animations: Dictionary = layout.get("animations", {})
+	for anim: String in ["idle", "walk", "slash", "hurt", "death"]:
+		var info: Dictionary = animations.get(anim, {})
+		var rows: Dictionary = info.get("rows", {})
+		assert_gt(int(info.get("frame_count", 0)), 0, anim)
+		for direction: String in ["up", "left", "down", "right"]:
+			assert_true(rows.has(direction), "%s %s row" % [anim, direction])
+			if not rows.has(direction):
+				continue
+			for frame_index: int in range(int(info.get("frame_count", 0))):
+				var rect := Rect2i(frame_index * 96, int(rows[direction]) * 96, 96, 96)
+				assert_lte(rect.end.x, sheet.get_width())
+				assert_lte(rect.end.y, sheet.get_height())
+				if rect.end.x > sheet.get_width() or rect.end.y > sheet.get_height():
+					continue
+				var frame := sheet.get_region(rect)
+				assert_true(_has_art(frame), "%s %s %d has art" % [anim, direction, frame_index])
+				assert_false(_has_art(frame.get_region(Rect2i(0, 0, 96, 1))), "top edge clear")
+				assert_false(_has_art(frame.get_region(Rect2i(0, 95, 96, 1))), "bottom edge clear")
+				assert_false(_has_art(frame.get_region(Rect2i(0, 0, 1, 96))), "left edge clear")
+				assert_false(_has_art(frame.get_region(Rect2i(95, 0, 1, 96))), "right edge clear")

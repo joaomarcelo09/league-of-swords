@@ -259,3 +259,21 @@ func test_dead_hexagon_view_frees_immediately() -> void:
 	layer.sync()
 	assert_false(layer.has_entity_view(enemy.id))
 	assert_true(view.is_queued_for_deletion())
+
+
+func test_comparison_includes_guardian_and_both_boss_phases_at_both_scales() -> void:
+	var scene = load("res://scenes/debug/enemy_sprites.tscn").instantiate()
+	add_child_autofree(scene)
+	assert_eq(scene.ENEMY_IDS.count("ruin_guardian"), 1)
+	assert_eq(scene.ENEMY_IDS.count("thornback_warden"), 2)
+	assert_eq(scene.ROW_WEAPON_LAYERS[scene.ROW_WEAPON_LAYERS.size() - 1], "weapon_phase2")
+	assert_gt(scene._comparison_sprites.size(), 0)
+	scene.set_gameplay_scale(false)
+	for sprite: LayeredSprite in scene._comparison_sprites:
+		assert_eq(sprite.scale, Vector2.ONE)
+	scene.set_gameplay_scale(true)
+	for i: int in scene._comparison_sprites.size():
+		var expected: float = scene._comparison_scales[i]
+		assert_eq(scene._comparison_sprites[i].scale, Vector2(expected, expected))
+	assert_true(scene._comparison_scales.has(1.25))
+	assert_true(scene._comparison_scales.has(1.5))

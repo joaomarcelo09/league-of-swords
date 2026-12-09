@@ -113,8 +113,8 @@
   "ruin_guardian": {
     "name": "Ruin Guardian",
     "view_scale": 1.25,
-    "appearance": "thornback_warden",
-    "layout": "thornback_warden",
+    "appearance": "ruin_guardian",
+    "layout": "ruin_guardian",
     "max_hp": 320.0,
     "atk": 8.0,
     "defense": 4.0,

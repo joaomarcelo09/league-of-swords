@@ -23,6 +23,11 @@
       "body": "res://assets/characters/cinder_bat/body.png"
     }
   },
+  "ruin_guardian": {
+    "layers": {
+      "body": "res://assets/characters/ruin_guardian/body.png"
+    }
+  },
   "thornback_warden": {
     "layers": {
       "body": "res://assets/characters/thornback_warden/body.png",
