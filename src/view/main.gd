@@ -699,9 +699,21 @@ func _commit_skill(action: String, slot: String, skill_id: String) -> String:
 			if not owner.is_empty() and owner != candidate.id:
 				return "Guarding Cut was already claimed in this world."
 			if owner.is_empty():
+				if inventory == null or world_state.inventory != inventory:
+					return "Could not prepare world save."
 				var snapshot := WorldState.from_dict(world_state.to_dict(), item_db)
 				if snapshot == null:
 					return "Could not prepare world save."
+				var entity_owner := "character:%d" % player.id
+				var persistent_owner := candidate.id if candidate.id.begins_with("character:") else "character:" + candidate.id
+				if entity_owner != persistent_owner:
+					var equipped := snapshot.inventory.get_all_equipped(entity_owner)
+					for uid: int in snapshot.inventory.items_of(entity_owner):
+						if not snapshot.inventory.transfer(uid, persistent_owner):
+							return "Could not prepare world save."
+					for equipment_slot: Variant in equipped.keys():
+						if not snapshot.inventory.equip(persistent_owner, int(equipped[equipment_slot])):
+							return "Could not prepare world save."
 				snapshot.flags["i02_guarding_cut.owner"] = candidate.id
 				var world_result := save_store.save_world(save_slot, snapshot)
 				if not world_result.get("ok", false):

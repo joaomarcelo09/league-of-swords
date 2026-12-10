@@ -7,6 +7,11 @@ class FailingStore extends SaveStore:
 		return {"ok": false, "error": "injected failure"}
 
 
+class FailingWorldStore extends SaveStore:
+	func save_world(_slot: String, _world: WorldState) -> Dictionary:
+		return {"ok": false, "error": "injected failure"}
+
+
 func _view() -> MainView:
 	var view := MainView.new()
 	autofree(view)
@@ -142,6 +147,7 @@ func _guarding_world(view: MainView) -> void:
 	view.item_db = view.session.item_db
 	view.world_state = WorldState.new()
 	view.world_state.inventory = view.session.inventory
+	view.inventory = view.world_state.inventory
 	view.world.quest_flags = view.world_state.flags
 
 
@@ -168,13 +174,76 @@ func test_guarding_cut_unlock_select_save_and_world_claim() -> void:
 func test_guarding_cut_failed_character_save_can_retry_reserved_claim() -> void:
 	var view := _view()
 	_guarding_world(view)
+	view.save_slot = "guarding_partial"
+	var owner := "character:%d" % view.player.id
+	var sword := view.inventory.create("iron_sword", owner)
+	assert_true(view.inventory.equip(owner, sword))
 	view.save_store = FailingStore.new(TEST_ROOT, view.item_db)
 	assert_ne(view._commit_skill("unlock", "", "guarding_cut"), "")
 	assert_false(view.character_state.unlocked_skills.has("guarding_cut"))
 	assert_eq(view.world_state.flags.get("i02_guarding_cut.owner"), "hero")
+	assert_eq(view.inventory.owner_of(sword), owner)
+	assert_eq(view.inventory.get_equipped(owner, "weapon"), sword)
 	view.save_store = SaveStore.new(TEST_ROOT, view.item_db)
+	var loaded_world: WorldState = view.save_store.load_world(view.save_slot, view.item_db).get("value")
+	assert_eq(loaded_world.flags.get("i02_guarding_cut.owner"), "hero")
+	assert_eq(loaded_world.inventory.items_of("character:hero"), [sword])
+	assert_eq(loaded_world.inventory.get_equipped("character:hero", "weapon"), sword)
+	view.world_state = loaded_world
+	view.inventory = loaded_world.inventory
+	view._sync_items_to_entity()
+	view.character_state.id = "other"
+	assert_ne(view._commit_skill("unlock", "", "guarding_cut"), "")
+	view.character_state.id = "hero"
 	assert_eq(view._commit_skill("unlock", "", "guarding_cut"), "")
 	assert_has(view.character_state.unlocked_skills, "guarding_cut")
+	var loaded_character: CharacterState = view.save_store.load_character(view.save_slot, "hero").get("value")
+	assert_has(loaded_character.unlocked_skills, "guarding_cut")
+	assert_eq(view.inventory.items_of(owner), [sword])
+	assert_eq(view.inventory.get_equipped(owner, "weapon"), sword)
+	assert_ne(view._commit_skill("unlock", "", "guarding_cut"), "")
+
+
+func test_guarding_cut_claim_preserves_inventory_and_equipment_on_reload() -> void:
+	var view := _view()
+	_guarding_world(view)
+	view.save_slot = "guarding_items"
+	var owner := "character:%d" % view.player.id
+	var sword := view.inventory.create("iron_sword", owner)
+	var armor := view.inventory.create("reinforced_vest", owner)
+	var potion := view.inventory.create("healing_draught", owner)
+	var merchant_item := view.inventory.create("iron_sword", "merchant:test")
+	assert_true(view.inventory.equip(owner, sword))
+	assert_true(view.inventory.equip(owner, armor))
+	var live_before := view.inventory.to_dict()
+	assert_eq(view._commit_skill("unlock", "", "guarding_cut"), "")
+	assert_eq(view.inventory.to_dict(), live_before)
+	var loaded: WorldState = view.save_store.load_world(view.save_slot, view.item_db).get("value")
+	assert_eq(loaded.inventory.items_of("character:hero"), [sword, armor, potion])
+	assert_eq(loaded.inventory.items_of(owner), [])
+	assert_eq(loaded.inventory.get_equipped("character:hero", "weapon"), sword)
+	assert_eq(loaded.inventory.get_equipped("character:hero", "armor"), armor)
+	assert_eq(loaded.inventory.owner_of(merchant_item), "merchant:test")
+	view.world_state = loaded
+	view.inventory = loaded.inventory
+	view._sync_items_to_entity()
+	assert_eq(view.inventory.items_of(owner), [sword, armor, potion])
+	assert_eq(view.inventory.get_equipped(owner, "weapon"), sword)
+	assert_eq(view.inventory.get_equipped(owner, "armor"), armor)
+
+
+func test_guarding_cut_failed_world_save_preserves_live_inventory() -> void:
+	var view := _view()
+	_guarding_world(view)
+	var owner := "character:%d" % view.player.id
+	var sword := view.inventory.create("iron_sword", owner)
+	assert_true(view.inventory.equip(owner, sword))
+	var live_before := view.inventory.to_dict()
+	view.save_store = FailingWorldStore.new(TEST_ROOT, view.item_db)
+	assert_ne(view._commit_skill("unlock", "", "guarding_cut"), "")
+	assert_eq(view.inventory.to_dict(), live_before)
+	assert_false(view.world_state.flags.has("i02_guarding_cut.owner"))
+	assert_false(view.character_state.unlocked_skills.has("guarding_cut"))
 
 
 func test_guarding_cut_geometry_damage_buff_and_cooldown() -> void:
