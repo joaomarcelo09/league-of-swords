@@ -319,6 +319,8 @@ var cast_fail_labels: Dictionary = {} # reason -> short text (view.hud_cast_fail
 var inventory_panel: PanelContainer = null
 var inventory_items_vbox: VBoxContainer = null
 var inventory_empty_label: Label = null
+var inventory_comparison: Label = null
+var selected_inventory_uid: int = 0
 
 var boss_bar: BossBar = null
 var floor_cleared_panel: FloorClearedPanel = null
@@ -583,6 +585,12 @@ func _build_inventory_panel() -> void:
 	scroll.add_child(inventory_items_vbox)
 	vbox.add_child(scroll)
 
+	inventory_comparison = Label.new()
+	inventory_comparison.name = "EquipmentComparison"
+	inventory_comparison.add_theme_font_size_override("font_size", 11)
+	inventory_comparison.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(inventory_comparison)
+
 	inventory_empty_label = Label.new()
 	inventory_empty_label.name = "EmptyLabel"
 	inventory_empty_label.text = "(empty)"
@@ -748,6 +756,8 @@ func _advance_travel_message(delta: float) -> void:
 
 
 func update_view() -> void:
+	if is_inventory_open():
+		_update_inventory_comparison()
 	_update_hp_bar()
 	_update_xp_bar()
 	_update_skill_slots()
@@ -1054,6 +1064,7 @@ func refresh_inventory() -> void:
 
 	var char_owner := "character:%d" % player.id
 	var item_uids := inventory.items_of(char_owner)
+	_update_inventory_comparison()
 
 	if item_uids.is_empty():
 		inventory_empty_label = Label.new()
@@ -1090,6 +1101,8 @@ func refresh_inventory() -> void:
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.custom_minimum_size = Vector2(0.0, 26.0)
 		btn.add_theme_font_size_override("font_size", 11)
+		btn.mouse_entered.connect(func() -> void: _select_inventory_item(uid))
+		btn.focus_entered.connect(func() -> void: _select_inventory_item(uid))
 		btn.pressed.connect(func() -> void: _on_inventory_item_activated(uid))
 		inventory_items_vbox.add_child(btn)
 
@@ -1097,6 +1110,7 @@ func refresh_inventory() -> void:
 func _on_inventory_item_activated(uid: int) -> void:
 	if inventory == null or item_db == null or player == null:
 		return
+	_select_inventory_item(uid)
 	var item := item_db.get_item(inventory.def_id_of(uid))
 	var effective := world.effective_stats(player) if world != null else null
 	var max_hp := effective.max_hp if effective != null else 0.0
@@ -1107,6 +1121,47 @@ func _on_inventory_item_activated(uid: int) -> void:
 		PlayerInput.activate_inventory_item(inventory, item_db, uid, player, max_hp)
 	refresh_inventory()
 	update_view()
+
+
+func _select_inventory_item(uid: int) -> void:
+	selected_inventory_uid = uid
+	_update_inventory_comparison()
+
+
+func _update_inventory_comparison() -> void:
+	if inventory_comparison == null:
+		return
+	inventory_comparison.text = ""
+	if inventory == null or item_db == null or player == null or player.stats == null:
+		return
+	var owner := "character:%d" % player.id
+	if not inventory.items_of(owner).has(selected_inventory_uid):
+		return
+	var item := item_db.get_item(inventory.def_id_of(selected_inventory_uid))
+	var slot := str(item.get("type", ""))
+	if slot not in ["weapon", "armor"]:
+		return
+	var equipped_uid := inventory.get_equipped(owner, slot)
+	var equipped := item_db.get_item(inventory.def_id_of(equipped_uid)) if equipped_uid > 0 else {}
+	var selected_stats: Dictionary = item.get("stats", {})
+	var equipped_stats: Dictionary = equipped.get("stats", {})
+	var comparison := "Equipped: %s" % str(equipped.get("name", "empty slot"))
+	if slot == "weapon":
+		var base_damage := player.stats.weapon_damage
+		comparison += "\nWeapon damage: %s (%s)" % [_comparison_number(float(selected_stats.get("weapon_damage", base_damage))), _comparison_delta(float(selected_stats.get("weapon_damage", base_damage)) - float(equipped_stats.get("weapon_damage", base_damage)))]
+		comparison += "\nATK bonus: %s (%s)" % [_comparison_number(float(selected_stats.get("atk", 0.0))), _comparison_delta(float(selected_stats.get("atk", 0.0)) - float(equipped_stats.get("atk", 0.0)))]
+	else:
+		comparison += "\nDefense bonus: %s (%s)" % [_comparison_number(float(selected_stats.get("defense", 0.0))), _comparison_delta(float(selected_stats.get("defense", 0.0)) - float(equipped_stats.get("defense", 0.0)))]
+		comparison += "\nMax HP bonus: %s (%s)" % [_comparison_number(float(selected_stats.get("max_hp", 0.0))), _comparison_delta(float(selected_stats.get("max_hp", 0.0)) - float(equipped_stats.get("max_hp", 0.0)))]
+	inventory_comparison.text = comparison
+
+
+static func _comparison_number(value: float) -> String:
+	return str(value)
+
+
+static func _comparison_delta(value: float) -> String:
+	return ("+" if value >= 0.0 else "") + _comparison_number(value)
 
 
 # --- Getters for Testing ---
