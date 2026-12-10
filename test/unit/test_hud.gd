@@ -615,6 +615,55 @@ func test_inventory_buttons_refresh_and_reopen() -> void:
 	assert_eq((hud.inventory_items_vbox.get_child(0) as Button).text, "Iron Sword")
 
 
+func test_equipment_comparison_tracks_selection_and_equipment() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	player.stats.weapon_damage = 3.0
+	var owner := "character:%d" % player.id
+	var sword := _inventory.create("iron_sword", owner)
+	var ruin := _inventory.create("ruin_sword", owner)
+	var vest := _inventory.create("reinforced_vest", owner)
+	var plate := _inventory.create("iron_plate", owner)
+	var potion := _inventory.create("healing_draught", owner)
+	var quest := _inventory.create("q03_marker", owner)
+	var foreign := _inventory.create("iron_sword", "character:999")
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry)
+	hud.open_inventory()
+	var button := hud.inventory_items_vbox.get_node("ItemBtn_%d" % sword) as Button
+	button.mouse_entered.emit()
+	assert_string_contains(hud.inventory_comparison.text, "Equipped: empty slot")
+	assert_string_contains(hud.inventory_comparison.text, "Weapon damage: 8.0 (+5.0)")
+	assert_eq(_inventory.get_equipped(owner, "weapon"), 0)
+	button.pressed.emit()
+	assert_string_contains(hud.inventory_comparison.text, "Weapon damage: 8.0 (+0.0)")
+	button = hud.inventory_items_vbox.get_node("ItemBtn_%d" % ruin) as Button
+	button.focus_entered.emit()
+	assert_string_contains(hud.inventory_comparison.text, "Weapon damage: 3.0 (-5.0)")
+	assert_string_contains(hud.inventory_comparison.text, "ATK bonus: 5.0 (+5.0)")
+	button.pressed.emit()
+	assert_string_contains(hud.inventory_comparison.text, "Equipped: Ruin Sword")
+	assert_string_contains(hud.inventory_comparison.text, "ATK bonus: 5.0 (+0.0)")
+	button = hud.inventory_items_vbox.get_node("ItemBtn_%d" % sword) as Button
+	button.mouse_entered.emit()
+	assert_string_contains(hud.inventory_comparison.text, "ATK bonus: 0.0 (-5.0)")
+	_inventory.equip(owner, plate)
+	button = hud.inventory_items_vbox.get_node("ItemBtn_%d" % vest) as Button
+	button.mouse_entered.emit()
+	assert_string_contains(hud.inventory_comparison.text, "Defense bonus: 2.0 (-4.0)")
+	assert_string_contains(hud.inventory_comparison.text, "Max HP bonus: 15.0 (+15.0)")
+	_inventory.unequip(owner, "armor")
+	hud.update_view()
+	assert_string_contains(hud.inventory_comparison.text, "Equipped: empty slot")
+	assert_string_contains(hud.inventory_comparison.text, "Defense bonus: 2.0 (+2.0)")
+	for uid: int in [potion, quest, foreign]:
+		hud._select_inventory_item(uid)
+		assert_eq(hud.inventory_comparison.text, "")
+	assert_eq(_inventory.owner_of(sword), owner)
+	assert_eq(_inventory.owner_of(foreign), "character:999")
+
+
 func test_activation_rejects_missing_and_foreign_items() -> void:
 	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
 	var player := session.spawn_player()
