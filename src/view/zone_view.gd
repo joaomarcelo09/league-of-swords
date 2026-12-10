@@ -31,6 +31,8 @@ const ROUTE_NOTES_SOURCE_ID: int = 12
 const ROUTE_NOTES_TEXTURE_PATH: String = "res://assets/tiles/route_notes.svg"
 const RUIN_WAYFINDING_SOURCE_ID: int = 14
 const RUIN_WAYFINDING_TEXTURE_PATH: String = "res://assets/tiles/ruin_wayfinding.svg"
+const EASTERN_BEACON_SOURCE_ID: int = 15
+const EASTERN_BEACON_TEXTURE_PATH: String = "res://assets/tiles/eastern_beacon.svg"
 const ROAD_EDGE_DIRECTIONS: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const RUIN_LAYER_NAMES := ["Foundation", "Shadow", "Stairs", "Walls", "Pillars", "Decoration"]
 
@@ -139,6 +141,9 @@ func build(zone: Zone, neighbor_type: Callable = Callable()) -> void:
 				decor_layer.set_cell(t, RUIN_WAYFINDING_SOURCE_ID, Vector2i(direction, 0))
 				if decor_id == "eastern_fork":
 					_build_fork_label(t)
+				continue
+			if decor_id == "eastern_beacon":
+				decor_layer.set_cell(t, EASTERN_BEACON_SOURCE_ID, Vector2i.ZERO)
 				continue
 			if decor_id == "watchkeeper_notice":
 				decor_layer.set_cell(t, SAFETY_NOTICE_SOURCE_ID, Vector2i.ZERO)
@@ -398,6 +403,11 @@ func _ensure_tileset() -> void:
 	for x in range(3):
 		wayfinding_source.create_tile(Vector2i(x, 0))
 	ts.add_source(wayfinding_source, RUIN_WAYFINDING_SOURCE_ID)
+	var beacon_source := TileSetAtlasSource.new()
+	beacon_source.texture = load(EASTERN_BEACON_TEXTURE_PATH) as Texture2D
+	beacon_source.texture_region_size = Vector2i(32, 32)
+	beacon_source.create_tile(Vector2i.ZERO)
+	ts.add_source(beacon_source, EASTERN_BEACON_SOURCE_ID)
 	tile_set = ts
 
 
