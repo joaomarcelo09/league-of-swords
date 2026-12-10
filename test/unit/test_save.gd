@@ -863,7 +863,7 @@ func test_character_hp_round_trip_and_legacy_default() -> void:
 	var legacy := character.to_dict()
 	legacy.erase("hp")
 	assert_eq(CharacterState.from_dict(legacy).hp, 100.0)
-	for invalid in [-1.0, 101.0, "bad"]:
+	for invalid in [-1.0, INF, -INF, NAN, "bad", true]:
 		var malformed := character.to_dict()
 		malformed["hp"] = invalid
 		var errors: Array = []
