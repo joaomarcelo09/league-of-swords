@@ -460,3 +460,104 @@ func test_ruin_cache_and_approach_reach_the_entrance() -> void:
 		assert_true(field.is_walkable(tile))
 		assert_false(field.find_path(outside, tile).is_empty())
 		assert_false(field.find_path(tile, entrance).is_empty())
+
+
+func test_clearing_preserves_collision_and_draws_activity_approaches() -> void:
+	var zone := _load_room("chunk_x7_y2")
+	var baseline := Zone.load_files("res://test/fixtures/ruin_clearing_baseline/chunk_x7_y2.map", DIR + "/chunk_x7_y2.json")
+	assert_true(zone.is_valid(), str(zone.errors))
+	assert_true(baseline.is_valid(), str(baseline.errors))
+	var view: ZoneView = autofree(ZoneView.new())
+	view.build(zone)
+	var objects: Array[Vector2i] = [Vector2i(12, 18), Vector2i(19, 18), Vector2i(20, 16)]
+	for y: int in range(32):
+		for x: int in range(32):
+			var tile := Vector2i(x, y)
+			var route := ((x >= 11 and x <= 20 and y in [19, 20]) or (x in [11, 12] and y >= 16 and y <= 20) or (x in [18, 19] and y >= 15 and y <= 20)) and tile not in objects
+			assert_eq(zone.is_walkable(tile), baseline.is_walkable(tile), str(tile))
+			assert_eq(zone.is_safe(tile), baseline.is_safe(tile), str(tile))
+			if route:
+				assert_eq(zone.tile_type(tile), "path", str(tile))
+				assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str(tile))
+			else:
+				assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str(tile))
+				assert_eq(zone.decor_at(tile), baseline.decor_at(tile), str(tile))
+	for tile: Vector2i in objects:
+		assert_true(zone.is_walkable(tile), str(tile))
+		assert_false(zone.find_path(zone.entry, tile).is_empty(), str(tile))
+		assert_false(zone.find_path(tile, zone.entry).is_empty(), str(tile))
+	for area: Dictionary in zone.spawn_areas:
+		for spawn: Array in area["tiles"]:
+			var tile := Vector2i(int(spawn[0]), int(spawn[1]))
+			assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str(tile))
+			assert_true(zone.is_walkable(tile), str(tile))
+			assert_false(zone.is_safe(tile), str(tile))
+			assert_false(zone.find_path(zone.entry, tile).is_empty(), str(tile))
+
+
+func test_clearing_seam_activity_routes_and_spawn_exclusion() -> void:
+	var segments: Array[Array] = [
+		[Vector2i(218, 64), Vector2i(229, 64)],
+		[Vector2i(229, 64), Vector2i(229, 79)],
+		[Vector2i(229, 79), Vector2i(236, 82)],
+		[Vector2i(236, 82), Vector2i(243, 82)],
+		[Vector2i(243, 82), Vector2i(244, 80)],
+		[Vector2i(244, 80), Vector2i(239, 80)],
+		[Vector2i(239, 80), Vector2i(239, 78)],
+	]
+	for segment: Array in segments:
+		chunked.update(segment[0])
+		var field := ChunkedZone.new(chunked)
+		assert_false(field.find_path(segment[0], segment[1]).is_empty(), str(segment))
+		assert_false(field.find_path(segment[1], segment[0]).is_empty(), str(segment))
+	chunked.update(Vector2i(239, 80))
+	var field_sim := WorldSim.new(ChunkedZone.new(chunked), registry, Inventory.new(db), db, RandomNumberGenerator.new(), "floor1")
+	var field_player := field_sim.spawn("player", Vector2i(239, 80), 4.0)
+	var zone := chunked.zone_for(CHUNK)
+	for area: Dictionary in zone.spawn_areas:
+		for spawn: Array in area["tiles"]:
+			var tile := chunked.map.chunk_to_world(CHUNK, Vector2i(int(spawn[0]), int(spawn[1])))
+			field_player.pos = WorldSim.tile_center(tile)
+			assert_false(field_sim._area_tile_available(tile, float(area["player_exclusion_tiles"])))
+	for tile: Vector2i in [Vector2i(11, 19), Vector2i(18, 20), Vector2i(12, 18), Vector2i(19, 18), Vector2i(20, 16)]:
+		var character := CharacterState.new()
+		character.id = "player"
+		character.stats = Stats.new(100.0, 1.0, 1.0, 1.0, 1.0, 1.0)
+		character.chunk = CHUNK
+		character.position = [float(tile.x) + 0.25, float(tile.y) + 0.75]
+		character = CharacterState.from_dict(character.to_dict())
+		assert_eq(ChunkResume.resume(chunked.map, chunked.loader, character).get("world_pos"), Vector2(chunked.map.chunk_to_world(CHUNK, tile)) + Vector2(0.25, 0.75))
+
+
+func test_clearing_visit_and_guardian_return() -> void:
+	var session := GameSession.new(ChunkedZone.new(chunked), registry, Inventory.new(db), db)
+	session.zone_loader = Callable(self, "_load_room")
+	session.spawn_player(Vector2i(229, 79))
+	var targets: Array[Vector2i] = [Vector2i(236, 82), Vector2i(243, 82), Vector2i(244, 80), Vector2i(239, 80)]
+	for target: Vector2i in targets:
+		session.world.submit(Commands.move_to(session.player.id, target))
+		for tick in range(1200):
+			session.step(session.world.tick_length)
+			if session.player.tile() == target:
+				break
+		assert_eq(session.player.tile(), target, str(target))
+	session.world.submit(Commands.move_to(session.player.id, Vector2i(239, 78)))
+	for tick in range(120):
+		session.step(session.world.tick_length)
+		if session.zone_id == "guardian_room":
+			break
+	assert_true(session.take_travel().get("ok", false))
+	assert_eq(session.zone_id, "guardian_room")
+	session.world.submit(Commands.move_to(session.player.id, Vector2i(10, 14)))
+	for tick in range(120):
+		session.step(session.world.tick_length)
+		if session.in_chunked_world():
+			break
+	assert_true(session.take_travel().get("ok", false))
+	assert_eq(session.player.tile(), Vector2i(239, 80))
+	session.world.submit(Commands.move_to(session.player.id, Vector2i(229, 79)))
+	for tick in range(1200):
+		session.step(session.world.tick_length)
+		if session.player.tile() == Vector2i(229, 79):
+			break
+	assert_eq(session.player.tile(), Vector2i(229, 79))
