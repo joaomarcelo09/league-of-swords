@@ -10,14 +10,15 @@ const ICONS_TABLE: String = "icons"
 const SKILLS_TABLE: String = "skills"
 
 
-## Skill id in `slot_key`: the player's equipped skill when known, else the first skill
-## (sorted by id) whose data `slot` matches (e.g. "E" -> shadow_step).
 static func skill_id_for_slot(registry: DataRegistry, slot_key: String, player_skills: Dictionary = {}) -> String:
 	var equipped := str(player_skills.get(slot_key, ""))
 	if not equipped.is_empty():
 		return equipped
 	if registry == null:
 		return ""
+	var default_skill := str(CharacterState.DEFAULT_SKILLS.get(slot_key, ""))
+	if not default_skill.is_empty() and registry.has_entry(SKILLS_TABLE, default_skill):
+		return default_skill
 	for s_id: String in registry.ids(SKILLS_TABLE):
 		if str(registry.get_entry(SKILLS_TABLE, s_id).get("slot", "")) == slot_key:
 			return s_id
