@@ -432,7 +432,7 @@ func _on_outfit_pressed(action: String) -> void:
 
 
 func _refresh_skills() -> void:
-	var available := merchant_id in ["floor1_watchkeeper", "floor1_smith", "floor1_cartographer"] and skill_state.is_valid() and skill_commit.is_valid()
+	var available := merchant_id in ["floor1_watchkeeper", "floor1_smith", "floor1_cartographer", "floor1_city_merchant"] and skill_state.is_valid() and skill_commit.is_valid()
 	skill_box.visible = available
 	if not available:
 		return
@@ -448,6 +448,9 @@ func _refresh_skills() -> void:
 	elif offered == "close_arc":
 		description = "Close Arc: short 1.7 tile reach, broad 140 degree cone, 80% damage, cooldown 4s."
 		offered_name = "Close Arc"
+	elif offered == "turning_blade":
+		description = "Turning Blade: circle centered on you, 1.5 tile radius, 90% damage, cast 0.35s, cooldown 7s."
+		offered_name = "Turning Blade"
 	skill_label.text = description + ("\nQ: %s  W: %s  R: %s" % [str(loadout.get("Q", "")), str(loadout.get("W", "")), str(loadout.get("R", ""))])
 	if not skill_error.is_empty():
 		skill_label.text += "\n" + skill_error
@@ -455,7 +458,7 @@ func _refresh_skills() -> void:
 	skill_unlock.disabled = unlocked.has(offered)
 	var selected := skill_choice.get_selected_id()
 	skill_choice.clear()
-	var names := {"ember_lance": "Ember Lance", "crescent_sweep": "Crescent Sweep", "mending_gale": "Mending Gale", "piercing_point": "Piercing Point", "measured_thrust": "Measured Thrust", "close_arc": "Close Arc"}
+	var names := {"ember_lance": "Ember Lance", "crescent_sweep": "Crescent Sweep", "mending_gale": "Mending Gale", "piercing_point": "Piercing Point", "measured_thrust": "Measured Thrust", "close_arc": "Close Arc", "turning_blade": "Turning Blade"}
 	for skill: String in unlocked:
 		if names.has(skill):
 			skill_choice.add_item(names[skill])
@@ -465,6 +468,8 @@ func _refresh_skills() -> void:
 
 
 func _offered_skill() -> String:
+	if merchant_id == "floor1_city_merchant":
+		return "turning_blade"
 	if merchant_id == "floor1_cartographer":
 		return "measured_thrust"
 	if merchant_id == "floor1_smith":

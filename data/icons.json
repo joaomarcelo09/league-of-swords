@@ -61,5 +61,14 @@
       0.85,
       1.0
     ]
+  },
+  "icon_turning_blade": {
+    "path": "res://assets/ui/icons/icon_turning_blade.png",
+    "color": [
+      0.8,
+      0.9,
+      1.0,
+      1.0
+    ]
   }
 }
