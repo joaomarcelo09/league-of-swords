@@ -27,7 +27,8 @@ func test_circuit_preserves_collision_art_entries_and_spawns() -> void:
 				var world_tile := cell * 32 + tile
 				assert_eq(zone.is_walkable(tile), baseline.is_walkable(tile), str(world_tile))
 				assert_eq(zone.is_safe(tile), baseline.is_safe(tile), str(world_tile))
-				if _on_circuit(world_tile):
+				var clearing := cell == Vector2i(7, 2) and ((x >= 11 and x <= 20 and y in [19, 20]) or (x in [11, 12] and y >= 16 and y <= 20) or (x in [18, 19] and y >= 15 and y <= 20)) and tile not in [Vector2i(12, 18), Vector2i(19, 18), Vector2i(20, 16)]
+				if _on_circuit(world_tile) or clearing:
 					assert_eq(zone.tile_type(tile), "path", str(world_tile))
 					assert_false(zone.is_safe(tile), str(world_tile))
 					assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str(world_tile))

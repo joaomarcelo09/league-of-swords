@@ -13,6 +13,12 @@ func _on_eastern_circuit(tile: Vector2i) -> bool:
 	return (tile.x >= 232 and tile.x <= 265 and tile.y in [70, 71, 90, 91]) or (tile.x in [232, 233, 264, 265] and tile.y >= 70 and tile.y <= 91)
 
 
+func _on_ruin_clearing(tile: Vector2i) -> bool:
+	if tile in [Vector2i(12, 18), Vector2i(19, 18), Vector2i(20, 16)]:
+		return false
+	return (tile.x >= 11 and tile.x <= 20 and tile.y in [19, 20]) or (tile.x in [11, 12] and tile.y >= 16 and tile.y <= 20) or (tile.x in [18, 19] and tile.y >= 15 and tile.y <= 20)
+
+
 func before_all() -> void:
 	world = WorldMap.load_file(DIR + "/world.json")
 	chunked = ChunkedWorld.load_file(DIR + "/world.json", DIR)
@@ -40,7 +46,8 @@ func test_baseline_collision_safe_status_and_road_art() -> void:
 				var guardian_approach := x == 7 and ((local_x in [5, 6] and y >= 1 and y <= 16) or (local_x >= 5 and local_x <= 13 and y in [15, 16]))
 				var wayfinding := (x == 6 and tile == Vector2i(24, 2)) or (x == 7 and tile == Vector2i(7, 2))
 				var guardian_marker := x == 7 and tile in [Vector2i(8, 3), Vector2i(11, 14)]
-				if on_road or southern_route or guardian_approach or _on_eastern_circuit(Vector2i(x * 32 + local_x, y + 64)):
+				var clearing := x == 7 and _on_ruin_clearing(tile)
+				if on_road or southern_route or guardian_approach or clearing or _on_eastern_circuit(Vector2i(x * 32 + local_x, y + 64)):
 					assert_eq(zone.tile_type(tile), "path", str([x, tile]))
 					assert_false(zone.is_safe(tile), str([x, tile]))
 					assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str([x, tile]))
@@ -108,7 +115,8 @@ func test_guardian_approach_preserves_field_and_draws_route() -> void:
 			var marker := tile in [Vector2i(8, 3), Vector2i(11, 14)]
 			assert_eq(zone.is_walkable(tile), baseline.is_walkable(tile), str(tile))
 			assert_eq(zone.is_safe(tile), baseline.is_safe(tile), str(tile))
-			if route or _on_eastern_circuit(Vector2i(x + 224, y + 64)):
+			var clearing := _on_ruin_clearing(tile)
+			if route or clearing or _on_eastern_circuit(Vector2i(x + 224, y + 64)):
 				assert_eq(zone.tile_type(tile), "path", str(tile))
 				assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str(tile))
 				assert_true(world.transition_at("floor1_x7_y2", tile).is_empty(), str(tile))

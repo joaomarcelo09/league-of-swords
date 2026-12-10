@@ -26,6 +26,7 @@ the root of a disposable checkout containing commit 4654b1d6931d81775200229aad06
   python3 tools/apply_floor1_eastern_fork.py
   python3 tools/apply_floor1_northern_landmark.py
   python3 tools/apply_floor1_boss_approach.py
+  python3 tools/apply_floor1_ruin_clearing.py
 
 The archive restores all Stack 3 authored data and the M01 northwest court;
 the scripts then restore the M11 eastern road, M03 workshop court and M15
