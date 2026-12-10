@@ -228,7 +228,7 @@ func equipped_stats(base: Stats, character_owner: String) -> Stats:
 	return copy
 
 
-func use(uid: int, entity: Variant, character_owner: String = "") -> bool:
+func use(uid: int, entity: Variant, character_owner: String = "", effective_max_hp: float = 0.0) -> bool:
 	if not _items.has(uid):
 		push_error("Inventory.use: unknown item uid %d" % uid)
 		return false
@@ -264,7 +264,7 @@ func use(uid: int, entity: Variant, character_owner: String = "") -> bool:
 		])
 		return false
 
-	if ("dead" in entity and entity.dead) or ("hp" in entity and entity.hp <= 0.0):
+	if not ("hp" in entity) or ("dead" in entity and entity.dead) or entity.hp <= 0.0:
 		push_error("Inventory.use: cannot use consumable on dead entity")
 		return false
 
@@ -307,11 +307,12 @@ func use(uid: int, entity: Variant, character_owner: String = "") -> bool:
 		push_error("Inventory.use: consumable %d has no positive heal amount" % uid)
 		return false
 
-	var max_hp := 0.0
-	if "stats" in entity and entity.stats != null and entity.stats.max_hp > 0.0:
-		max_hp = entity.stats.max_hp
-	elif "max_hp" in entity and float(entity.max_hp) > 0.0:
-		max_hp = float(entity.max_hp)
+	var max_hp := effective_max_hp
+	if max_hp <= 0.0:
+		if "stats" in entity and entity.stats != null and entity.stats.max_hp > 0.0:
+			max_hp = equipped_stats(entity.stats, acting_owner).max_hp
+		elif "max_hp" in entity and float(entity.max_hp) > 0.0:
+			max_hp = float(entity.max_hp)
 
 	if max_hp <= 0.0:
 		push_error("Inventory.use: entity has no valid max_hp")

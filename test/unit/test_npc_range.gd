@@ -1318,6 +1318,65 @@ func test_supply_request_ground_and_recovery_prevent_replacement() -> void:
 	assert_eq(state.inventory.items_of("merchant:floor1_city_merchant"), [request])
 
 
+func test_field_tonic_bundle_claim_failure_retry_and_reload() -> void:
+	var state := WorldState.new()
+	state.inventory = Inventory.new(_item_db)
+	state.flags["q03_herb.state"] = "completed"
+	var sim := WorldSim.new(_zone, _registry, state.inventory, _item_db)
+	var player := _player(sim, _center())
+	var owner := "character:%d" % player.id
+	var store := FailingQuestStore.new(TEST_ROOT, _item_db)
+	assert_true(store.save_world("tonic", state).get("ok", false))
+	var main := MainView.new()
+	autofree(main)
+	main.world_state = state
+	main.inventory = state.inventory
+	main.item_db = _item_db
+	main.player = player
+	main.save_store = store
+	main.save_slot = "tonic"
+	main.character_state = CharacterState.new()
+	main.character_state.id = "char_1"
+	main.character_state.name = "Hero"
+	var panel := MerchantPanel.new()
+	autofree(panel)
+	panel.field_tonic_commit = main._claim_field_tonic
+	panel.open_for({"id": "floor1_apothecary"}, state.inventory, _item_db, owner, state.flags)
+	assert_true(panel.field_tonic_button.visible)
+	assert_true(panel.field_tonic_button.text.contains("2"))
+	store.fail_write = true
+	panel._on_field_tonic_pressed()
+	assert_true(panel.field_tonic_label.text.contains("Could not save"))
+	assert_false(state.flags.has("i14_field_tonic.claimed"))
+	assert_eq(state.inventory.items_of(owner).size(), 0)
+	var saved: WorldState = store.load_world("tonic").get("value")
+	assert_false(saved.flags.has("i14_field_tonic.claimed"))
+	assert_eq(saved.inventory.items_of("character:char_1").size(), 0)
+	store.fail_write = false
+	panel._on_field_tonic_pressed()
+	assert_true(state.flags.get("i14_field_tonic.claimed", false))
+	assert_true(panel.field_tonic_label.text.contains("Completed"))
+	assert_false(panel.field_tonic_button.visible)
+	panel._on_field_tonic_pressed()
+	var items := state.inventory.items_of(owner)
+	assert_eq(items.size(), 2)
+	for uid: int in items:
+		assert_eq(state.inventory.def_id_of(uid), "field_tonic")
+	saved = store.load_world("tonic").get("value")
+	assert_true(saved.flags.get("i14_field_tonic.claimed", false))
+	assert_eq(saved.flags.get("q03_herb.state"), "completed")
+	assert_eq(saved.inventory.items_of("character:char_1"), items)
+	assert_false(main._claim_field_tonic(owner))
+	player.hp = 20.0
+	assert_true(state.inventory.use(items[0], player))
+	main._on_consumable_used()
+	saved = store.load_world("tonic").get("value")
+	assert_true(saved.inventory.is_consumed(items[0]))
+	assert_eq(saved.inventory.items_of("character:char_1"), [items[1]])
+	var saved_character: CharacterState = store.load_character("tonic", "char_1").get("value")
+	assert_eq(saved_character.hp, 35.0)
+
+
 func test_training_sword_legacy_claim_failure_retry_and_reload() -> void:
 	var state := WorldState.new()
 	state.inventory = Inventory.new(_item_db)

@@ -56,6 +56,10 @@ var tool_commit: Callable
 var tool_error: String = ""
 var tool_label: Label = null
 var tool_button: Button = null
+var field_tonic_commit: Callable
+var field_tonic_error: String = ""
+var field_tonic_label: Label = null
+var field_tonic_button: Button = null
 var training_sword_commit: Callable
 var training_sword_error: String = ""
 var training_sword_label: Label = null
@@ -123,6 +127,16 @@ func _init() -> void:
 	var content := VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(content)
+
+	field_tonic_label = Label.new()
+	field_tonic_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	field_tonic_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	content.add_child(field_tonic_label)
+
+	field_tonic_button = Button.new()
+	field_tonic_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	field_tonic_button.pressed.connect(_on_field_tonic_pressed)
+	content.add_child(field_tonic_button)
 
 	training_sword_label = Label.new()
 	training_sword_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -272,6 +286,7 @@ func place_center(viewport_size: Vector2) -> void:
 ## Opens the panel for a zone NPC entry; taken items go to `p_character_owner`
 ## ("character:<id>").
 func open_for(p_npc: Dictionary, p_inventory: Inventory, p_item_db: ItemDB, p_character_owner: String, p_quest_flags: Dictionary = {}) -> void:
+	field_tonic_error = ""
 	training_sword_error = ""
 	skill_error = ""
 	quest_error = ""
@@ -312,6 +327,7 @@ func get_title() -> String:
 
 ## Rebuilds one row (name + Take button) per stock item.
 func refresh() -> void:
+	_refresh_field_tonic()
 	_refresh_training_sword()
 	_refresh_skills()
 	_refresh_quest()
@@ -697,6 +713,32 @@ func _on_ledger_pressed() -> void:
 		ledger_error = "That did not work. Please try again."
 	else:
 		ledger_error = ""
+		quest_changed.emit()
+	refresh()
+
+
+func _refresh_field_tonic() -> void:
+	var is_elowen := merchant_id == "floor1_apothecary"
+	field_tonic_label.visible = is_elowen
+	field_tonic_button.visible = is_elowen and quest_flags.get("i14_field_tonic.claimed", false) != true
+	if not is_elowen:
+		return
+	if quest_flags.get("i14_field_tonic.claimed", false) == true:
+		field_tonic_label.text = "Completed: You claimed Elowen's Field Tonic bundle (2)."
+	else:
+		field_tonic_label.text = "Elowen offers a Field Tonic bundle: 2 tonics."
+		field_tonic_button.text = "Claim Field Tonic bundle (2)"
+	if not field_tonic_error.is_empty():
+		field_tonic_label.text = field_tonic_error
+
+
+func _on_field_tonic_pressed() -> void:
+	if merchant_id != "floor1_apothecary" or quest_flags.get("i14_field_tonic.claimed", false) != false:
+		return
+	if not field_tonic_commit.is_valid() or not bool(field_tonic_commit.call(character_owner)):
+		field_tonic_error = "Could not save the Field Tonic bundle. Please try again."
+	else:
+		field_tonic_error = ""
 		quest_changed.emit()
 	refresh()
 

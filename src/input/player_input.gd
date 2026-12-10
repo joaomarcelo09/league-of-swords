@@ -614,7 +614,8 @@ static func activate_inventory_item(
 	p_inventory: Inventory,
 	p_item_db: ItemDB,
 	uid: int,
-	player_entity: Entity
+	player_entity: Entity,
+	effective_max_hp: float = 0.0
 ) -> bool:
 	if p_inventory == null or p_item_db == null or player_entity == null:
 		return false
@@ -632,5 +633,5 @@ static func activate_inventory_item(
 			return p_inventory.unequip(char_owner, item_type)
 		return p_inventory.equip(char_owner, uid)
 	elif item_type == "consumable":
-		return p_inventory.use(uid, player_entity, char_owner)
+		return p_inventory.use(uid, player_entity, char_owner, effective_max_hp)
 	return false

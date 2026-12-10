@@ -292,6 +292,8 @@ class SkillSlotComponent extends Control:
 
 # --- HUD Member Variables ---
 
+signal consumable_used
+
 var session: GameSession = null
 var world: WorldSim = null
 var player: Entity = null
@@ -1092,7 +1094,12 @@ func refresh_inventory() -> void:
 func _on_inventory_item_activated(uid: int) -> void:
 	if inventory == null or item_db == null or player == null:
 		return
-	PlayerInput.activate_inventory_item(inventory, item_db, uid, player)
+	var item := item_db.get_item(inventory.def_id_of(uid))
+	var effective := world.effective_stats(player) if world != null else null
+	var max_hp := effective.max_hp if effective != null else 0.0
+	if PlayerInput.activate_inventory_item(inventory, item_db, uid, player, max_hp):
+		if str(item.get("id", "")) == "field_tonic":
+			consumable_used.emit()
 	refresh_inventory()
 	update_view()
 
