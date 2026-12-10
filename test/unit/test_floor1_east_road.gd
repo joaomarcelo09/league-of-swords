@@ -33,10 +33,14 @@ func test_baseline_collision_safe_status_and_road_art() -> void:
 				assert_eq(zone.is_walkable(tile), baseline.is_walkable(tile), str([x, tile]))
 				assert_eq(zone.is_safe(tile), baseline.is_safe(tile), str([x, tile]))
 				var southern_route := x == 6 and local_x in [10, 11] and y >= 2
-				if on_road or southern_route:
+				var guardian_approach := x == 7 and ((local_x in [5, 6] and y >= 1 and y <= 16) or (local_x >= 5 and local_x <= 13 and y in [15, 16]))
+				var guardian_marker := x == 7 and tile in [Vector2i(8, 3), Vector2i(11, 14)]
+				if on_road or southern_route or guardian_approach:
 					assert_eq(zone.tile_type(tile), "path", str([x, tile]))
 					assert_false(zone.is_safe(tile), str([x, tile]))
 					assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str([x, tile]))
+				elif guardian_marker:
+					assert_eq(zone.decor_at(tile), "rubble", str([x, tile]))
 				else:
 					assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str([x, tile]))
 					assert_eq(zone.decor_at(tile), baseline.decor_at(tile), str([x, tile]))
@@ -77,3 +81,78 @@ func test_old_chunk_local_positions_keep_precision() -> void:
 		character = CharacterState.from_dict(character.to_dict())
 		var resumed := ChunkResume.resume(world, chunked.loader, character)
 		assert_eq(resumed.get("world_pos"), Vector2(world.chunk_to_world(chunk, tile)) + Vector2(0.25, 0.75))
+
+
+func test_guardian_approach_preserves_field_and_draws_route() -> void:
+	var zone: Zone = zones[7]
+	var baseline := Zone.load_files("res://test/fixtures/guardian_approach_baseline/chunk_x7_y2.map", DIR.path_join("chunk_x7_y2.json"))
+	var view: ZoneView = autofree(ZoneView.new())
+	view.build(zone)
+	assert_true(baseline.is_valid(), str(baseline.errors))
+	for y: int in range(32):
+		for x: int in range(32):
+			var tile := Vector2i(x, y)
+			var route := (x in [5, 6] and y >= 1 and y <= 16) or (x >= 5 and x <= 13 and y in [15, 16])
+			var marker := tile in [Vector2i(8, 3), Vector2i(11, 14)]
+			assert_eq(zone.is_walkable(tile), baseline.is_walkable(tile), str(tile))
+			assert_eq(zone.is_safe(tile), baseline.is_safe(tile), str(tile))
+			if route:
+				assert_eq(zone.tile_type(tile), "path", str(tile))
+				assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str(tile))
+				assert_true(world.transition_at("floor1_x7_y2", tile).is_empty(), str(tile))
+			elif marker:
+				assert_eq(zone.decor_at(tile), "rubble", str(tile))
+			else:
+				assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str(tile))
+				assert_eq(zone.decor_at(tile), baseline.decor_at(tile), str(tile))
+
+
+func test_guardian_markers_are_outside_city_and_near_route() -> void:
+	var zone: Zone = zones[7]
+	for pair: Array in [[Vector2i(8, 3), Vector2i(6, 3)], [Vector2i(11, 14), Vector2i(11, 15)]]:
+		var tile: Vector2i = pair[0]
+		var route: Vector2i = pair[1]
+		var world_tile := world.chunk_to_world("floor1_x7_y2", tile)
+		assert_gt((Vector2(world_tile) + Vector2(0.5, 0.5)).distance_to(Vector2(96, 64)), 61.0, str(world_tile))
+		assert_eq(zone.decor_at(tile), "rubble", str(tile))
+		assert_true(zone.is_walkable(tile), str(tile))
+		assert_false(zone.is_safe(tile), str(tile))
+		assert_eq(zone.tile_type(route), "path", str(route))
+		assert_false(zone.find_path(tile, route).is_empty(), str(tile))
+
+
+func test_guardian_approach_connects_road_return_and_activities() -> void:
+	var zone: Zone = zones[7]
+	var road := Vector2i(5, 0)
+	var bend := Vector2i(5, 15)
+	var approach := Vector2i(13, 15)
+	var outside := Vector2i(15, 16)
+	var entrance := Vector2i(15, 14)
+	for pair: Array in [[road, bend], [bend, approach], [approach, outside], [outside, entrance]]:
+		assert_false(zone.find_path(pair[0], pair[1]).is_empty(), str(pair))
+		assert_false(zone.find_path(pair[1], pair[0]).is_empty(), str(pair))
+	for tile: Vector2i in [zone.entry, Vector2i(20, 16), Vector2i(19, 16), Vector2i(20, 17), Vector2i(19, 18), Vector2i(12, 18)]:
+		assert_true(zone.is_walkable(tile), str(tile))
+		assert_false(zone.find_path(approach, tile).is_empty(), str(tile))
+		assert_false(zone.find_path(tile, approach).is_empty(), str(tile))
+	for area: Dictionary in zone.spawn_areas:
+		for spawn: Array in area.get("tiles", []):
+			var tile := Vector2i(int(spawn[0]), int(spawn[1]))
+			assert_true(zone.is_walkable(tile), str(tile))
+			assert_false(zone.is_safe(tile), str(tile))
+			assert_false(zone.find_path(approach, tile).is_empty(), str(tile))
+	var door := world.transition_at("floor1_x7_y2", entrance)
+	assert_eq(door.get("id"), "guardian_hole")
+	assert_eq(door.get("return_to_tile"), outside)
+
+
+func test_guardian_approach_old_positions_keep_precision() -> void:
+	for tile: Vector2i in [Vector2i(5, 8), Vector2i(10, 15), Vector2i(15, 16), Vector2i(12, 18)]:
+		var character := CharacterState.new()
+		character.id = "player"
+		character.stats = Stats.new(100.0, 1.0, 1.0, 1.0, 1.0, 1.0)
+		character.chunk = "floor1_x7_y2"
+		character.position = [float(tile.x) + 0.25, float(tile.y) + 0.75]
+		character = CharacterState.from_dict(character.to_dict())
+		var resumed := ChunkResume.resume(world, chunked.loader, character)
+		assert_eq(resumed.get("world_pos"), Vector2(world.chunk_to_world(character.chunk, tile)) + Vector2(0.25, 0.75))

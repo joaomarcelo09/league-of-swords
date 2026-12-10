@@ -1,5 +1,6 @@
 {
   "legend": {
+    "r": {"type": "grass", "walkable": true, "decor": "rubble"},
     "p": {"type": "path", "walkable": true},
     ",": {
       "type": "grass",
