@@ -24,7 +24,7 @@ func test_route_preserves_collision_and_draws_walkable_field() -> void:
 					assert_false(zone.is_safe(tile), str([x, tile]))
 					assert_eq(zone.tile_type(tile), "path", str([x, tile]))
 					assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str([x, tile]))
-				else:
+				elif not (world_x >= 10 and world_x <= 34 and y in [8, 9]) and not (world_x in [10, 11, 33, 34] and y >= 2 and y <= 9):
 					assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str([x, tile]))
 					assert_eq(zone.decor_at(tile), baseline.decor_at(tile), str([x, tile]))
 		var anchor := Vector2i(10, 0) if x == 0 else Vector2i(2, 0)

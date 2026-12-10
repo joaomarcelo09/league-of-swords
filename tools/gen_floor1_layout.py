@@ -18,6 +18,7 @@ the root of a disposable checkout containing commit 4654b1d6931d81775200229aad06
   python3 tools/apply_floor1_western_route.py
   python3 tools/apply_floor1_northern_route.py
   python3 tools/apply_floor1_eastern_circuit.py
+  python3 tools/apply_floor1_western_circuit.py
   python3 tools/apply_floor1_residential_lane.py
   python3 tools/apply_floor1_workshop_street.py
   python3 tools/apply_floor1_supply_lane.py
