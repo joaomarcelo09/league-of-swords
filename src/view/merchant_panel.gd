@@ -428,7 +428,7 @@ func _refresh_skills() -> void:
 	var unlocked: Array = state.get("unlocked", [])
 	var loadout: Dictionary = state.get("loadout", {})
 	var has_point := unlocked.has("piercing_point")
-	skill_label.text = "Piercing Point: line, range 3.5 tiles, width 0.6, 135% damage, cooldown 5s.\nGuarding Cut: 2 tile cone, 70°, 80% damage; +30% defense for 3s, cooldown 8s.\nQ: %s  W: %s  R: %s" % [str(loadout.get("Q", "")), str(loadout.get("W", "")), str(loadout.get("R", ""))]
+	skill_label.text = "Piercing Point: line, range 3.5 tiles, width 0.6, 135%% damage, cooldown 5s.\nGuarding Cut: 2 tile cone, 70°, 80%% damage; +30%% defense for 3s, cooldown 8s.\nQ: %s  W: %s  R: %s" % [str(loadout.get("Q", "")), str(loadout.get("W", "")), str(loadout.get("R", ""))]
 	if not skill_error.is_empty():
 		skill_label.text += "\n" + skill_error
 	skill_unlock.text = "Piercing Point unlocked" if has_point else "Unlock Piercing Point"
