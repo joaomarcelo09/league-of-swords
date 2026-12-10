@@ -20,6 +20,14 @@ const BODY_COLOR := Color(0.88, 0.92, 1.0, 1.0)
 const EMPTY_COLOR := Color(0.6, 0.65, 0.7, 0.85)
 const EMPTY_TEXT: String = "(nothing in stock)"
 
+var skill_state: Callable
+var skill_commit: Callable
+var skill_box: VBoxContainer = null
+var skill_label: Label = null
+var skill_unlock: Button = null
+var skill_choice: OptionButton = null
+var skill_error: String = ""
+
 var inventory: Inventory = null
 var item_db: ItemDB = null
 var npc: Dictionary = {}
@@ -97,107 +105,129 @@ func _init() -> void:
 	title_label.add_theme_constant_override("shadow_offset_y", 1)
 	vbox.add_child(title_label)
 
-	quest_label = Label.new()
-	quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	quest_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	vbox.add_child(quest_label)
-
-	quest_button = Button.new()
-	quest_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	quest_button.pressed.connect(_on_quest_pressed)
-	vbox.add_child(quest_button)
-
-	slime_label = Label.new()
-	slime_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	slime_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	vbox.add_child(slime_label)
-
-	slime_button = Button.new()
-	slime_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	slime_button.pressed.connect(_on_slime_pressed)
-	vbox.add_child(slime_button)
-
-	bat_label = Label.new()
-	bat_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	bat_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	vbox.add_child(bat_label)
-
-	bat_button = Button.new()
-	bat_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	bat_button.pressed.connect(_on_bat_pressed)
-	vbox.add_child(bat_button)
-
-	supply_label = Label.new()
-	supply_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	supply_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	vbox.add_child(supply_label)
-
-	supply_button = Button.new()
-	supply_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	supply_button.pressed.connect(_on_supply_pressed)
-	vbox.add_child(supply_button)
-
-	note_label = Label.new()
-	note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	vbox.add_child(note_label)
-
-	note_button = Button.new()
-	note_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	note_button.pressed.connect(_on_note_pressed)
-	vbox.add_child(note_button)
-
-	ledger_label = Label.new()
-	ledger_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ledger_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	vbox.add_child(ledger_label)
-
-	ledger_button = Button.new()
-	ledger_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	ledger_button.pressed.connect(_on_ledger_pressed)
-	vbox.add_child(ledger_button)
-
-	tool_label = Label.new()
-	tool_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tool_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	vbox.add_child(tool_label)
-
-	tool_button = Button.new()
-	tool_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	tool_button.pressed.connect(_on_tool_pressed)
-	vbox.add_child(tool_button)
-
-	herb_label = Label.new()
-	herb_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	herb_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	vbox.add_child(herb_label)
-
-	herb_button = Button.new()
-	herb_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	herb_button.pressed.connect(_on_herb_pressed)
-	vbox.add_child(herb_button)
-
-	marker_label = Label.new()
-	marker_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	marker_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	vbox.add_child(marker_label)
-
-	marker_button = Button.new()
-	marker_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	marker_button.pressed.connect(_on_marker_pressed)
-	vbox.add_child(marker_button)
-
 	var scroll := ScrollContainer.new()
 	scroll.name = "Scroll"
 	scroll.custom_minimum_size = Vector2(0.0, LIST_HEIGHT)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	vbox.add_child(scroll)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(content)
+
+	quest_label = Label.new()
+	quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	quest_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	content.add_child(quest_label)
+
+	quest_button = Button.new()
+	quest_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	quest_button.pressed.connect(_on_quest_pressed)
+	content.add_child(quest_button)
+
+	slime_label = Label.new()
+	slime_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	slime_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	content.add_child(slime_label)
+
+	slime_button = Button.new()
+	slime_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	slime_button.pressed.connect(_on_slime_pressed)
+	content.add_child(slime_button)
+
+	bat_label = Label.new()
+	bat_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bat_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	content.add_child(bat_label)
+
+	bat_button = Button.new()
+	bat_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	bat_button.pressed.connect(_on_bat_pressed)
+	content.add_child(bat_button)
+
+	supply_label = Label.new()
+	supply_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	supply_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	content.add_child(supply_label)
+
+	supply_button = Button.new()
+	supply_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	supply_button.pressed.connect(_on_supply_pressed)
+	content.add_child(supply_button)
+
+	note_label = Label.new()
+	note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	content.add_child(note_label)
+
+	note_button = Button.new()
+	note_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	note_button.pressed.connect(_on_note_pressed)
+	content.add_child(note_button)
+
+	ledger_label = Label.new()
+	ledger_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ledger_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	content.add_child(ledger_label)
+
+	ledger_button = Button.new()
+	ledger_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	ledger_button.pressed.connect(_on_ledger_pressed)
+	content.add_child(ledger_button)
+
+	tool_label = Label.new()
+	tool_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tool_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	content.add_child(tool_label)
+
+	tool_button = Button.new()
+	tool_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	tool_button.pressed.connect(_on_tool_pressed)
+	content.add_child(tool_button)
+
+	herb_label = Label.new()
+	herb_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	herb_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	content.add_child(herb_label)
+
+	herb_button = Button.new()
+	herb_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	herb_button.pressed.connect(_on_herb_pressed)
+	content.add_child(herb_button)
+
+	marker_label = Label.new()
+	marker_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	marker_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	content.add_child(marker_label)
+
+	marker_button = Button.new()
+	marker_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	marker_button.pressed.connect(_on_marker_pressed)
+	content.add_child(marker_button)
+
+	skill_box = VBoxContainer.new()
+	content.add_child(skill_box)
+	skill_label = Label.new()
+	skill_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	skill_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	skill_box.add_child(skill_label)
+	skill_unlock = Button.new()
+	skill_unlock.pressed.connect(_on_skill_unlock)
+	skill_box.add_child(skill_unlock)
+	skill_choice = OptionButton.new()
+	skill_box.add_child(skill_choice)
+	var skill_slots := HBoxContainer.new()
+	skill_box.add_child(skill_slots)
+	for slot: String in ["Q", "W", "R"]:
+		var button := Button.new()
+		button.text = "Assign " + slot
+		button.pressed.connect(_on_skill_assign.bind(slot))
+		skill_slots.add_child(button)
 
 	rows_vbox = VBoxContainer.new()
 	rows_vbox.name = "Rows"
 	rows_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rows_vbox.add_theme_constant_override("separation", 4)
-	scroll.add_child(rows_vbox)
+	content.add_child(rows_vbox)
 
 	var btn_center := CenterContainer.new()
 	btn_center.name = "ButtonCenter"
@@ -222,6 +252,7 @@ func place_center(viewport_size: Vector2) -> void:
 ## Opens the panel for a zone NPC entry; taken items go to `p_character_owner`
 ## ("character:<id>").
 func open_for(p_npc: Dictionary, p_inventory: Inventory, p_item_db: ItemDB, p_character_owner: String, p_quest_flags: Dictionary = {}) -> void:
+	skill_error = ""
 	quest_error = ""
 	slime_error = ""
 	bat_error = ""
@@ -259,6 +290,7 @@ func get_title() -> String:
 
 ## Rebuilds one row (name + Take button) per stock item.
 func refresh() -> void:
+	_refresh_skills()
 	_refresh_quest()
 	_refresh_slime()
 	_refresh_bat()
@@ -306,6 +338,44 @@ func refresh() -> void:
 		hbox.add_child(take_btn)
 
 		rows_vbox.add_child(hbox)
+
+
+func _refresh_skills() -> void:
+	var available := merchant_id == "floor1_watchkeeper" and skill_state.is_valid() and skill_commit.is_valid()
+	skill_box.visible = available
+	if not available:
+		return
+	var state: Dictionary = skill_state.call()
+	var unlocked: Array = state.get("unlocked", [])
+	var loadout: Dictionary = state.get("loadout", {})
+	var has_point := unlocked.has("piercing_point")
+	skill_label.text = "Piercing Point: line, range 3.5 tiles, width 0.6, 135% damage, cooldown 5s.\nQ: %s  W: %s  R: %s" % [str(loadout.get("Q", "")), str(loadout.get("W", "")), str(loadout.get("R", ""))]
+	if not skill_error.is_empty():
+		skill_label.text += "\n" + skill_error
+	skill_unlock.text = "Piercing Point unlocked" if has_point else "Unlock Piercing Point"
+	skill_unlock.disabled = has_point
+	var selected := skill_choice.get_selected_id()
+	skill_choice.clear()
+	var names := {"ember_lance": "Ember Lance", "crescent_sweep": "Crescent Sweep", "mending_gale": "Mending Gale", "piercing_point": "Piercing Point"}
+	for skill: String in unlocked:
+		if names.has(skill):
+			skill_choice.add_item(names[skill])
+			skill_choice.set_item_metadata(skill_choice.item_count - 1, skill)
+	if selected >= 0 and selected < skill_choice.item_count:
+		skill_choice.select(selected)
+
+
+func _on_skill_unlock() -> void:
+	skill_error = str(skill_commit.call("unlock", "", "piercing_point"))
+	_refresh_skills()
+
+
+func _on_skill_assign(slot: String) -> void:
+	if skill_choice.selected < 0:
+		return
+	var skill_id := str(skill_choice.get_item_metadata(skill_choice.selected))
+	skill_error = str(skill_commit.call("select", slot, skill_id))
+	_refresh_skills()
 
 
 func _refresh_quest() -> void:

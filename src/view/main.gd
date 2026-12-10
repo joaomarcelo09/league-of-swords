@@ -332,6 +332,7 @@ func _init_game() -> void:
 	if character_state != null:
 		player.level = character_state.level
 		player.xp = character_state.xp
+		player.skills = character_state.skill_loadout.duplicate()
 	if world_state != null:
 		world.set_bosses_defeated(world_state.bosses_defeated)
 		world.spawn_timers = world_state.spawn_timers
@@ -398,6 +399,8 @@ func _init_game() -> void:
 		player_input.npc_interact.connect(_on_npc_interact)
 	var m_panel := hud.get_merchant_panel() if hud != null else null
 	if m_panel != null:
+		m_panel.skill_state = _skill_state
+		m_panel.skill_commit = _commit_skill
 		m_panel.quest_commit = _commit_merchant_quest
 		m_panel.note_commit = _commit_tavi_note
 		m_panel.supply_commit = _commit_supply_request
@@ -654,6 +657,52 @@ func _create_npc_views(force: bool = false) -> void:
 			view.queue_free()
 	npc_views.clear()
 	npc_views = NpcView.build_all(zone, entities_root, zone_view)
+
+
+func _skill_state() -> Dictionary:
+	if character_state == null:
+		return {}
+	return {"unlocked": character_state.unlocked_skills.duplicate(), "loadout": character_state.skill_loadout.duplicate()}
+
+
+func _commit_skill(action: String, slot: String, skill_id: String) -> String:
+	if save_store == null or character_state == null or player == null or player.dead or world == null:
+		return "Skill selection unavailable."
+	if not world.npc_in_range(player.id, "floor1_watchkeeper"):
+		return "Move closer to Watchkeeper Mara."
+	var candidate := CharacterState.from_dict(character_state.to_dict())
+	if candidate == null:
+		return "Could not prepare character save."
+	_capture_character_position(candidate)
+	_sync_progression_to_character(candidate)
+	if candidate.zone.is_empty():
+		candidate.zone = "floor1"
+	if action == "unlock":
+		if candidate.unlocked_skills.has("piercing_point"):
+			return "Piercing Point already unlocked."
+		candidate.unlocked_skills.append("piercing_point")
+	elif action == "select":
+		if not CharacterState.DEFAULT_SKILLS.has(slot) or not candidate.unlocked_skills.has(skill_id) or registry.get_entry("skills", skill_id).is_empty():
+			return "Invalid or locked skill."
+		if player.command is Commands.CastSkill:
+			return "Wait until casting finishes."
+		if float(player.skill_ready_ticks.get(slot, 0.0)) > float(world.tick_count):
+			return "Wait until the slot is ready."
+		for other_slot: String in candidate.skill_loadout:
+			if other_slot != slot and candidate.skill_loadout[other_slot] == skill_id:
+				return "That skill is already assigned to another slot."
+		candidate.skill_loadout[slot] = skill_id
+	else:
+		return "Invalid skill action."
+	var result := save_store.save_character(save_slot, candidate)
+	if not result.get("ok", false):
+		return "Could not save skill choice: " + str(result.get("error", "unknown error"))
+	character_state.unlocked_skills = candidate.unlocked_skills
+	character_state.skill_loadout = candidate.skill_loadout
+	player.skills = candidate.skill_loadout.duplicate()
+	if hud != null:
+		hud.refresh_skill_icons()
+	return ""
 
 
 func _on_npc_interact(npc_id: String) -> void:
@@ -1773,31 +1822,35 @@ func _advance_player_hit_feedback() -> void:
 ## and tile, so a load resumes on the chunked floor; the raw world position on
 ## the classic single-zone path. Leaves the character untouched when the
 ## position cannot be recorded safely.
-func _capture_character_position() -> void:
-	if character_state == null or player == null:
+func _capture_character_position(target: CharacterState = null) -> void:
+	if target == null:
+		target = character_state
+	if target == null or player == null:
 		return
 	if in_chunked_mode() and chunked_world != null:
-		ChunkResume.capture_position(chunked_world.map, character_state, player.pos)
+		ChunkResume.capture_position(chunked_world.map, target, player.pos)
 		return
 	if chunked_world != null:
 		# Inside a door's zone: keep the chunk the door returns to (never write
 		# zone coordinates as a chunk-local position).
 		if session != null and not session.active_door.is_empty():
-			ChunkResume.capture_door_return(chunked_world.map, character_state, session.active_door)
+			ChunkResume.capture_door_return(chunked_world.map, target, session.active_door)
 		return
 	# Classic single-zone path: keep the old raw world position.
-	if character_state.chunk.is_empty():
-		character_state.position = [player.pos.x, player.pos.y]
+	if target.chunk.is_empty():
+		target.position = [player.pos.x, player.pos.y]
 
 
-func _sync_progression_to_character() -> void:
-	if character_state == null or player == null:
+func _sync_progression_to_character(target: CharacterState = null) -> void:
+	if target == null:
+		target = character_state
+	if target == null or player == null:
 		return
-	character_state.level = player.level
-	character_state.xp = player.xp
-	character_state.hp = player.hp
+	target.level = player.level
+	target.xp = player.xp
+	target.hp = player.hp
 	if player.stats != null:
-		character_state.stats = player.stats.duplicate()
+		target.stats = player.stats.duplicate()
 
 
 func save_now() -> Dictionary:
