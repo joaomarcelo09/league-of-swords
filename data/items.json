@@ -49,6 +49,17 @@
     },
     "effects": {}
   },
+  "reinforced_vest": {
+    "id": "reinforced_vest",
+    "name": "Reinforced Vest",
+    "type": "armor",
+    "floor_tier": 1,
+    "stats": {
+      "defense": 2.0,
+      "max_hp": 15.0
+    },
+    "effects": {}
+  },
   "iron_plate": {
     "id": "iron_plate",
     "name": "Iron Plate",

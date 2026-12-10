@@ -1379,6 +1379,67 @@ func test_training_sword_legacy_claim_failure_retry_and_reload() -> void:
 	assert_eq(saved.inventory.items_of("character:char_1"), items)
 
 
+func test_reinforced_vest_legacy_claim_failure_retry_and_reload() -> void:
+	var state := WorldState.new()
+	state.inventory = Inventory.new(_item_db)
+	state.flags["q03_tool.state"] = "completed"
+	state = WorldState.from_dict(state.to_dict(), _item_db)
+	var sim := WorldSim.new(_zone, _registry, state.inventory, _item_db)
+	var player := _player(sim, _center())
+	var owner := "character:%d" % player.id
+	var existing := state.inventory.create("iron_sword", owner)
+	assert_true(state.inventory.equip(owner, existing))
+	var store := FailingQuestStore.new(TEST_ROOT, _item_db)
+	var main := MainView.new()
+	autofree(main)
+	main.world_state = state
+	main.inventory = state.inventory
+	main.item_db = _item_db
+	main.player = player
+	main.save_store = store
+	main.save_slot = "training"
+	main.character_state = CharacterState.new()
+	main.character_state.id = "char_1"
+	main.character_state.name = "Hero"
+	assert_true(main._commit_merchant_quest(owner))
+	var panel := MerchantPanel.new()
+	autofree(panel)
+	panel.reinforced_vest_commit = main._claim_reinforced_vest
+	panel.open_for({"id": "floor1_city_merchant"}, state.inventory, _item_db, owner, state.flags)
+	assert_true(panel.reinforced_vest_button.visible)
+	assert_eq(panel.reinforced_vest_button.text, "Claim Reinforced Vest")
+	store.fail_write = true
+	panel._on_reinforced_vest_pressed()
+	assert_true(panel.reinforced_vest_label.text.contains("Could not save"))
+	assert_false(state.flags.has("i12_reinforced_vest.claimed"))
+	assert_eq(state.inventory.items_of(owner), [existing])
+	var saved: WorldState = store.load_world("training").get("value")
+	assert_false(saved.flags.has("i12_reinforced_vest.claimed"))
+	assert_eq(saved.inventory.items_of("character:char_1"), [existing])
+	store.fail_write = false
+	panel._on_reinforced_vest_pressed()
+	assert_true(state.flags.get("i12_reinforced_vest.claimed", false))
+	assert_eq(state.flags.get("q03_tool.state"), "completed")
+	assert_true(panel.reinforced_vest_label.text.contains("Completed"))
+	assert_false(panel.reinforced_vest_button.visible)
+	panel._on_reinforced_vest_pressed()
+	var items := state.inventory.items_of(owner)
+	assert_eq(items.size(), 2)
+	var sword: int = items[1]
+	assert_eq(state.inventory.def_id_of(sword), "reinforced_vest")
+	assert_true(state.inventory.equip(owner, sword))
+	assert_eq(state.inventory.equipped_stats(player.stats, owner).max_hp, player.stats.max_hp + 15.0)
+	assert_true(main._commit_merchant_quest(owner))
+	saved = store.load_world("training").get("value")
+	assert_eq(saved.inventory.get_equipped("character:char_1", "armor"), sword)
+	assert_eq(saved.inventory.items_of("character:char_1"), items)
+	assert_eq(saved.inventory.equipped_stats(player.stats, "character:char_1").defense, player.stats.defense + 2.0)
+	main.world_state = saved
+	main.inventory = saved.inventory
+	assert_false(main._claim_reinforced_vest(owner))
+	assert_eq(saved.inventory.items_of("character:char_1"), items)
+
+
 func test_supply_cache_atomic_claim_failure_retry_and_death() -> void:
 	var state := WorldState.new()
 	state.inventory = Inventory.new(_item_db)

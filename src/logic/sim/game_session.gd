@@ -274,6 +274,9 @@ func _spawn_in_zone(new_zone: Zone, spawn_tile: Vector2i, new_zone_id: String) -
 					inventory.transfer(uid, new_owner)
 				for slot: Variant in equipped.keys():
 					inventory.equip(new_owner, int(equipped[slot]))
+		var effective := world.effective_stats(player)
+		if effective != null:
+			player.hp = minf(player.hp, effective.max_hp)
 	return player
 
 
