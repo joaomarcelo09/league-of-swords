@@ -12,10 +12,11 @@ the root of a disposable checkout containing commit 4654b1d6931d81775200229aad06
   python3 tools/apply_floor1_east_road.py
   python3 tools/apply_floor1_workshop_court.py
   python3 tools/apply_floor1_southern_route.py
+  python3 tools/apply_floor1_southwest_court.py
 
 The archive restores all Stack 3 authored data and the M01 northwest court;
 the scripts then restore the M11 eastern road, M03 workshop court and M15
-southern route. This snapshot replaces generated files and would overwrite later authored changes:
+southern route and M05 southwest court. This snapshot replaces generated files and would overwrite later authored changes:
 compare the result with the intended revision and preserve those changes before
 using it. M04 is separate and is not included in this procedure.
 
