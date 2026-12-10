@@ -1,5 +1,6 @@
 {
   "legend": {
+    "Q": {"type": "court_floor", "walkable": true, "safe": true},
     "p": {"type": "path", "walkable": true},
     "#": {
       "type": "wall",

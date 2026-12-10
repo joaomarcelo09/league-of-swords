@@ -193,6 +193,32 @@ func test_guarding_cut_unlock_select_save_and_world_claim() -> void:
 	assert_eq(moved.skills["W"], "guarding_cut")
 
 
+func test_guarding_and_close_arc_coexist_in_save_and_watchkeeper_panel() -> void:
+	var view := _view()
+	_guarding_world(view)
+	view.character_state.unlocked_skills.append("close_arc")
+	assert_ne(view._commit_skill("unlock", "", "close_arc"), "")
+	assert_eq(view._commit_skill("unlock", "", "guarding_cut"), "")
+	assert_eq(view._commit_skill("select", "Q", "close_arc"), "")
+	assert_eq(view._commit_skill("select", "W", "guarding_cut"), "")
+	var loaded: CharacterState = view.save_store.load_character(view.save_slot, "hero").get("value")
+	assert_has(loaded.unlocked_skills, "close_arc")
+	assert_has(loaded.unlocked_skills, "guarding_cut")
+	assert_eq(loaded.skill_loadout["Q"], "close_arc")
+	assert_eq(loaded.skill_loadout["W"], "guarding_cut")
+	var panel := MerchantPanel.new()
+	autofree(panel)
+	panel.skill_state = view._skill_state
+	panel.skill_commit = view._commit_skill
+	panel.open_for(view.world.get_npc("floor1_watchkeeper"), null, view.session.item_db, "character:%d" % view.player.id)
+	var choices: Array = []
+	for i in range(panel.skill_choice.item_count):
+		choices.append(panel.skill_choice.get_item_metadata(i))
+	assert_has(choices, "close_arc")
+	assert_has(choices, "guarding_cut")
+	assert_true(panel.guarding_unlock.visible)
+
+
 func test_guarding_cut_failed_character_save_can_retry_reserved_claim() -> void:
 	var view := _view()
 	_guarding_world(view)

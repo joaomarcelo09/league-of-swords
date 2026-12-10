@@ -19,7 +19,7 @@ var id: String = ""
 var status: String = "alive"
 var name: String = ""
 const DEFAULT_SKILLS: Dictionary = {"Q": "ember_lance", "W": "crescent_sweep", "R": "mending_gale"}
-const AVAILABLE_SKILLS: Array[String] = ["ember_lance", "crescent_sweep", "mending_gale", "piercing_point", "guarding_cut"]
+const AVAILABLE_SKILLS: Array[String] = ["ember_lance", "crescent_sweep", "mending_gale", "piercing_point", "guarding_cut", "close_arc"]
 
 var unlocked_skills: Array = ["ember_lance", "crescent_sweep", "mending_gale"]
 var skill_loadout: Dictionary = DEFAULT_SKILLS.duplicate()

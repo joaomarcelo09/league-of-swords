@@ -52,5 +52,14 @@
       0.85,
       1.0
     ]
+  },
+  "icon_close_arc": {
+    "path": "res://assets/ui/icons/icon_close_arc.png",
+    "color": [
+      0.45,
+      0.9,
+      0.85,
+      1.0
+    ]
   }
 }

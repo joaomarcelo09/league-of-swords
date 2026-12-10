@@ -678,8 +678,16 @@ func _skill_state() -> Dictionary:
 func _commit_skill(action: String, slot: String, skill_id: String) -> String:
 	if save_store == null or character_state == null or player == null or player.dead or world == null:
 		return "Skill selection unavailable."
-	if not world.npc_in_range(player.id, "floor1_watchkeeper"):
-		return "Move closer to Watchkeeper Mara."
+	if action == "unlock":
+		var teacher := ""
+		if skill_id in ["piercing_point", "guarding_cut"]:
+			teacher = "floor1_watchkeeper"
+		elif skill_id == "close_arc":
+			teacher = "floor1_smith"
+		if teacher.is_empty() or not world.npc_in_range(player.id, teacher):
+			return "Move closer to the skill teacher."
+	elif not world.npc_in_range(player.id, "floor1_watchkeeper") and not world.npc_in_range(player.id, "floor1_smith"):
+		return "Move closer to a skill teacher."
 	var candidate := CharacterState.from_dict(character_state.to_dict())
 	if candidate == null:
 		return "Could not prepare character save."
@@ -688,7 +696,7 @@ func _commit_skill(action: String, slot: String, skill_id: String) -> String:
 	if candidate.zone.is_empty():
 		candidate.zone = "floor1"
 	if action == "unlock":
-		if skill_id not in ["piercing_point", "guarding_cut"]:
+		if skill_id not in ["piercing_point", "guarding_cut", "close_arc"]:
 			return "Invalid skill unlock."
 		if candidate.unlocked_skills.has(skill_id):
 			return "Skill already unlocked."

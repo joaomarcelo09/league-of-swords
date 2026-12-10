@@ -44,6 +44,9 @@ func test_baseline_collision_safe_status_and_road_art() -> void:
 					assert_eq(zone.tile_type(tile), "path", str([x, tile]))
 					assert_false(zone.is_safe(tile), str([x, tile]))
 					assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str([x, tile]))
+				elif x == 4 and ((y == 5 and local_x <= 24) or (y == 4 and local_x == 24)):
+					assert_eq(zone.tile_type(tile), "court_floor", str([x, tile]))
+					assert_eq(zone.decor_at(tile), baseline.decor_at(tile), str([x, tile]))
 				elif wayfinding:
 					assert_eq(zone.decor_at(tile), "ruin_way_north" if x == 6 else "ruin_way_south", str([x, tile]))
 				elif guardian_marker:

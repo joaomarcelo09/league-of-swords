@@ -56,6 +56,8 @@ func test_each_slot_maps_to_the_chosen_icon_id() -> void:
 
 func test_skill_id_for_slot_prefers_equipped_skill() -> void:
 	assert_eq(SkillIcons.skill_id_for_slot(_registry, "Q", {"Q": "crescent_sweep"}), "crescent_sweep")
+	assert_eq(SkillIcons.icon_id_for_skill(_registry, SkillIcons.skill_id_for_slot(_registry, "Q", {"Q": "close_arc"})), "icon_close_arc")
+	assert_eq(SkillIcons.skill_id_for_slot(_registry, "Q"), "ember_lance")
 	assert_eq(SkillIcons.skill_id_for_slot(_registry, "E", {"Q": "ember_lance"}), "shadow_step")
 	assert_eq(SkillIcons.skill_id_for_slot(null, "Q"), "")
 
