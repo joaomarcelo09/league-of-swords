@@ -9,6 +9,16 @@
     },
     "effects": {}
   },
+  "training_sword": {
+    "id": "training_sword",
+    "name": "Training Sword",
+    "type": "weapon",
+    "floor_tier": 1,
+    "stats": {
+      "weapon_damage": 6.0
+    },
+    "effects": {}
+  },
   "hunting_bow": {
     "id": "hunting_bow",
     "name": "Hunting Bow",
