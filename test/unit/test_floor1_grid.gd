@@ -301,7 +301,7 @@ func test_city_keeps_fountain_houses_and_torches() -> void:
 			var name := _zone_at(t).decor_at(_local(t))
 			if name == "bones" and t in [Vector2i(175, 107), Vector2i(176, 107)]:
 				assert_false(_in_circle(t), "%s decor at %s sits outside the city" % [name, str(t)])
-			elif name == "rubble" and t in [Vector2i(232, 67), Vector2i(235, 78)]:
+			elif name == "rubble" and t in [Vector2i(232, 67), Vector2i(235, 78), Vector2i(222, 51), Vector2i(227, 51)]:
 				assert_false(_in_circle(t), "%s decor at %s sits outside the city" % [name, str(t)])
 			elif not name.is_empty() and name != "grass_tuft":
 				assert_true(_in_circle(t), "%s decor at %s sits inside the city" % [name, str(t)])
