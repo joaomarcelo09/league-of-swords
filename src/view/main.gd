@@ -821,9 +821,13 @@ func _commit_outfit(action: String, owner: String) -> bool:
 			if snapshot.unlocked_outfits.has("workshop"):
 				return false
 			snapshot.unlocked_outfits.append("workshop")
+		"claim_surveyor":
+			if snapshot.unlocked_outfits.has("surveyor"):
+				return false
+			snapshot.unlocked_outfits.append("surveyor")
 		"default":
 			snapshot.selected_outfit = "default"
-		"wayfarer", "workshop":
+		"wayfarer", "workshop", "surveyor":
 			if not snapshot.unlocked_outfits.has(action):
 				return false
 			snapshot.selected_outfit = action

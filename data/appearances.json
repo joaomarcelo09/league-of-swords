@@ -40,5 +40,8 @@
   },
   "player_workshop": {
     "sheet_root": "assets/characters/player_design/workshop"
+  },
+  "player_surveyor": {
+    "sheet_root": "assets/characters/player_design/surveyor"
   }
 }

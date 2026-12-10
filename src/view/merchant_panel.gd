@@ -406,17 +406,26 @@ func _add_outfit_controls() -> void:
 		child.queue_free()
 	if outfit_character == null:
 		return
-	if merchant_id == "floor1_smith":
+	if merchant_id in ["floor1_smith", "floor1_cartographer"]:
+		var surveyor := merchant_id == "floor1_cartographer"
+		var outfit := "surveyor" if surveyor else "workshop"
 		var claim_label := Label.new()
 		claim_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		claim_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-		var claimed := outfit_character.unlocked_outfits.has("workshop")
-		claim_label.text = outfit_error if not outfit_error.is_empty() else ("Completed: Workshop outfit claimed." if claimed else "Orrin offers the Workshop outfit.")
+		var claimed := outfit_character.unlocked_outfits.has(outfit)
+		if not outfit_error.is_empty():
+			claim_label.text = outfit_error
+		elif claimed:
+			claim_label.text = "Completed: %s outfit claimed." % outfit.capitalize()
+		elif surveyor:
+			claim_label.text = "Neris offers the Surveyor outfit."
+		else:
+			claim_label.text = "Orrin offers the Workshop outfit."
 		outfit_box.add_child(claim_label)
 		if not claimed:
 			var claim := Button.new()
-			claim.text = "Claim Workshop outfit"
-			claim.pressed.connect(_on_outfit_pressed.bind("claim_workshop"))
+			claim.text = "Claim %s outfit" % outfit.capitalize()
+			claim.pressed.connect(_on_outfit_pressed.bind("claim_surveyor" if surveyor else "claim_workshop"))
 			outfit_box.add_child(claim)
 		return
 	if merchant_id != "floor1_city_merchant":
@@ -426,15 +435,15 @@ func _add_outfit_controls() -> void:
 	label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
 	label.text = outfit_error if not outfit_error.is_empty() else "Outfit: " + outfit_character.selected_outfit.capitalize()
 	outfit_box.add_child(label)
-	var buttons := HBoxContainer.new()
+	var buttons := HFlowContainer.new()
 	outfit_box.add_child(buttons)
 	if not outfit_character.unlocked_outfits.has("wayfarer"):
 		var claim := Button.new()
 		claim.text = "Claim Wayfarer outfit"
 		claim.pressed.connect(_on_outfit_pressed.bind("claim"))
 		buttons.add_child(claim)
-	if outfit_character.unlocked_outfits.has("wayfarer") or outfit_character.unlocked_outfits.has("workshop"):
-		for outfit: String in ["default", "wayfarer", "workshop"]:
+	if not outfit_character.unlocked_outfits.is_empty():
+		for outfit: String in ["default", "wayfarer", "workshop", "surveyor"]:
 			if outfit != "default" and not outfit_character.unlocked_outfits.has(outfit):
 				continue
 			var button := Button.new()
