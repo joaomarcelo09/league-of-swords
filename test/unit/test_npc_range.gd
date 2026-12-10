@@ -1031,9 +1031,22 @@ func test_watchkeeper_slime_quest_atomic_progress_and_reward() -> void:
 	var saved: WorldState = store.load_world("slime").get("value")
 	assert_eq(saved.flags.get("q12_slime.count"), 0)
 	store.fail_write = false
+	var rng := RandomNumberGenerator.new()
+	var drop_seed := 0
+	for seed_value in range(512):
+		rng.seed = seed_value
+		if rng.randf() < 0.15:
+			drop_seed = seed_value
+			break
+	rng.seed = drop_seed
+	sim.rng = rng
 	sim.apply_damage(player.id, first, 1000.0)
 	sim.apply_damage(player.id, first, 1000.0)
 	assert_eq(state.flags.get("q12_slime.count"), 1)
+	var drops := state.inventory.items_of("ground:floor1")
+	assert_eq(drops.size(), 1)
+	if not drops.is_empty():
+		assert_eq(state.inventory.def_id_of(drops[0]), "trail_vest")
 	for i in range(3):
 		var next := sim.spawn_enemy("bog_slime", Vector2i(2, 2))
 		sim.apply_damage(player.id, next, 1000.0)

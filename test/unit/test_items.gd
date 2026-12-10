@@ -66,6 +66,15 @@ func test_real_items_json_loads_and_validates() -> void:
 	])
 	var guardian := db.get_loot_table("ruin_guardian")
 	assert_eq(guardian["entries"], [{"item_id": "quest_diamond", "chance": 1.0}])
+	var trail_vest := db.get_item("trail_vest")
+	assert_eq(ItemDB.validate_item(trail_vest).size(), 0)
+	assert_eq(trail_vest.get("name"), "Trail Vest")
+	assert_eq(trail_vest.get("type"), "armor")
+	assert_eq(int(trail_vest.get("floor_tier")), 1)
+	assert_eq(float(trail_vest.get("stats", {}).get("defense")), 4.0)
+	var slime := db.get_loot_table("bog_slime")
+	assert_eq(int(slime["roll_count"]), 1)
+	assert_eq(slime["entries"], [{"item_id": "trail_vest", "chance": 0.15}])
 
 
 func test_loot_drop_and_pickup_and_invalid_pickup() -> void:

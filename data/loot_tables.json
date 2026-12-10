@@ -16,6 +16,15 @@
       }
     ]
   },
+  "bog_slime": {
+    "roll_count": 1,
+    "entries": [
+      {
+        "item_id": "trail_vest",
+        "chance": 0.15
+      }
+    ]
+  },
   "ruin_guardian": {
     "roll_count": 1,
     "entries": [

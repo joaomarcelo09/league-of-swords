@@ -290,6 +290,47 @@ func test_stalker_fang_drop_pickup_equip_and_save() -> void:
 	assert_eq(loaded.inventory.equipped_stats(base_stats, "character:hero").weapon_damage, 7.0)
 
 
+func test_trail_vest_drop_pickup_equip_and_save() -> void:
+	var world := WorldState.new()
+	world.inventory = Inventory.new(_item_db)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 987654321
+	var vest_uid := 0
+	for i in range(512):
+		var drops := Loot.roll("bog_slime", "floor1", world.inventory, rng)
+		if not drops.is_empty():
+			vest_uid = drops[0]
+			break
+	assert_gt(vest_uid, 0)
+	if vest_uid == 0:
+		return
+	assert_eq(world.inventory.def_id_of(vest_uid), "trail_vest")
+	assert_eq(world.inventory.owner_of(vest_uid), "ground:floor1")
+	assert_true(world.inventory.pickup(vest_uid, "character:hero"))
+	assert_has(world.inventory.items_of("character:hero"), vest_uid)
+	var weapon_uid := world.inventory.create("iron_sword", "character:hero")
+	var armor_uid := world.inventory.create("leather_vest", "character:hero")
+	assert_true(world.inventory.equip("character:hero", weapon_uid))
+	assert_true(world.inventory.equip("character:hero", armor_uid))
+	assert_true(world.inventory.equip("character:hero", vest_uid))
+	assert_eq(world.inventory.get_equipped("character:hero", "weapon"), weapon_uid)
+	assert_eq(world.inventory.get_equipped("character:hero", "armor"), vest_uid)
+	assert_eq(world.inventory.owner_of(armor_uid), "character:hero")
+	var base_stats := Stats.from_dict(_registry.get_balance("player"))
+	assert_eq(world.inventory.equipped_stats(base_stats, "character:hero").defense, base_stats.defense + 4.0)
+	assert_true(_store.save_world("slot_1", world).get("ok", false))
+	var loaded: WorldState = _store.load_world("slot_1").get("value")
+	assert_not_null(loaded)
+	if loaded == null:
+		return
+	assert_eq(loaded.inventory.def_id_of(vest_uid), "trail_vest")
+	assert_eq(loaded.inventory.owner_of(vest_uid), "character:hero")
+	assert_eq(loaded.inventory.owner_of(armor_uid), "character:hero")
+	assert_eq(loaded.inventory.get_equipped("character:hero", "armor"), vest_uid)
+	assert_eq(loaded.inventory.get_equipped("character:hero", "weapon"), weapon_uid)
+	assert_eq(loaded.inventory.equipped_stats(base_stats, "character:hero").defense, base_stats.defense + 4.0)
+
+
 func test_world_round_trip_equals() -> void:
 	var world := WorldState.new()
 	world.seed = 4242
