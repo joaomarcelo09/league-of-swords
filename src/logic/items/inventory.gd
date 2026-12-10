@@ -309,7 +309,7 @@ func use(uid: int, entity: Variant, character_owner: String = "") -> bool:
 
 	var max_hp := 0.0
 	if "stats" in entity and entity.stats != null and entity.stats.max_hp > 0.0:
-		max_hp = entity.stats.max_hp
+		max_hp = equipped_stats(entity.stats, acting_owner).max_hp
 	elif "max_hp" in entity and float(entity.max_hp) > 0.0:
 		max_hp = float(entity.max_hp)
 

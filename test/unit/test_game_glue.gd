@@ -238,6 +238,50 @@ func test_main_view_integration() -> void:
 	_clean_dir(temp_root)
 
 
+func test_saved_hp_restores_after_equipment_and_clamps() -> void:
+	var temp_root := "user://test_saves/vest_hp_glue_%d" % int(Time.get_unix_time_from_system() * 1000.0)
+	_clean_dir(temp_root)
+	var item_db := ItemDB.new(_registry)
+	var store := SaveStore.new(temp_root, item_db)
+	for scenario in [
+		{"hp": 110.0, "equipped": true, "expected": 110.0},
+		{"hp": 999.0, "equipped": true, "expected": 115.0},
+		{"hp": 110.0, "equipped": false, "expected": 100.0},
+	]:
+		var character := CharacterState.new()
+		character.id = "vest_hero"
+		character.name = "Hero"
+		character.zone = "floor1"
+		character.stats = Stats.new(100.0, 10.0, 2.0, 1.0, 1.0, 5.0)
+		character.hp = scenario["hp"]
+		var saved_world := WorldState.new()
+		saved_world.inventory = Inventory.new(item_db)
+		var vest := saved_world.inventory.create("reinforced_vest", "character:vest_hero")
+		if scenario["equipped"]:
+			assert_true(saved_world.inventory.equip("character:vest_hero", vest))
+		assert_true(store.save_character("vest_slot", character).get("ok", false))
+		assert_true(store.save_world("vest_slot", saved_world).get("ok", false))
+		var character_result := store.load_character("vest_slot", character.id)
+		var world_result := store.load_world("vest_slot")
+		assert_true(character_result.get("ok", false))
+		assert_true(world_result.get("ok", false))
+		var view := MainView.new()
+		autofree(view)
+		view.save_root = temp_root
+		view.save_slot = "vest_slot"
+		view.character_state = character_result.get("value")
+		view.world_state = world_result.get("value")
+		view._ready()
+		assert_eq(view.player.hp, scenario["expected"])
+		if scenario["equipped"]:
+			assert_eq(view.world.effective_stats(view.player).max_hp, 115.0)
+			assert_true(PlayerInput.activate_inventory_item(view.inventory, view.item_db, vest, view.player))
+			assert_eq(view.player.hp, 100.0)
+			assert_true(PlayerInput.activate_inventory_item(view.inventory, view.item_db, vest, view.player))
+			assert_eq(view.player.hp, 100.0)
+	_clean_dir(temp_root)
+
+
 func test_new_character_preserves_spawn_delay_after_death() -> void:
 	var temp_root := "user://test_saves/main_view_respawn_%d" % int(Time.get_unix_time_from_system() * 1000.0)
 	_clean_dir(temp_root)

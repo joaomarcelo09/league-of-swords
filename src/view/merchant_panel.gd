@@ -56,6 +56,10 @@ var tool_commit: Callable
 var tool_error: String = ""
 var tool_label: Label = null
 var tool_button: Button = null
+var reinforced_vest_commit: Callable
+var reinforced_vest_error: String = ""
+var reinforced_vest_label: Label = null
+var reinforced_vest_button: Button = null
 var training_sword_commit: Callable
 var training_sword_error: String = ""
 var training_sword_label: Label = null
@@ -123,6 +127,16 @@ func _init() -> void:
 	var content := VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(content)
+
+	reinforced_vest_label = Label.new()
+	reinforced_vest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	reinforced_vest_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	content.add_child(reinforced_vest_label)
+
+	reinforced_vest_button = Button.new()
+	reinforced_vest_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	reinforced_vest_button.pressed.connect(_on_reinforced_vest_pressed)
+	content.add_child(reinforced_vest_button)
 
 	training_sword_label = Label.new()
 	training_sword_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -272,6 +286,7 @@ func place_center(viewport_size: Vector2) -> void:
 ## Opens the panel for a zone NPC entry; taken items go to `p_character_owner`
 ## ("character:<id>").
 func open_for(p_npc: Dictionary, p_inventory: Inventory, p_item_db: ItemDB, p_character_owner: String, p_quest_flags: Dictionary = {}) -> void:
+	reinforced_vest_error = ""
 	training_sword_error = ""
 	skill_error = ""
 	quest_error = ""
@@ -312,6 +327,7 @@ func get_title() -> String:
 
 ## Rebuilds one row (name + Take button) per stock item.
 func refresh() -> void:
+	_refresh_reinforced_vest()
 	_refresh_training_sword()
 	_refresh_skills()
 	_refresh_quest()
@@ -697,6 +713,32 @@ func _on_ledger_pressed() -> void:
 		ledger_error = "That did not work. Please try again."
 	else:
 		ledger_error = ""
+		quest_changed.emit()
+	refresh()
+
+
+func _refresh_reinforced_vest() -> void:
+	var is_tavi := merchant_id == "floor1_city_merchant"
+	reinforced_vest_label.visible = is_tavi
+	reinforced_vest_button.visible = is_tavi and quest_flags.get("i12_reinforced_vest.claimed", false) != true
+	if not is_tavi:
+		return
+	if quest_flags.get("i12_reinforced_vest.claimed", false) == true:
+		reinforced_vest_label.text = "Completed: You claimed Tavi's Reinforced Vest (+2 defense, +15 maximum HP)."
+	else:
+		reinforced_vest_label.text = "Tavi offers a Reinforced Vest: +2 defense, +15 maximum HP."
+		reinforced_vest_button.text = "Claim Reinforced Vest"
+	if not reinforced_vest_error.is_empty():
+		reinforced_vest_label.text = reinforced_vest_error
+
+
+func _on_reinforced_vest_pressed() -> void:
+	if merchant_id != "floor1_city_merchant" or quest_flags.get("i12_reinforced_vest.claimed", false) != false:
+		return
+	if not reinforced_vest_commit.is_valid() or not bool(reinforced_vest_commit.call(character_owner)):
+		reinforced_vest_error = "Could not save the Reinforced Vest reward. Please try again."
+	else:
+		reinforced_vest_error = ""
 		quest_changed.emit()
 	refresh()
 

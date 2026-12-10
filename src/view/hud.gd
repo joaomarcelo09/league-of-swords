@@ -777,8 +777,9 @@ func _update_hp_bar() -> void:
 
 	if player != null:
 		current_hp = player.hp
-		if player.stats != null and player.stats.max_hp > 0.0:
-			max_hp = player.stats.max_hp
+		var stats := world.effective_stats(player) if world != null else player.stats
+		if stats != null and stats.max_hp > 0.0:
+			max_hp = stats.max_hp
 		elif registry != null:
 			var val: Variant = registry.get_balance("player.max_hp")
 			if val != null and float(val) > 0.0:
@@ -1077,6 +1078,8 @@ func refresh_inventory() -> void:
 		if item_type in ["weapon", "armor"]:
 			is_equipped = inventory.get_equipped(char_owner, item_type) == uid
 
+		if def_id == "reinforced_vest":
+			item_name += " (+2 defense, +15 maximum HP)"
 		var row_text := format_inventory_row(item_name, is_equipped)
 
 		var btn := Button.new()

@@ -145,8 +145,8 @@ static func from_dict(dict: Dictionary, arg1: Variant = null, arg2: Variant = nu
 				return _fail("Stats field '%s' must be >= 0 (got %s)" % [key, str(val)], out_error)
 
 	var hp_value: Variant = dict.get("hp", stats_dict["max_hp"])
-	if not (hp_value is int or hp_value is float) or not is_finite(float(hp_value)) or float(hp_value) < 0.0 or float(hp_value) > float(stats_dict["max_hp"]):
-		return _fail("Invalid 'hp' field (expected a finite value between 0 and max_hp)", out_error)
+	if not (hp_value is int or hp_value is float) or not is_finite(float(hp_value)) or float(hp_value) < 0.0:
+		return _fail("Invalid 'hp' field (expected a finite nonnegative value)", out_error)
 
 	if not dict.has("zone"):
 		return _fail("Missing 'zone' field", out_error)
