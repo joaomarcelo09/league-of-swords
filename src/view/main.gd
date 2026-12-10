@@ -687,9 +687,11 @@ func _commit_skill(action: String, slot: String, skill_id: String) -> String:
 			teacher = "floor1_watchkeeper"
 		elif skill_id == "close_arc":
 			teacher = "floor1_smith"
+		elif skill_id == "measured_thrust":
+			teacher = "floor1_cartographer"
 		if teacher.is_empty() or not world.npc_in_range(player.id, teacher):
 			return "Move closer to the skill teacher."
-	elif not world.npc_in_range(player.id, "floor1_watchkeeper") and not world.npc_in_range(player.id, "floor1_smith"):
+	elif not world.npc_in_range(player.id, "floor1_watchkeeper") and not world.npc_in_range(player.id, "floor1_smith") and not world.npc_in_range(player.id, "floor1_cartographer"):
 		return "Move closer to a skill teacher."
 	var candidate := CharacterState.from_dict(character_state.to_dict())
 	if candidate == null:
