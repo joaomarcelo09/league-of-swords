@@ -902,3 +902,19 @@ func test_workshop_character_survives_save_and_load() -> void:
 	var loaded: CharacterState = _store.load_character("slot_1", character.id).get("value")
 	assert_true(loaded.equals(character))
 	assert_eq(loaded.appearance, character.appearance)
+
+
+func test_surveyor_character_survives_save_and_load() -> void:
+	var character := CharacterState.new()
+	character.id = "surveyor"
+	character.name = "Explorer"
+	character.appearance = {"hair": "original"}
+	character.stats = Stats.new(100.0, 10.0, 4.0, 1.5, 1.0, 8.0)
+	character.hp = 70.0
+	character.zone = "floor1"
+	character.unlocked_outfits.assign(["wayfarer", "workshop", "surveyor"])
+	character.selected_outfit = "surveyor"
+	assert_true(_store.save_character("slot_1", character).get("ok", false))
+	var loaded: CharacterState = _store.load_character("slot_1", character.id).get("value")
+	assert_true(loaded.equals(character))
+	assert_eq(loaded.appearance, character.appearance)

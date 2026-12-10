@@ -118,7 +118,7 @@ func select_outfit(outfit: String, sheet_root: String = "") -> bool:
 	if outfit == "default":
 		outfit_textures.clear()
 		return true
-	if outfit not in ["wayfarer", "workshop"] or sheet_root.is_empty():
+	if outfit not in ["wayfarer", "workshop", "surveyor"] or sheet_root.is_empty():
 		outfit_textures.clear()
 		return false
 	var loaded: Dictionary = {}
