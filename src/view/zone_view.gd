@@ -50,6 +50,7 @@ var shop_cue_layer: TileMapLayer = null
 var ruin_layers: Array[TileMapLayer] = []
 var entrance_layer: TileMapLayer = null
 var road_edge_layers: Array[TileMapLayer] = []
+var fork_labels: Array[Label] = []
 
 const DECOR_LAYER_NAME: String = "DecorLayer"
 
@@ -94,6 +95,9 @@ func build(zone: Zone, neighbor_type: Callable = Callable()) -> void:
 	clear()
 	decor_layer.clear()
 	shop_cue_layer.clear()
+	for label: Label in fork_labels:
+		label.free()
+	fork_labels.clear()
 	for layer: TileMapLayer in road_edge_layers:
 		if layer != null:
 			layer.free()
@@ -130,9 +134,11 @@ func build(zone: Zone, neighbor_type: Callable = Callable()) -> void:
 				shop_cue_layer.set_cell(t, WATCHKEEPER_CUE_SOURCE_ID, Vector2i.ZERO)
 			if decor_id == "house_a_wall_cartographer":
 				shop_cue_layer.set_cell(t, CARTOGRAPHER_CUE_SOURCE_ID, Vector2i.ZERO)
-			if decor_id in ["ruin_way_north", "ruin_way_south"]:
-				var direction := 0 if decor_id == "ruin_way_north" else 1
+			if decor_id in ["ruin_way_north", "ruin_way_south", "eastern_fork"]:
+				var direction := ["ruin_way_north", "ruin_way_south", "eastern_fork"].find(decor_id)
 				decor_layer.set_cell(t, RUIN_WAYFINDING_SOURCE_ID, Vector2i(direction, 0))
+				if decor_id == "eastern_fork":
+					_build_fork_label(t)
 				continue
 			if decor_id == "watchkeeper_notice":
 				decor_layer.set_cell(t, SAFETY_NOTICE_SOURCE_ID, Vector2i.ZERO)
@@ -182,6 +188,20 @@ func build(zone: Zone, neighbor_type: Callable = Callable()) -> void:
 				# Unknown decor id: draw nothing (ground tile still shows), warn once.
 				_warned_decor[decor_id] = true
 				push_warning("ZoneView: decor id '%s' not in tileset %s, skipped" % [decor_id, tileset_path])
+
+
+func _build_fork_label(tile: Vector2i) -> void:
+	var label := Label.new()
+	label.name = "EasternForkLabel"
+	label.text = "< CITY\nRUIN >\nBOSS v"
+	label.position = Vector2(tile * tile_px) + Vector2(-10, -48)
+	label.add_theme_font_size_override("font_size", 12)
+	label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.73))
+	label.add_theme_color_override("font_outline_color", Color(0.15, 0.09, 0.05))
+	label.add_theme_constant_override("outline_size", 2)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	decor_layer.add_child(label)
+	fork_labels.append(label)
 
 
 func _build_road_edges(zone: Zone, tile: Vector2i, neighbor_type: Callable) -> void:
@@ -375,7 +395,7 @@ func _ensure_tileset() -> void:
 	var wayfinding_source := TileSetAtlasSource.new()
 	wayfinding_source.texture = load(RUIN_WAYFINDING_TEXTURE_PATH) as Texture2D
 	wayfinding_source.texture_region_size = Vector2i(32, 32)
-	for x in range(2):
+	for x in range(3):
 		wayfinding_source.create_tile(Vector2i(x, 0))
 	ts.add_source(wayfinding_source, RUIN_WAYFINDING_SOURCE_ID)
 	tile_set = ts
