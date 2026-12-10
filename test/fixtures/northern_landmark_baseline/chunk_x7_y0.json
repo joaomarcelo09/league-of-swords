@@ -1,0 +1,31 @@
+{
+  "legend": {
+    "#": {
+      "type": "wall",
+      "walkable": false
+    },
+    ",": {
+      "type": "grass",
+      "walkable": true,
+      "decor": "grass_tuft"
+    },
+    ".": {
+      "type": "grass",
+      "walkable": true
+    }
+  },
+  "entry": [16, 16],
+  "npcs": [],
+  "spawns": [],
+  "spawn_areas": [
+    {
+      "id": "edge_fields",
+      "enemies": ["ash_stalker", "cinder_bat", "bog_slime", "cinder_bat"],
+      "tiles": [[6, 6], [15, 6], [24, 6], [6, 24], [15, 24], [24, 24]],
+      "max_population": 4,
+      "respawn_s": 30,
+      "player_exclusion_tiles": 8
+    }
+  ],
+  "exits": []
+}

@@ -35,6 +35,9 @@ func test_collision_art_entries_and_encounters() -> void:
 				elif world_tile in [Vector2i(222, 51), Vector2i(227, 51)]:
 					assert_eq(zone.decor_at(tile), "rubble", str(world_tile))
 					assert_eq(zone.tile_type(tile + Vector2i.DOWN), "path", str(world_tile))
+				elif world_tile.x in [228, 229] and world_tile.y >= 32 and world_tile.y <= 51:
+					assert_eq(zone.tile_type(tile), "path", str(world_tile))
+					assert_false(zone.is_safe(tile), str(world_tile))
 				else:
 					assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str(world_tile))
 					assert_eq(zone.decor_at(tile), baseline.decor_at(tile), str(world_tile))
