@@ -23,6 +23,13 @@ func test_fork_preserves_chunk_and_renders_wayfinding() -> void:
 	assert_eq(zone.decor_at(SIGN), "eastern_fork")
 	assert_eq(view.decor_layer.get_cell_source_id(SIGN), ZoneView.RUIN_WAYFINDING_SOURCE_ID)
 	assert_eq(view.decor_layer.get_cell_atlas_coords(SIGN), Vector2i(2, 0))
+	assert_eq(view.fork_labels.size(), 1)
+	var label: Label = view.fork_labels[0]
+	assert_eq(label.text, "< CITY\nRUIN >\nBOSS v")
+	assert_eq(label.get_theme_font_size("font_size"), 12)
+	assert_eq(label.get_theme_constant("outline_size"), 2)
+	assert_eq(label.position, Vector2(SIGN * view.tile_px) + Vector2(-10, -48))
+	assert_eq(view.decor_layer.get_cell_atlas_coords(Vector2i(24, 2)), Vector2i(0, 0))
 	assert_true(zone.is_walkable(SIGN))
 	assert_false(zone.is_safe(SIGN))
 	assert_eq(zone.tile_type(Vector2i(10, 2)), "path")
@@ -37,6 +44,10 @@ func test_fork_preserves_chunk_and_renders_wayfinding() -> void:
 			assert_false(zone.find_path(SIGN, tile).is_empty())
 	var world := WorldMap.load_file(DIR + "/world.json")
 	assert_true(world.transition_at("floor1_x6_y2", SIGN).is_empty())
+	view.build(zone)
+	assert_eq(view.fork_labels.size(), 1)
+	view.build(null)
+	assert_true(view.fork_labels.is_empty())
 
 
 func test_gate_fork_and_branches_are_reachable_both_ways() -> void:
