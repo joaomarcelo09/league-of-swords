@@ -273,8 +273,7 @@ func test_four_quarters_hold_the_same_number_of_buildings() -> void:
 	assert_gt(int(counts["NW"]), 0, "the north-west quarter holds buildings")
 	assert_eq(int(counts["NE"]), int(counts["NW"]), "northeast court replaces one building")
 	assert_eq(int(counts["SW"]), int(counts["NW"]), "southwest court replaces one building")
-	for key: String in ["SE"]:
-		assert_eq(int(counts[key]), int(counts["NW"]) + 1, "quarter %s retains its buildings" % key)
+	assert_eq(int(counts["SE"]), int(counts["NW"]), "southeast court replaces one building")
 
 
 func test_west_and_east_quarters_mirror_each_other() -> void:
