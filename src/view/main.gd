@@ -1504,6 +1504,9 @@ func _respawn_new_character() -> void:
 	if hud != null:
 		hud.clear_loot_markers()
 		hud.setup(session, world, player, inventory, item_db, registry, entities_root, zone_view)
+		var m_panel := hud.get_merchant_panel()
+		if m_panel != null:
+			m_panel.outfit_character = character_state
 
 	if death_screen != null:
 		death_screen.close()
