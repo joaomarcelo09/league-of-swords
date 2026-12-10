@@ -273,3 +273,15 @@ func test_piercing_point_footprint_is_full_size_at_cast_resolution() -> void:
 	assert_eq(fx.line_footprint(), expected)
 	fx.advance(fx.duration_s * 0.2)
 	assert_eq(fx.line_footprint(), expected)
+
+
+func test_close_arc_effect_matches_cast_cone() -> void:
+	var world := _world()
+	var player := world.spawn("player", Vector2i(2, 2), 4.0, 100.0)
+	var layer := _layer(world)
+	layer.handle_event({"type": "skill_cast", "source": player.id, "skill": "close_arc", "aim": Vector2.UP, "tick": 5})
+	var fx: VfxLayer.VfxEffect = layer.get_effects()[0]
+	var skill := _registry.get_entry("skills", "close_arc")
+	assert_eq(fx.params["dir"], Vector2.UP)
+	assert_almost_eq(float(fx.params["range"]), float(skill["range"]), 0.001)
+	assert_eq(float(fx.params["angle_deg"]), float(skill["angle_deg"]))

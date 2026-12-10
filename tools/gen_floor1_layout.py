@@ -17,13 +17,19 @@ the root of a disposable checkout containing commit 4654b1d6931d81775200229aad06
   python3 tools/apply_floor1_southeast_court.py
   python3 tools/apply_floor1_western_route.py
   python3 tools/apply_floor1_northern_route.py
+  python3 tools/apply_floor1_eastern_circuit.py
+  python3 tools/apply_floor1_residential_lane.py
+  python3 tools/apply_floor1_workshop_street.py
+  python3 tools/apply_floor1_supply_lane.py
+  python3 tools/apply_floor1_east_town_route.py
 
 The archive restores all Stack 3 authored data and the M01 northwest court;
 the scripts then restore the M11 eastern road, M03 workshop court and M15
 southern route, M05 southwest court, M17 guardian approach and M07 southeast
-court, M09 western route and M13 northern route. This snapshot replaces generated files and would overwrite later authored changes:
+court, M09 western route, M13 northern route, M19 eastern circuit and M02
+residential lane, M04 workshop street, M06 supply lane and M08 east town route. This snapshot replaces generated files and would overwrite later authored changes:
 compare the result with the intended revision and preserve those changes before
-using it. M04 is separate and is not included in this procedure.
+using it.
 
 Layout (see .team/plans/floor1-layout-sketch.md):
   - 9x4 chunks of 32x32 tiles = 288x128 tiles.
@@ -36,7 +42,8 @@ Layout (see .team/plans/floor1-layout-sketch.md):
   - The four quarters between the roads hold mirrored rows of houses and shops,
     each fronted by a two tile alley (JGT-137); the roads are dressed with
     torches, barrels and crates on the town floor beside them. The northwest
-    court replaces the footprint at world x49..56, y52..57.
+    court replaces the footprint at world x49..56, y52..57; its paved lane
+    follows y50, x51..60 and x52..53, y51.
   - Everything else is open plains (grass) with enemy spawns, including the
     three plains chunk columns east of the city (x6..x8).
 Chunks are joined seamlessly: neighbouring chunks share open edges, so the
@@ -679,6 +686,10 @@ def build_world(rng: random.Random) -> list[list[str]]:
     for y in range(52, 58):
         for x in range(49, 57):
             grid[y][x] = "Q"
+    for x in range(51, 61):
+        grid[50][x] = "Q"
+    for x in range(52, 54):
+        grid[51][x] = "Q"
 
     for x in range(GATE_X0 - 1, GATE_X0 + GATE_W + 1):
         grid[GATE_Y][x] = "P" if x in (GATE_X0 - 1, GATE_X0 + GATE_W) else "G"

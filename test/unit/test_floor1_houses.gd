@@ -271,9 +271,9 @@ func test_four_quarters_hold_the_same_number_of_buildings() -> void:
 		var half := "W" if door.x < ROAD_X_MIN else "E"
 		counts[side + half] = int(counts[side + half]) + 1
 	assert_gt(int(counts["NW"]), 0, "the north-west quarter holds buildings")
-	assert_eq(int(counts["NE"]), int(counts["NW"]), "northeast court replaces one building")
-	assert_eq(int(counts["SW"]), int(counts["NW"]), "southwest court replaces one building")
-	assert_eq(int(counts["SE"]), int(counts["NW"]), "southeast court replaces one building")
+	assert_eq(int(counts["NW"]) + 1, int(counts["NE"]), "workshop street replaces one northwest building")
+	assert_eq(int(counts["SW"]), int(counts["NW"]) + 1, "southwest court replaces one building")
+	assert_eq(int(counts["SE"]), int(counts["NW"]) + 1, "southeast court replaces one building")
 
 
 func test_west_and_east_quarters_mirror_each_other() -> void:
@@ -287,7 +287,7 @@ func test_west_and_east_quarters_mirror_each_other() -> void:
 		rects[key] = rect
 	for key: String in rects.keys():
 		var mirrored := _rect_key(_mirror_rect(rects[key]))
-		if mirrored in ["49,52,8,6", "118,36,8,6", "66,86,8,6"]:
+		if mirrored in ["49,52,8,6", "118,36,8,6", "66,86,8,6", "66,36,8,6"]:
 			continue
 		assert_true(kinds.has(mirrored), "building %s mirrors to %s" % [key, mirrored])
 		if kinds.has(mirrored):

@@ -339,6 +339,9 @@ func _init_game() -> void:
 		world.quest_flags = world_state.flags
 	session.spawn_enemies()
 	_sync_items_to_entity()
+	var effective := world.effective_stats(player)
+	if effective != null:
+		player.hp = minf(player.hp, effective.max_hp)
 
 	# 7. Create Player Marker
 	_create_player_marker()
@@ -412,6 +415,7 @@ func _init_game() -> void:
 		m_panel.tool_commit = _commit_tool
 		m_panel.training_sword_commit = _claim_training_sword
 		m_panel.field_tonic_commit = _claim_field_tonic
+		m_panel.reinforced_vest_commit = _claim_reinforced_vest
 		m_panel.herb_commit = _commit_herb
 		m_panel.marker_commit = _commit_marker
 		m_panel.slime_commit = _commit_slime_quest
@@ -677,8 +681,16 @@ func _skill_state() -> Dictionary:
 func _commit_skill(action: String, slot: String, skill_id: String) -> String:
 	if save_store == null or character_state == null or player == null or player.dead or world == null:
 		return "Skill selection unavailable."
-	if not world.npc_in_range(player.id, "floor1_watchkeeper"):
-		return "Move closer to Watchkeeper Mara."
+	if action == "unlock":
+		var teacher := ""
+		if skill_id == "piercing_point":
+			teacher = "floor1_watchkeeper"
+		elif skill_id == "close_arc":
+			teacher = "floor1_smith"
+		if teacher.is_empty() or not world.npc_in_range(player.id, teacher):
+			return "Move closer to the skill teacher."
+	elif not world.npc_in_range(player.id, "floor1_watchkeeper") and not world.npc_in_range(player.id, "floor1_smith"):
+		return "Move closer to a skill teacher."
 	var candidate := CharacterState.from_dict(character_state.to_dict())
 	if candidate == null:
 		return "Could not prepare character save."
@@ -687,9 +699,9 @@ func _commit_skill(action: String, slot: String, skill_id: String) -> String:
 	if candidate.zone.is_empty():
 		candidate.zone = "floor1"
 	if action == "unlock":
-		if candidate.unlocked_skills.has("piercing_point"):
-			return "Piercing Point already unlocked."
-		candidate.unlocked_skills.append("piercing_point")
+		if candidate.unlocked_skills.has(skill_id):
+			return "Skill already unlocked."
+		candidate.unlocked_skills.append(skill_id)
 	elif action == "select":
 		if not CharacterState.DEFAULT_SKILLS.has(slot) or not candidate.unlocked_skills.has(skill_id) or registry.get_entry("skills", skill_id).is_empty():
 			return "Invalid or locked skill."
@@ -995,6 +1007,40 @@ func _claim_training_sword(owner: String) -> bool:
 	if snapshot.inventory.create("training_sword", owner) < 0:
 		return false
 	snapshot.flags["i09_training_sword.claimed"] = true
+	var live_inventory := snapshot.inventory.to_dict()
+	var persistent_owner := character_state.id if character_state.id.begins_with("character:") else "character:" + character_state.id
+	if owner != persistent_owner:
+		var equipped := snapshot.inventory.get_all_equipped(owner)
+		for uid: int in snapshot.inventory.items_of(owner):
+			if not snapshot.inventory.transfer(uid, persistent_owner):
+				return false
+		for slot: Variant in equipped.keys():
+			if not snapshot.inventory.equip(persistent_owner, int(equipped[slot])):
+				return false
+	if not bool(save_store.save_world(save_slot, snapshot).get("ok", false)):
+		return false
+	inventory.restore(live_inventory)
+	world_state.flags.clear()
+	world_state.flags.merge(snapshot.flags, true)
+	return true
+
+
+func _claim_reinforced_vest(owner: String) -> bool:
+	if save_store == null or world_state == null or player == null or player.dead or character_state == null:
+		return false
+	if owner != "character:%d" % player.id or inventory == null or world_state.inventory != inventory:
+		return false
+	if item_db == null or not item_db.has_item("reinforced_vest"):
+		return false
+	var reward := item_db.get_item("reinforced_vest")
+	if str(reward.get("type", "")) != "armor" or not ItemDB.validate_item(reward).is_empty():
+		return false
+	var snapshot := WorldState.from_dict(world_state.to_dict(), item_db)
+	if snapshot == null or snapshot.flags.get("i12_reinforced_vest.claimed", false) != false:
+		return false
+	if snapshot.inventory.create("reinforced_vest", owner) < 0:
+		return false
+	snapshot.flags["i12_reinforced_vest.claimed"] = true
 	var live_inventory := snapshot.inventory.to_dict()
 	var persistent_owner := character_state.id if character_state.id.begins_with("character:") else "character:" + character_state.id
 	if owner != persistent_owner:

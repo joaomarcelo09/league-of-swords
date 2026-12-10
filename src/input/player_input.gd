@@ -629,9 +629,15 @@ static func activate_inventory_item(
 	var item_type := str(item.get("type", ""))
 	if item_type in ["weapon", "armor"]:
 		var current_equipped := p_inventory.get_equipped(char_owner, item_type)
+		var changed := false
 		if current_equipped == uid:
-			return p_inventory.unequip(char_owner, item_type)
-		return p_inventory.equip(char_owner, uid)
+			changed = p_inventory.unequip(char_owner, item_type)
+		else:
+			changed = p_inventory.equip(char_owner, uid)
+		if changed and player_entity.stats != null:
+			var stats := p_inventory.equipped_stats(player_entity.stats, char_owner)
+			player_entity.hp = minf(player_entity.hp, stats.max_hp)
+		return changed
 	elif item_type == "consumable":
 		return p_inventory.use(uid, player_entity, char_owner, effective_max_hp)
 	return false

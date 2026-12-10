@@ -72,6 +72,11 @@
       "safe": true,
       "decor": "crate"
     },
+    "Q": {
+      "type": "court_floor",
+      "walkable": true,
+      "safe": true
+    },
     "R": {
       "type": "road",
       "walkable": true,

@@ -915,3 +915,37 @@ func test_isolated_loot_table_bad_chance_pushes_error() -> void:
 	assert_false(reg2)
 	assert_false(custom_db.has_loot_table("bad_mob2"))
 	assert_false(_item_db.has_loot_table("bad_mob2"))
+
+
+func test_reinforced_vest_switching_and_healing() -> void:
+	var world := WorldSim.new(null, _registry, _inventory, _item_db)
+	var player := world.spawn("player", Vector2i.ZERO, 1.0)
+	var owner := "character:%d" % player.id
+	var vest := _inventory.create("reinforced_vest", owner)
+	var plate := _inventory.create("iron_plate", owner)
+	var base_hp := player.stats.max_hp
+	assert_true(PlayerInput.activate_inventory_item(_inventory, _item_db, vest, player))
+	assert_eq(world.effective_stats(player).defense, player.stats.defense + 2.0)
+	assert_eq(world.effective_stats(player).max_hp, base_hp + 15.0)
+	assert_eq(player.hp, base_hp)
+	player.hp = base_hp + 10.0
+	assert_true(PlayerInput.activate_inventory_item(_inventory, _item_db, plate, player))
+	assert_eq(player.hp, base_hp)
+	for i in range(3):
+		assert_true(PlayerInput.activate_inventory_item(_inventory, _item_db, vest, player))
+		assert_eq(player.hp, base_hp)
+		assert_true(PlayerInput.activate_inventory_item(_inventory, _item_db, plate, player))
+		assert_eq(player.hp, base_hp)
+	assert_true(PlayerInput.activate_inventory_item(_inventory, _item_db, vest, player))
+	player.hp = base_hp + 10.0
+	var tonic := _inventory.create("field_tonic", owner)
+	assert_true(_inventory.use(tonic, player, owner))
+	assert_eq(player.hp, base_hp + 15.0)
+	assert_true(_inventory.is_consumed(tonic))
+	player.hp = base_hp - 5.0
+	var potion := _inventory.create("healing_draught", owner)
+	assert_true(_inventory.use(potion, player, owner))
+	assert_eq(player.hp, base_hp + 15.0)
+	assert_true(PlayerInput.activate_inventory_item(_inventory, _item_db, vest, player))
+	assert_eq(player.hp, base_hp)
+	assert_eq(world.effective_stats(player).max_hp, base_hp)

@@ -60,6 +60,10 @@ var field_tonic_commit: Callable
 var field_tonic_error: String = ""
 var field_tonic_label: Label = null
 var field_tonic_button: Button = null
+var reinforced_vest_commit: Callable
+var reinforced_vest_error: String = ""
+var reinforced_vest_label: Label = null
+var reinforced_vest_button: Button = null
 var training_sword_commit: Callable
 var training_sword_error: String = ""
 var training_sword_label: Label = null
@@ -137,6 +141,16 @@ func _init() -> void:
 	field_tonic_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
 	field_tonic_button.pressed.connect(_on_field_tonic_pressed)
 	content.add_child(field_tonic_button)
+
+	reinforced_vest_label = Label.new()
+	reinforced_vest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	reinforced_vest_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	content.add_child(reinforced_vest_label)
+
+	reinforced_vest_button = Button.new()
+	reinforced_vest_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	reinforced_vest_button.pressed.connect(_on_reinforced_vest_pressed)
+	content.add_child(reinforced_vest_button)
 
 	training_sword_label = Label.new()
 	training_sword_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -287,6 +301,7 @@ func place_center(viewport_size: Vector2) -> void:
 ## ("character:<id>").
 func open_for(p_npc: Dictionary, p_inventory: Inventory, p_item_db: ItemDB, p_character_owner: String, p_quest_flags: Dictionary = {}) -> void:
 	field_tonic_error = ""
+	reinforced_vest_error = ""
 	training_sword_error = ""
 	skill_error = ""
 	quest_error = ""
@@ -328,6 +343,7 @@ func get_title() -> String:
 ## Rebuilds one row (name + Take button) per stock item.
 func refresh() -> void:
 	_refresh_field_tonic()
+	_refresh_reinforced_vest()
 	_refresh_training_sword()
 	_refresh_skills()
 	_refresh_quest()
@@ -416,22 +432,24 @@ func _on_outfit_pressed(action: String) -> void:
 
 
 func _refresh_skills() -> void:
-	var available := merchant_id == "floor1_watchkeeper" and skill_state.is_valid() and skill_commit.is_valid()
+	var available := merchant_id in ["floor1_watchkeeper", "floor1_smith"] and skill_state.is_valid() and skill_commit.is_valid()
 	skill_box.visible = available
 	if not available:
 		return
 	var state: Dictionary = skill_state.call()
 	var unlocked: Array = state.get("unlocked", [])
 	var loadout: Dictionary = state.get("loadout", {})
-	var has_point := unlocked.has("piercing_point")
-	skill_label.text = "Piercing Point: line, range 3.5 tiles, width 0.6, 135% damage, cooldown 5s.\nQ: %s  W: %s  R: %s" % [str(loadout.get("Q", "")), str(loadout.get("W", "")), str(loadout.get("R", ""))]
+	var offered := "close_arc" if merchant_id == "floor1_smith" else "piercing_point"
+	var description := "Close Arc: short 1.7 tile reach, broad 140 degree cone, 80% damage, cooldown 4s." if offered == "close_arc" else "Piercing Point: line, range 3.5 tiles, width 0.6, 135% damage, cooldown 5s."
+	skill_label.text = description + "\nQ: %s  W: %s  R: %s" % [str(loadout.get("Q", "")), str(loadout.get("W", "")), str(loadout.get("R", ""))]
 	if not skill_error.is_empty():
 		skill_label.text += "\n" + skill_error
-	skill_unlock.text = "Piercing Point unlocked" if has_point else "Unlock Piercing Point"
-	skill_unlock.disabled = has_point
+	var offered_name := "Close Arc" if offered == "close_arc" else "Piercing Point"
+	skill_unlock.text = offered_name + " unlocked" if unlocked.has(offered) else "Unlock " + offered_name
+	skill_unlock.disabled = unlocked.has(offered)
 	var selected := skill_choice.get_selected_id()
 	skill_choice.clear()
-	var names := {"ember_lance": "Ember Lance", "crescent_sweep": "Crescent Sweep", "mending_gale": "Mending Gale", "piercing_point": "Piercing Point"}
+	var names := {"ember_lance": "Ember Lance", "crescent_sweep": "Crescent Sweep", "mending_gale": "Mending Gale", "piercing_point": "Piercing Point", "close_arc": "Close Arc"}
 	for skill: String in unlocked:
 		if names.has(skill):
 			skill_choice.add_item(names[skill])
@@ -441,7 +459,8 @@ func _refresh_skills() -> void:
 
 
 func _on_skill_unlock() -> void:
-	skill_error = str(skill_commit.call("unlock", "", "piercing_point"))
+	var offered := "close_arc" if merchant_id == "floor1_smith" else "piercing_point"
+	skill_error = str(skill_commit.call("unlock", "", offered))
 	_refresh_skills()
 
 
@@ -739,6 +758,32 @@ func _on_field_tonic_pressed() -> void:
 		field_tonic_error = "Could not save the Field Tonic bundle. Please try again."
 	else:
 		field_tonic_error = ""
+		quest_changed.emit()
+	refresh()
+
+
+func _refresh_reinforced_vest() -> void:
+	var is_tavi := merchant_id == "floor1_city_merchant"
+	reinforced_vest_label.visible = is_tavi
+	reinforced_vest_button.visible = is_tavi and quest_flags.get("i12_reinforced_vest.claimed", false) != true
+	if not is_tavi:
+		return
+	if quest_flags.get("i12_reinforced_vest.claimed", false) == true:
+		reinforced_vest_label.text = "Completed: You claimed Tavi's Reinforced Vest (+2 defense, +15 maximum HP)."
+	else:
+		reinforced_vest_label.text = "Tavi offers a Reinforced Vest: +2 defense, +15 maximum HP."
+		reinforced_vest_button.text = "Claim Reinforced Vest"
+	if not reinforced_vest_error.is_empty():
+		reinforced_vest_label.text = reinforced_vest_error
+
+
+func _on_reinforced_vest_pressed() -> void:
+	if merchant_id != "floor1_city_merchant" or quest_flags.get("i12_reinforced_vest.claimed", false) != false:
+		return
+	if not reinforced_vest_commit.is_valid() or not bool(reinforced_vest_commit.call(character_owner)):
+		reinforced_vest_error = "Could not save the Reinforced Vest reward. Please try again."
+	else:
+		reinforced_vest_error = ""
 		quest_changed.emit()
 	refresh()
 
