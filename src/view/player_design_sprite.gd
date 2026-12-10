@@ -21,6 +21,7 @@ var seen_strikes: Dictionary = {}
 var extra_slashes: Array[Dictionary] = []
 var ground_anchor: Vector2 = Vector2(32, 60)
 var weapon_pivot: Vector2 = Vector2(32, 35)
+var outfit_textures: Dictionary = {}
 
 
 func _init() -> void:
@@ -113,6 +114,28 @@ func _make_sprite(node_name: String) -> Sprite2D:
 	return node
 
 
+func select_outfit(outfit: String, sheet_root: String = "") -> bool:
+	if outfit == "default":
+		outfit_textures.clear()
+		return true
+	if outfit != "wayfarer" or sheet_root.is_empty():
+		outfit_textures.clear()
+		return false
+	var loaded: Dictionary = {}
+	for action: String in ["idle", "walk", "attack", "recovery", "death"]:
+		var group := "locomotion" if action == "idle" or action == "walk" else "action"
+		for direction: String in DIRECTIONS.values():
+			var path := sheet_root.path_join(group).path_join(action).path_join(direction + ".png")
+			var image := CharacterAppearance.load_image("res://" + path)
+			var entry: Dictionary = data[action][direction]
+			if image == null or image.get_size() != Vector2i(int(entry["frame_count"]) * 64, 64):
+				outfit_textures.clear()
+				return false
+			loaded[str(entry["sheet"])] = ImageTexture.create_from_image(image)
+	outfit_textures = loaded
+	return true
+
+
 func reset_design() -> void:
 	last_movement_tick = -1
 	last_strike_id = 0
@@ -202,7 +225,7 @@ func _set_skill_cue(active: bool) -> void:
 func _draw_pose(action: String, direction: String, frame: int) -> void:
 	var entry: Dictionary = data[action][DIRECTIONS.get(direction, "south")]
 	var pose: Dictionary = entry["frames"][frame]
-	body.texture = textures[str(entry["sheet"])]
+	body.texture = outfit_textures.get(str(entry["sheet"]), textures[str(entry["sheet"])])
 	body.region_enabled = true
 	body.region_rect = Rect2(frame * 64, 0, 64, 64)
 	body.position = -ground_anchor

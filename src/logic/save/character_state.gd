@@ -19,6 +19,8 @@ var id: String = ""
 var status: String = "alive"
 var name: String = ""
 var appearance: Dictionary = {}
+var unlocked_outfits: Array[String] = []
+var selected_outfit: String = "default"
 var level: int = 1
 var xp: int = 0
 var stats: Stats = null
@@ -46,6 +48,8 @@ func to_dict() -> Dictionary:
 		"status": status,
 		"name": name,
 		"appearance": appearance.duplicate(true),
+		"unlocked_outfits": unlocked_outfits.duplicate(),
+		"selected_outfit": selected_outfit,
 		"level": level,
 		"xp": xp,
 		"stats": stats_dict,
@@ -165,6 +169,13 @@ static func from_dict(dict: Dictionary, arg1: Variant = null, arg2: Variant = nu
 	cs.status = str(dict["status"])
 	cs.name = str(dict["name"])
 	cs.appearance = (dict["appearance"] as Dictionary).duplicate(true)
+	var outfits: Variant = dict.get("unlocked_outfits", [])
+	if outfits is Array:
+		for outfit: Variant in outfits:
+			if outfit is String and outfit == "wayfarer" and not cs.unlocked_outfits.has(outfit):
+				cs.unlocked_outfits.append(outfit)
+	if dict.get("selected_outfit") == "wayfarer" and cs.unlocked_outfits.has("wayfarer"):
+		cs.selected_outfit = "wayfarer"
 	cs.level = int(lvl_val)
 	cs.xp = int(xp_val)
 	cs.stats = Stats.from_dict(stats_dict)
@@ -182,6 +193,8 @@ func equals(other: CharacterState) -> bool:
 	if version != other.version or id != other.id or status != other.status or name != other.name:
 		return false
 	if appearance != other.appearance or level != other.level or xp != other.xp or zone != other.zone or chunk != other.chunk:
+		return false
+	if unlocked_outfits != other.unlocked_outfits or selected_outfit != other.selected_outfit:
 		return false
 	if hp >= 0.0 and other.hp >= 0.0 and hp != other.hp:
 		return false

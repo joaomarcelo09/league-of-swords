@@ -60,6 +60,10 @@ var ledger_commit: Callable
 var ledger_error: String = ""
 var ledger_label: Label = null
 var ledger_button: Button = null
+var outfit_commit: Callable
+var outfit_character: CharacterState = null
+var outfit_error: String = ""
+var outfit_box: VBoxContainer = null
 
 var quest_label: Label = null
 var quest_button: Button = null
@@ -96,6 +100,8 @@ func _init() -> void:
 	title_label.add_theme_constant_override("shadow_offset_x", 1)
 	title_label.add_theme_constant_override("shadow_offset_y", 1)
 	vbox.add_child(title_label)
+	outfit_box = VBoxContainer.new()
+	vbox.add_child(outfit_box)
 
 	quest_label = Label.new()
 	quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -231,6 +237,7 @@ func open_for(p_npc: Dictionary, p_inventory: Inventory, p_item_db: ItemDB, p_ch
 	tool_error = ""
 	herb_error = ""
 	marker_error = ""
+	outfit_error = ""
 	npc = p_npc
 	merchant_id = str(p_npc.get("id", ""))
 	inventory = p_inventory
@@ -271,6 +278,7 @@ func refresh() -> void:
 	for child: Node in rows_vbox.get_children():
 		rows_vbox.remove_child(child)
 		child.queue_free()
+	_add_outfit_controls()
 
 	var rows := stock_rows(inventory, item_db, merchant_id)
 	if rows.is_empty():
@@ -306,6 +314,41 @@ func refresh() -> void:
 		hbox.add_child(take_btn)
 
 		rows_vbox.add_child(hbox)
+
+
+func _add_outfit_controls() -> void:
+	for child: Node in outfit_box.get_children():
+		outfit_box.remove_child(child)
+		child.queue_free()
+	if merchant_id != "floor1_city_merchant" or outfit_character == null:
+		return
+	var label := Label.new()
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	label.text = outfit_error if not outfit_error.is_empty() else "Outfit: " + ("Wayfarer" if outfit_character.selected_outfit == "wayfarer" else "Default")
+	outfit_box.add_child(label)
+	var buttons := HBoxContainer.new()
+	outfit_box.add_child(buttons)
+	if not outfit_character.unlocked_outfits.has("wayfarer"):
+		var claim := Button.new()
+		claim.text = "Claim Wayfarer outfit"
+		claim.pressed.connect(_on_outfit_pressed.bind("claim"))
+		buttons.add_child(claim)
+	else:
+		for outfit: String in ["default", "wayfarer"]:
+			var button := Button.new()
+			button.text = "Wear " + outfit.capitalize()
+			button.disabled = outfit_character.selected_outfit == outfit
+			button.pressed.connect(_on_outfit_pressed.bind(outfit))
+			buttons.add_child(button)
+
+
+func _on_outfit_pressed(action: String) -> void:
+	if not outfit_commit.is_valid() or not bool(outfit_commit.call(action, character_owner)):
+		outfit_error = "Outfit could not be saved. Please try again."
+	else:
+		outfit_error = ""
+	refresh()
 
 
 func _refresh_quest() -> void:
