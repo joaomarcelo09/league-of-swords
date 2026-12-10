@@ -45,6 +45,8 @@ func test_collision_art_entries_and_encounters() -> void:
 					assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str(world_tile))
 				elif world_tile.y == 107 and world_tile.x in [175, 176]:
 					assert_eq(zone.decor_at(tile), "bones", str(world_tile))
+				elif (world_tile.x >= 166 and world_tile.x <= 173 and world_tile.y in [108, 109]) or (world_tile.x in [166, 167] and world_tile.y >= 110 and world_tile.y <= 124):
+					assert_eq(zone.tile_type(tile), "path", str(world_tile))
 				elif world_tile == Vector2i(201, 66):
 					assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str(world_tile))
 					assert_eq(zone.decor_at(tile), "eastern_fork", str(world_tile))
@@ -72,6 +74,42 @@ func test_route_seams_and_gate_in_both_directions() -> void:
 		var field := ChunkedZone.new(chunked)
 		assert_false(field.find_path(segment[0], segment[1]).is_empty(), str(segment))
 		assert_false(field.find_path(segment[1], segment[0]).is_empty(), str(segment))
+
+
+func test_final_boss_approach_preserves_terrain_and_reaches_every_gate_return() -> void:
+	var stem := "chunk_x5_y3"
+	var zone := _load_room(stem)
+	var baseline := Zone.load_files("res://test/fixtures/boss_approach_baseline/chunk_x5_y3.map", DIR.path_join(stem + ".json"))
+	assert_true(zone.is_valid(), str(zone.errors))
+	assert_true(baseline.is_valid(), str(baseline.errors))
+	var view: ZoneView = autofree(ZoneView.new())
+	view.build(zone)
+	for y: int in range(32):
+		for x: int in range(32):
+			var tile := Vector2i(x, y)
+			var world_tile := tile + Vector2i(160, 96)
+			assert_eq(zone.is_walkable(tile), baseline.is_walkable(tile), str(world_tile))
+			assert_eq(zone.is_safe(tile), baseline.is_safe(tile), str(world_tile))
+			var approach := (world_tile.x >= 166 and world_tile.x <= 174 and world_tile.y in [108, 109]) or (world_tile.x in [166, 167] and world_tile.y >= 110 and world_tile.y <= 124)
+			if approach:
+				assert_eq(zone.tile_type(tile), "path", str(world_tile))
+				assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str(world_tile))
+			else:
+				assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str(world_tile))
+				assert_eq(zone.decor_at(tile), baseline.decor_at(tile), str(world_tile))
+	var chunked := ChunkedWorld.load_file(DIR + "/world.json", DIR)
+	chunked.update(Vector2i(174, 108))
+	var field := ChunkedZone.new(chunked)
+	for x: int in range(162, 172):
+		for target: Vector2i in [Vector2i(x, 125), Vector2i(x, 127)]:
+			assert_false(field.find_path(Vector2i(174, 108), target).is_empty(), str(target))
+			assert_false(field.find_path(target, Vector2i(174, 108)).is_empty(), str(target))
+	assert_false(zone.find_path(zone.entry, Vector2i(6, 12)).is_empty())
+	for area: Dictionary in zone.spawn_areas:
+		for spawn: Array in area["tiles"]:
+			var tile := Vector2i(int(spawn[0]), int(spawn[1]))
+			assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str(tile))
+			assert_false(zone.find_path(zone.entry, tile).is_empty(), str(tile))
 
 
 func test_old_positions_and_spawn_exclusion() -> void:

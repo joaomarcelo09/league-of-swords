@@ -21,7 +21,11 @@ func before_each() -> void:
 
 
 func _gate_transitions() -> Array[Dictionary]:
-	return _map.transitions_of(GATE_CHUNK)
+	var gates: Array[Dictionary] = []
+	for transition: Dictionary in _map.transitions_of(GATE_CHUNK):
+		if str(transition["id"]).begins_with("boss_gate_"):
+			gates.append(transition)
+	return gates
 
 
 func test_gate_is_ten_wide_in_the_south_wall_at_its_pinned_x() -> void:
@@ -31,6 +35,8 @@ func test_gate_is_ten_wide_in_the_south_wall_at_its_pinned_x() -> void:
 	for t: Dictionary in gates:
 		var tile: Vector2i = t["from_tile"]
 		assert_eq(tile.y, CHUNK - 1, "gate sits on the bottom wall row of its chunk")
+		assert_eq(t["id"], "boss_gate_%d" % (tile.x - 2))
+		assert_eq(t["kind"], "door")
 		xs.append(tile.x)
 	xs.sort()
 	for i in range(1, xs.size()):
@@ -58,15 +64,27 @@ func test_gate_tiles_are_open_and_flanked_by_posts() -> void:
 
 func test_gate_and_guardian_hole_are_the_floor_transitions() -> void:
 	var count := 0
+	var houses := ["tavi_house_door", "orrin_workshop_door", "apothecary_house_door", "watchkeeper_house_door", "cartographer_house_door"]
+	var seen_houses: Array[String] = []
+	var guardian_count := 0
 	for id: String in _map.chunk_ids():
 		for t: Dictionary in _map.transitions_of(id):
 			if str(t["id"]) == "guardian_hole":
 				assert_eq(id, "floor1_x7_y2")
+				guardian_count += 1
+				continue
+			if str(t["id"]) in houses:
+				seen_houses.append(str(t["id"]))
 				continue
 			count += 1
 			assert_eq(id, GATE_CHUNK)
 			assert_eq(t["kind"], "door")
+			assert_true(str(t["id"]).begins_with("boss_gate_"))
 	assert_eq(count, 10)
+	assert_eq(guardian_count, 1)
+	seen_houses.sort()
+	houses.sort()
+	assert_eq(seen_houses, houses)
 
 
 func test_door_zone_and_return_refs_are_valid() -> void:
