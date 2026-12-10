@@ -28,7 +28,14 @@ func test_real_items_json_loads_and_validates() -> void:
 	assert_has(item_ids, "iron_plate")
 	assert_has(item_ids, "healing_draught")
 	assert_has(item_ids, "ruin_sword")
+	assert_has(item_ids, "stalker_fang")
 	assert_eq(ItemDB.validate_item(db.get_item("ruin_sword")).size(), 0)
+	var fang := db.get_item("stalker_fang")
+	assert_eq(ItemDB.validate_item(fang).size(), 0)
+	assert_eq(fang.get("name"), "Stalker Fang")
+	assert_eq(fang.get("type"), "weapon")
+	assert_eq(int(fang.get("floor_tier")), 1)
+	assert_eq(float(fang.get("stats", {}).get("weapon_damage")), 7.0)
 	assert_gte(item_ids.size(), 5, "Should have at least 5 items")
 
 	var sword := db.get_item("iron_sword")
@@ -51,6 +58,14 @@ func test_real_items_json_loads_and_validates() -> void:
 	var lt := db.get_loot_table("ash_stalker")
 	assert_true(lt.has("entries"))
 	assert_gt((lt["entries"] as Array).size(), 0)
+	assert_eq(int(lt["roll_count"]), 1)
+	assert_eq(lt["entries"], [
+		{"item_id": "healing_draught", "chance": 0.5},
+		{"item_id": "iron_sword", "chance": 0.2},
+		{"item_id": "stalker_fang", "chance": 0.15}
+	])
+	var guardian := db.get_loot_table("ruin_guardian")
+	assert_eq(guardian["entries"], [{"item_id": "quest_diamond", "chance": 1.0}])
 
 
 func test_loot_drop_and_pickup_and_invalid_pickup() -> void:

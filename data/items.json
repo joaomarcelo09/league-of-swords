@@ -19,6 +19,16 @@
     },
     "effects": {}
   },
+  "stalker_fang": {
+    "id": "stalker_fang",
+    "name": "Stalker Fang",
+    "type": "weapon",
+    "floor_tier": 1,
+    "stats": {
+      "weapon_damage": 7.0
+    },
+    "effects": {}
+  },
   "hunting_bow": {
     "id": "hunting_bow",
     "name": "Hunting Bow",

@@ -9,6 +9,10 @@
       {
         "item_id": "iron_sword",
         "chance": 0.2
+      },
+      {
+        "item_id": "stalker_fang",
+        "chance": 0.15
       }
     ]
   },
