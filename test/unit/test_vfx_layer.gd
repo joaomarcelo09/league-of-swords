@@ -257,3 +257,19 @@ func test_skill_effect_geometry_uses_world_positions_and_pixel_scale() -> void:
 	assert_eq(layer.get_effects().size(), 0)
 	await get_tree().process_frame
 	assert_eq(layer.get_child_count(), 0)
+
+
+func test_piercing_point_footprint_is_full_size_at_cast_resolution() -> void:
+	var world := _world()
+	var player := world.spawn("player", Vector2i(2, 2), 4.0, 100.0)
+	var layer := _layer(world)
+	layer.handle_event({"type": "skill_cast", "source": player.id, "skill": "piercing_point", "aim": Vector2.UP, "tick": 5})
+	var fx: VfxLayer.VfxEffect = layer.get_effects()[0]
+	assert_true(fx.params["rectangular"])
+	var skill := _registry.get_entry("skills", "piercing_point")
+	var half_width := float(skill["width"]) * 0.5
+	var length := float(skill["range"])
+	var expected := PackedVector2Array([Vector2(half_width, 0), Vector2(half_width, -length), Vector2(-half_width, -length), Vector2(-half_width, 0)])
+	assert_eq(fx.line_footprint(), expected)
+	fx.advance(fx.duration_s * 0.2)
+	assert_eq(fx.line_footprint(), expected)

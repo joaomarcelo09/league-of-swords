@@ -262,6 +262,8 @@ func _spawn_in_zone(new_zone: Zone, spawn_tile: Vector2i, new_zone_id: String) -
 	if player != null:
 		player.skills = skills
 		if old_player != null:
+			for slot: Variant in old_player.skill_ready_ticks:
+				player.skill_ready_ticks[slot] = maxf(0.0, float(old_player.skill_ready_ticks[slot]) - float(old_world.tick_count))
 			player.level = old_player.level
 			player.xp = old_player.xp
 			if inventory != null and old_player.id != player.id:

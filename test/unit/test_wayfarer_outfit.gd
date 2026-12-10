@@ -45,6 +45,8 @@ func test_claim_selection_and_failed_save_are_atomic() -> void:
 	view.save_store = store
 	view.save_slot = "slot_1"
 	view.character_state = _character()
+	view.character_state.unlocked_skills.append("piercing_point")
+	view.character_state.skill_loadout["Q"] = "piercing_point"
 	view.player = Entity.new(1, "player", Vector2.ZERO, 0.0, 70.0, view.character_state.stats.duplicate())
 	var registry := DataRegistry.new()
 	registry.load_dir("res://data")
@@ -66,6 +68,8 @@ func test_claim_selection_and_failed_save_are_atomic() -> void:
 	var reloaded := CharacterState.from_dict(store.saved)
 	assert_eq(reloaded.selected_outfit, "wayfarer")
 	assert_eq(reloaded.unlocked_outfits, ["wayfarer"])
+	assert_true(reloaded.unlocked_skills.has("piercing_point"))
+	assert_eq(reloaded.skill_loadout["Q"], "piercing_point")
 	assert_eq(reloaded.appearance, appearance)
 	assert_eq(view.player.stats.to_dict(), stats)
 	assert_eq(view.player.hp, 70.0)

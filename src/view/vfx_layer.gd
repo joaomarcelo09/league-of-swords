@@ -90,6 +90,13 @@ class VfxEffect extends Node2D:
 		var dir: Vector2 = params.get("dir", Vector2.ZERO)
 		if dir.is_zero_approx():
 			return
+		if bool(params.get("rectangular", false)):
+			var footprint := line_footprint()
+			if not footprint.is_empty():
+				draw_colored_polygon(footprint, Color(c.r, c.g, c.b, c.a * _style("fill_alpha_ratio")))
+				footprint.append(footprint[0])
+				draw_polyline(footprint, c, 1.0, true)
+			return
 		var extend_share := _style("line_extend_share")
 		var grow := 1.0 if extend_share <= 0.0 else clampf(progress() / extend_share, 0.0, 1.0)
 		var length := float(params.get("length", 0.0)) * grow
@@ -101,6 +108,16 @@ class VfxEffect extends Node2D:
 		var poly := PackedVector2Array([perp, tip, -perp])
 		draw_colored_polygon(poly, Color(c.r, c.g, c.b, c.a * _style("fill_alpha_ratio")))
 		draw_line(Vector2.ZERO, tip, c, maxf(1.0, half_w * 0.4))
+
+	func line_footprint() -> PackedVector2Array:
+		var dir: Vector2 = params.get("dir", Vector2.ZERO)
+		var length := float(params.get("length", 0.0))
+		var half_w := float(params.get("width", 0.0)) * 0.5
+		if dir.is_zero_approx() or length <= 0.0 or half_w <= 0.0:
+			return PackedVector2Array()
+		var perp := Vector2(-dir.y, dir.x) * half_w
+		var tip := dir * length
+		return PackedVector2Array([perp, tip + perp, tip - perp, -perp])
 
 	func _draw_cone_fx(c: Color) -> void:
 		var dir: Vector2 = params.get("dir", Vector2.ZERO)
@@ -414,12 +431,15 @@ func _on_skill_cast(ev: Dictionary) -> void:
 	if shape.is_empty():
 		return
 	var tp := _tile_px()
-	var dir := _guess_direction(caster)
+	var dir: Vector2 = ev.get("aim", _guess_direction(caster))
+	if not dir.is_zero_approx():
+		dir = dir.normalized()
 	var fx: VfxEffect = null
 	match kind:
 		KIND_LINE:
 			fx = spawn_effect(vfx_id, _to_px(caster.pos), {
-				"dir": dir, "length": shape["length"] * tp, "width": shape["width"] * tp})
+				"dir": dir, "length": shape["length"] * tp, "width": shape["width"] * tp,
+				"rectangular": skill_id == "piercing_point"})
 		KIND_CONE:
 			fx = spawn_effect(vfx_id, _to_px(caster.pos), {
 				"dir": dir, "range": shape["range"] * tp, "angle_deg": shape["angle_deg"]})
@@ -429,7 +449,7 @@ func _on_skill_cast(ev: Dictionary) -> void:
 	_last_cast[source_id] = {
 		"tick": int(ev.get("tick", 0)),
 		"effect": fx,
-		"aimed": false,
+		"aimed": ev.has("aim"),
 		"vfx_id": vfx_id,
 		"skill_id": skill_id,
 		"kind": kind,

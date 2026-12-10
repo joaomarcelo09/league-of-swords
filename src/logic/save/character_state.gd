@@ -18,6 +18,11 @@ var version: int = SAVE_VERSION
 var id: String = ""
 var status: String = "alive"
 var name: String = ""
+const DEFAULT_SKILLS: Dictionary = {"Q": "ember_lance", "W": "crescent_sweep", "R": "mending_gale"}
+const AVAILABLE_SKILLS: Array[String] = ["ember_lance", "crescent_sweep", "mending_gale", "piercing_point"]
+
+var unlocked_skills: Array = ["ember_lance", "crescent_sweep", "mending_gale"]
+var skill_loadout: Dictionary = DEFAULT_SKILLS.duplicate()
 var appearance: Dictionary = {}
 var unlocked_outfits: Array[String] = []
 var selected_outfit: String = "default"
@@ -50,6 +55,8 @@ func to_dict() -> Dictionary:
 		"appearance": appearance.duplicate(true),
 		"unlocked_outfits": unlocked_outfits.duplicate(),
 		"selected_outfit": selected_outfit,
+		"unlocked_skills": unlocked_skills.duplicate(),
+		"skill_loadout": skill_loadout.duplicate(),
 		"level": level,
 		"xp": xp,
 		"stats": stats_dict,
@@ -163,7 +170,26 @@ static func from_dict(dict: Dictionary, arg1: Variant = null, arg2: Variant = nu
 	if not (((px is int or px is float) and not (px is bool)) and is_finite(float(px)) and ((py is int or py is float) and not (py is bool)) and is_finite(float(py))):
 		return _fail("Invalid 'position' coordinates (must be finite numbers)", out_error)
 
+	var unlocked: Variant = dict.get("unlocked_skills", ["ember_lance", "crescent_sweep", "mending_gale"])
+	var loadout: Variant = dict.get("skill_loadout", DEFAULT_SKILLS)
+	if not unlocked is Array or not loadout is Dictionary:
+		return _fail("Invalid skill loadout", out_error)
+	for skill: Variant in unlocked:
+		if not skill is String or not AVAILABLE_SKILLS.has(skill):
+			return _fail("Invalid unlocked skill", out_error)
+	for slot: Variant in loadout:
+		if not DEFAULT_SKILLS.has(slot) or not loadout[slot] is String or not unlocked.has(loadout[slot]):
+			return _fail("Invalid selected skill", out_error)
+	if loadout.size() != 3 or not unlocked.has("ember_lance") or not unlocked.has("crescent_sweep") or not unlocked.has("mending_gale"):
+		return _fail("Incomplete skill loadout", out_error)
+	var chosen: Array = []
+	for skill: Variant in loadout.values():
+		if chosen.has(skill):
+			return _fail("Duplicate selected skill", out_error)
+		chosen.append(skill)
 	var cs := CharacterState.new()
+	cs.unlocked_skills = unlocked.duplicate()
+	cs.skill_loadout = loadout.duplicate()
 	cs.version = int(ver_val)
 	cs.id = str(dict["id"])
 	cs.status = str(dict["status"])
@@ -197,6 +223,8 @@ func equals(other: CharacterState) -> bool:
 	if unlocked_outfits != other.unlocked_outfits or selected_outfit != other.selected_outfit:
 		return false
 	if hp >= 0.0 and other.hp >= 0.0 and hp != other.hp:
+		return false
+	if unlocked_skills != other.unlocked_skills or skill_loadout != other.skill_loadout:
 		return false
 	if position != other.position:
 		return false

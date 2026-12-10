@@ -1,22 +1,52 @@
 {
   "vfx_crescent_sweep": {
     "kind": "cone",
-    "color": [1.0, 0.62, 0.32, 0.55],
+    "color": [
+      1.0,
+      0.62,
+      0.32,
+      0.55
+    ],
     "duration_s": 0.25
   },
   "vfx_ember_lance": {
     "kind": "line",
-    "color": [1.0, 0.42, 0.16, 0.55],
+    "color": [
+      1.0,
+      0.42,
+      0.16,
+      0.55
+    ],
     "duration_s": 0.2
   },
   "vfx_mending_gale": {
     "kind": "circle",
-    "color": [0.4, 1.0, 0.55, 0.5],
+    "color": [
+      0.4,
+      1.0,
+      0.55,
+      0.5
+    ],
     "duration_s": 0.5
   },
   "vfx_shadow_step": {
     "kind": "trail",
-    "color": [0.8, 0.7, 1.0, 0.4],
+    "color": [
+      0.8,
+      0.7,
+      1.0,
+      0.4
+    ],
     "duration_s": 0.15
+  },
+  "vfx_piercing_point": {
+    "kind": "line",
+    "color": [
+      0.45,
+      0.85,
+      1.0,
+      0.48
+    ],
+    "duration_s": 0.2
   }
 }
