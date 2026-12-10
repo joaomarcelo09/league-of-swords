@@ -3,8 +3,20 @@
 tools/gen_floor1_layout.py
 
 Generates the Floor 1 chunk grid: data/zones/floor1/world.json plus one zone
-pair (<stem>.map + <stem>.json) per chunk. After restoring authored changes,
-run tools/apply_floor1_east_road.py to apply the eastern road.
+pair (<stem>.map + <stem>.json) per chunk. The generator alone does not
+preserve authored Floor 1 content. To reproduce the M03 data, run these from
+the root of a disposable checkout containing commit 4654b1d6931d81775200229aad06b604ba7894e6:
+
+  python3 tools/gen_floor1_layout.py
+  git archive 4654b1d6931d81775200229aad06b604ba7894e6 data/zones/floor1 | tar -x
+  python3 tools/apply_floor1_east_road.py
+  python3 tools/apply_floor1_workshop_court.py
+
+The archive restores all Stack 3 authored data and the M01 northwest court;
+the scripts then restore the M11 eastern road and M03 workshop court. This
+snapshot replaces generated files and would overwrite later authored changes:
+compare the result with the intended revision and preserve those changes before
+using it. M04 is separate and is not included in this procedure.
 
 Layout (see .team/plans/floor1-layout-sketch.md):
   - 9x4 chunks of 32x32 tiles = 288x128 tiles.
@@ -25,7 +37,7 @@ player walks between them while the chunk loader streams them in; no gate
 transitions are needed. The only transition is the boss gate in the south wall.
 
 Uses the Python standard library only. Output is deterministic (seeded).
-Run from the repo root: python3 tools/gen_floor1_layout.py
+Run the complete procedure above from the repo root.
 """
 
 from __future__ import annotations
