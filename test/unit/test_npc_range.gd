@@ -24,6 +24,15 @@ class FailingRewardInventory extends Inventory:
 			return false
 		return super.transfer(uid, new_owner)
 
+class FailingItemUseStore extends SaveStore:
+	var fail_target := ""
+
+	func _write_json_atomic(target_path: String, data: Dictionary) -> Dictionary:
+		if not fail_target.is_empty() and target_path.ends_with(fail_target):
+			return {"ok": false, "error": "injected failure", "value": null}
+		return super._write_json_atomic(target_path, data)
+
+
 class FailingQuestStore extends SaveStore:
 	var fail_write := false
 
@@ -1316,6 +1325,132 @@ func test_supply_request_ground_and_recovery_prevent_replacement() -> void:
 	assert_true(state.inventory.transfer(request, "merchant:floor1_city_merchant"))
 	assert_false(main._commit_supply_request("accept", owner))
 	assert_eq(state.inventory.items_of("merchant:floor1_city_merchant"), [request])
+
+
+func test_field_tonic_bundle_claim_failure_retry_and_reload() -> void:
+	var state := WorldState.new()
+	state.inventory = Inventory.new(_item_db)
+	state.flags["q03_herb.state"] = "completed"
+	var sim := WorldSim.new(_zone, _registry, state.inventory, _item_db)
+	var player := _player(sim, _center())
+	var owner := "character:%d" % player.id
+	var store := FailingQuestStore.new(TEST_ROOT, _item_db)
+	assert_true(store.save_world("tonic", state).get("ok", false))
+	var main := MainView.new()
+	autofree(main)
+	main.world_state = state
+	main.inventory = state.inventory
+	main.item_db = _item_db
+	main.player = player
+	main.save_store = store
+	main.save_slot = "tonic"
+	main.character_state = CharacterState.new()
+	main.character_state.id = "char_1"
+	main.character_state.name = "Hero"
+	var panel := MerchantPanel.new()
+	autofree(panel)
+	panel.field_tonic_commit = main._claim_field_tonic
+	panel.open_for({"id": "floor1_apothecary"}, state.inventory, _item_db, owner, state.flags)
+	assert_true(panel.field_tonic_button.visible)
+	assert_true(panel.field_tonic_button.text.contains("2"))
+	store.fail_write = true
+	panel._on_field_tonic_pressed()
+	assert_true(panel.field_tonic_label.text.contains("Could not save"))
+	assert_false(state.flags.has("i14_field_tonic.claimed"))
+	assert_eq(state.inventory.items_of(owner).size(), 0)
+	var saved: WorldState = store.load_world("tonic").get("value")
+	assert_false(saved.flags.has("i14_field_tonic.claimed"))
+	assert_eq(saved.inventory.items_of("character:char_1").size(), 0)
+	store.fail_write = false
+	panel._on_field_tonic_pressed()
+	assert_true(state.flags.get("i14_field_tonic.claimed", false))
+	assert_true(panel.field_tonic_label.text.contains("Completed"))
+	assert_false(panel.field_tonic_button.visible)
+	panel._on_field_tonic_pressed()
+	var items := state.inventory.items_of(owner)
+	assert_eq(items.size(), 2)
+	for uid: int in items:
+		assert_eq(state.inventory.def_id_of(uid), "field_tonic")
+	saved = store.load_world("tonic").get("value")
+	assert_true(saved.flags.get("i14_field_tonic.claimed", false))
+	assert_eq(saved.flags.get("q03_herb.state"), "completed")
+	assert_eq(saved.inventory.items_of("character:char_1"), items)
+	assert_false(main._claim_field_tonic(owner))
+	player.hp = 20.0
+	assert_true(main._use_field_tonic(items[0], 0.0))
+	assert_false(main._use_field_tonic(items[0], 0.0))
+	assert_eq(player.hp, 35.0)
+	saved = store.load_world("tonic").get("value")
+	assert_true(saved.inventory.is_consumed(items[0]))
+	assert_eq(saved.inventory.items_of("character:char_1"), [items[1]])
+	var saved_character: CharacterState = store.load_character("tonic", "char_1").get("value")
+	assert_eq(saved_character.hp, 35.0)
+	saved.flags["unrelated"] = true
+	saved_character.hp = 30.0
+	assert_true(store.save_world("tonic", saved).get("ok", false))
+	assert_true(store.save_character("tonic", saved_character).get("ok", false))
+	var reloaded_world: WorldState = store.load_world("tonic").get("value")
+	var reloaded_character: CharacterState = store.load_character("tonic", "char_1").get("value")
+	assert_true(reloaded_world.flags.get("unrelated", false))
+	assert_true(reloaded_world.inventory.is_consumed(items[0]))
+	assert_eq(reloaded_character.hp, 30.0)
+
+
+func test_field_tonic_use_save_failures_and_recovery() -> void:
+	for failure: String in ["item_use.json", "char_1.json", "world.json"]:
+		var slot := "tonic_" + failure.get_basename()
+		var state := WorldState.new()
+		state.inventory = Inventory.new(_item_db)
+		var sim := WorldSim.new(_zone, _registry, state.inventory, _item_db)
+		var player := _player(sim, _center())
+		player.hp = 20.0
+		var owner := "character:%d" % player.id
+		var uid := state.inventory.create("field_tonic", owner)
+		var store := FailingItemUseStore.new(TEST_ROOT, _item_db)
+		var main := MainView.new()
+		autofree(main)
+		main.world_state = state
+		main.inventory = state.inventory
+		main.item_db = _item_db
+		main.player = player
+		main.save_store = store
+		main.save_slot = slot
+		main.character_state = CharacterState.new()
+		main.character_state.id = "char_1"
+		main.character_state.name = "Hero"
+		assert_true(main.save_now().get("ok", false))
+		store.fail_target = failure
+		var used := main._use_field_tonic(uid, 100.0)
+		if failure == "item_use.json":
+			assert_false(used)
+			assert_eq(player.hp, 20.0)
+			assert_false(state.inventory.is_consumed(uid))
+		else:
+			assert_false(used)
+			assert_eq(player.hp, 35.0)
+			assert_true(state.inventory.is_consumed(uid))
+			assert_false(main._use_field_tonic(uid, 100.0))
+			assert_eq(player.hp, 35.0)
+			var journal := store._read_json_file(store.get_slot_dir(slot).path_join("item_use.json"))
+			assert_true(journal.get("ok", false))
+			assert_eq(int(journal.get("value", {}).get("version", -1)), SaveStore.SAVE_VERSION)
+			assert_false(store.load_world(slot).get("ok", true))
+			assert_false(store.save_character(slot, main.character_state).get("ok", true))
+		var reloaded := SaveStore.new(TEST_ROOT, _item_db)
+		var saved_world: WorldState = reloaded.load_world(slot).get("value")
+		var saved_character: CharacterState = reloaded.load_character(slot, "char_1").get("value")
+		var committed := failure != "item_use.json"
+		assert_eq(saved_world.inventory.is_consumed(uid), committed)
+		assert_eq(saved_character.hp, 35.0 if committed else 20.0)
+		assert_true(reloaded.load_world(slot).get("ok", false))
+		assert_eq(reloaded.load_character(slot, "char_1").get("value").hp, saved_character.hp)
+		assert_false(FileAccess.file_exists(reloaded.get_slot_dir(slot).path_join("item_use.json")))
+		saved_character.hp = 25.0
+		saved_world.flags["unrelated"] = true
+		assert_true(reloaded.save_character(slot, saved_character).get("ok", false))
+		assert_true(reloaded.save_world(slot, saved_world).get("ok", false))
+		assert_eq(reloaded.load_character(slot, "char_1").get("value").hp, 25.0)
+		assert_true(reloaded.load_world(slot).get("value").flags.get("unrelated", false))
 
 
 func test_training_sword_legacy_claim_failure_retry_and_reload() -> void:

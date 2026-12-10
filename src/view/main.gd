@@ -401,6 +401,8 @@ func _init_game() -> void:
 	if not player_input.npc_interact.is_connected(_on_npc_interact):
 		player_input.npc_interact.connect(_on_npc_interact)
 	var m_panel := hud.get_merchant_panel() if hud != null else null
+	if hud != null:
+		hud.field_tonic_use = _use_field_tonic
 	if m_panel != null:
 		m_panel.outfit_commit = _commit_outfit
 		m_panel.outfit_character = character_state
@@ -412,6 +414,7 @@ func _init_game() -> void:
 		m_panel.ledger_commit = _commit_ledger
 		m_panel.tool_commit = _commit_tool
 		m_panel.training_sword_commit = _claim_training_sword
+		m_panel.field_tonic_commit = _claim_field_tonic
 		m_panel.reinforced_vest_commit = _claim_reinforced_vest
 		m_panel.herb_commit = _commit_herb
 		m_panel.marker_commit = _commit_marker
@@ -728,6 +731,34 @@ func _on_npc_interact(npc_id: String) -> void:
 		hud.open_merchant(npc_id)
 
 
+func _use_field_tonic(uid: int, max_hp: float) -> bool:
+	if save_store == null or world_state == null or character_state == null or player == null or inventory == null or not load_error.is_empty():
+		return false
+	var previous_inventory := inventory.to_dict()
+	var previous_hp := player.hp
+	if not PlayerInput.activate_inventory_item(inventory, item_db, uid, player, max_hp):
+		return false
+	_capture_character_position()
+	_sync_progression_to_character()
+	if character_state.zone.is_empty():
+		character_state.zone = "floor1"
+	_sync_items_to_character()
+	var result := save_store.save_item_use(save_slot, character_state, world_state)
+	_sync_items_to_entity()
+	if not result.get("ok", false):
+		if not result.get("committed", false):
+			inventory.restore(previous_inventory)
+			player.hp = previous_hp
+			character_state.hp = previous_hp
+		if hud != null:
+			if result.get("committed", false):
+				hud.show_travel_message("Item use is awaiting save recovery.")
+			else:
+				hud.show_travel_message("Could not save item use. Please try again.")
+		return false
+	return true
+
+
 ## Taking from a merchant changes the world, so it is written to the save at once.
 func _on_merchant_item_taken(_uid: int) -> void:
 	save_now()
@@ -923,6 +954,41 @@ func _on_ruin_cache_interact() -> void:
 	elif hud != null:
 		hud.show_travel_message("Ruin supply cache: Healing Draught acquired")
 		hud.refresh_inventory()
+
+
+func _claim_field_tonic(owner: String) -> bool:
+	if save_store == null or world_state == null or player == null or player.dead or character_state == null:
+		return false
+	if owner != "character:%d" % player.id or inventory == null or world_state.inventory != inventory:
+		return false
+	if item_db == null or not item_db.has_item("field_tonic"):
+		return false
+	var reward := item_db.get_item("field_tonic")
+	if str(reward.get("type", "")) != "consumable" or not ItemDB.validate_item(reward).is_empty():
+		return false
+	var snapshot := WorldState.from_dict(world_state.to_dict(), item_db)
+	if snapshot == null or snapshot.flags.get("i14_field_tonic.claimed", false) != false:
+		return false
+	for i in range(2):
+		if snapshot.inventory.create("field_tonic", owner) < 0:
+			return false
+	snapshot.flags["i14_field_tonic.claimed"] = true
+	var live_inventory := snapshot.inventory.to_dict()
+	var persistent_owner := character_state.id if character_state.id.begins_with("character:") else "character:" + character_state.id
+	if owner != persistent_owner:
+		var equipped := snapshot.inventory.get_all_equipped(owner)
+		for uid: int in snapshot.inventory.items_of(owner):
+			if not snapshot.inventory.transfer(uid, persistent_owner):
+				return false
+		for slot: Variant in equipped.keys():
+			if not snapshot.inventory.equip(persistent_owner, int(equipped[slot])):
+				return false
+	if not bool(save_store.save_world(save_slot, snapshot).get("ok", false)):
+		return false
+	inventory.restore(live_inventory)
+	world_state.flags.clear()
+	world_state.flags.merge(snapshot.flags, true)
+	return true
 
 
 func _claim_training_sword(owner: String) -> bool:
