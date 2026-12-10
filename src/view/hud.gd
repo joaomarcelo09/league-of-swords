@@ -952,13 +952,12 @@ func spawn_loot_drop(event: Dictionary) -> Array[LootDropView]:
 			continue
 		var def_id := inventory.def_id_of(uid)
 
-		var item_name := def_id
-		if item_db != null and not def_id.is_empty():
+		var item_name := "Item"
+		if item_db != null and item_db.has_item(def_id):
 			var item_def := item_db.get_item(def_id)
-			if item_def.has("name"):
-				item_name = str(item_def["name"])
-		if item_name.is_empty():
-			item_name = "Item"
+			var display_name: Variant = item_def.get("name")
+			if display_name is String and not display_name.strip_edges().is_empty():
+				item_name = display_name.strip_edges()
 
 		var world_pos := base_pos
 		if count > 1:
@@ -976,7 +975,25 @@ func spawn_loot_drop(event: Dictionary) -> Array[LootDropView]:
 		loot_markers[uid] = marker
 		spawned.append(marker)
 
+	_update_loot_labels(tile)
 	return spawned
+
+
+func _update_loot_labels(tile: Vector2i) -> void:
+	var markers: Array[LootDropView] = []
+	for marker: LootDropView in loot_markers.values():
+		if is_instance_valid(marker) and marker.tile == tile:
+			markers.append(marker)
+	if markers.is_empty():
+		return
+	for marker: LootDropView in markers:
+		marker.label.visible = false
+	var first := markers[0]
+	var text := first.item_name
+	if markers.size() > 1:
+		text += " +%d" % (markers.size() - 1)
+	first.set_label_text(text)
+	first.label.visible = true
 
 
 func pickup_loot_item(uid: int) -> bool:
@@ -989,6 +1006,8 @@ func pickup_loot_item(uid: int) -> bool:
 			var marker: LootDropView = loot_markers[uid]
 			loot_markers.erase(uid)
 			if marker != null and is_instance_valid(marker):
+				marker.label.visible = false
+				_update_loot_labels(marker.tile)
 				marker.queue_free()
 		refresh_inventory()
 		return true
@@ -1069,7 +1088,7 @@ func refresh_inventory() -> void:
 		var def_id := inventory.def_id_of(uid)
 		var item_name := def_id
 		var item_type := ""
-		if item_db != null and not def_id.is_empty():
+		if item_db != null and item_db.has_item(def_id):
 			var item_def := item_db.get_item(def_id)
 			if item_def.has("name"):
 				item_name = str(item_def["name"])
