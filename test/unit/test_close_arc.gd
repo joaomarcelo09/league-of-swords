@@ -70,7 +70,13 @@ func test_cone_boundaries_cast_and_cooldown() -> void:
 		assert_false(SkillSystem.in_shape(skill, Vector2.ZERO, Vector2.RIGHT, Vector2.from_angle(deg_to_rad(70.1 * side))))
 	view.player.skills["Q"] = "close_arc"
 	var inside := view.world.spawn("enemy", Vector2i(6, 2), 0.0, 500.0)
-	var beyond := view.world.spawn("enemy", Vector2i(8, 2), 0.0, 500.0)
+	var beyond := view.world.spawn("enemy", Vector2i(7, 2), 0.0, 500.0)
+	var behind := view.world.spawn("enemy", Vector2i(4, 2), 0.0, 500.0)
+	assert_not_null(inside)
+	assert_not_null(beyond)
+	assert_not_null(behind)
+	if inside == null or beyond == null or behind == null:
+		return
 	view.world.submit(Commands.cast_skill(view.player.id, "Q", view.player.pos + Vector2.RIGHT))
 	var cast_events: Array[Dictionary] = []
 	for tick in range(int(round(0.15 / view.world.tick_length))):
@@ -82,6 +88,7 @@ func test_cone_boundaries_cast_and_cooldown() -> void:
 			hits += 1
 	assert_eq(hits, 1)
 	assert_eq(beyond.hp, 500.0)
+	assert_eq(behind.hp, 500.0)
 	var ready := float(view.player.skill_ready_ticks["Q"])
 	assert_almost_eq(ready - float(view.world.tick_count), 4.0 / view.world.tick_length, 0.001)
 	view.world.submit(Commands.cast_skill(view.player.id, "Q", view.player.pos + Vector2.RIGHT))
