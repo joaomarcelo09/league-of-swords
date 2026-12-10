@@ -1,5 +1,6 @@
 {
   "legend": {
+    "p": {"type": "path", "walkable": true},
     "#": {
       "type": "wall",
       "walkable": false
