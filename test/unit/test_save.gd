@@ -252,6 +252,44 @@ func test_apothecary_stock_invalid_world_is_unchanged() -> void:
 	assert_false(FileAccess.file_exists(_store.get_world_file_path("slot_1")))
 
 
+func test_stalker_fang_drop_pickup_equip_and_save() -> void:
+	var world := WorldState.new()
+	world.inventory = Inventory.new(_item_db)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 987654321
+	var found: Array[String] = []
+	var fang_uid := 0
+	for i in range(512):
+		var drops := Loot.roll("ash_stalker", "floor1", world.inventory, rng)
+		for uid in drops:
+			var item_id := world.inventory.def_id_of(uid)
+			if not found.has(item_id):
+				found.append(item_id)
+			if item_id == "stalker_fang" and fang_uid == 0:
+				fang_uid = uid
+	assert_has(found, "healing_draught")
+	assert_has(found, "iron_sword")
+	assert_has(found, "stalker_fang")
+	assert_gt(fang_uid, 0)
+	if fang_uid == 0:
+		return
+	assert_eq(world.inventory.owner_of(fang_uid), "ground:floor1")
+	assert_true(world.inventory.pickup(fang_uid, "character:hero"))
+	assert_eq(world.inventory.owner_of(fang_uid), "character:hero")
+	assert_true(world.inventory.equip("character:hero", fang_uid))
+	var base_stats := Stats.from_dict(_registry.get_balance("player"))
+	assert_eq(world.inventory.equipped_stats(base_stats, "character:hero").weapon_damage, 7.0)
+	assert_true(_store.save_world("slot_1", world).get("ok", false))
+	var loaded: WorldState = _store.load_world("slot_1").get("value")
+	assert_not_null(loaded)
+	if loaded == null:
+		return
+	assert_eq(loaded.inventory.def_id_of(fang_uid), "stalker_fang")
+	assert_eq(loaded.inventory.owner_of(fang_uid), "character:hero")
+	assert_eq(loaded.inventory.get_equipped("character:hero", "weapon"), fang_uid)
+	assert_eq(loaded.inventory.equipped_stats(base_stats, "character:hero").weapon_damage, 7.0)
+
+
 func test_world_round_trip_equals() -> void:
 	var world := WorldState.new()
 	world.seed = 4242
