@@ -414,7 +414,9 @@ func _on_skill_cast(ev: Dictionary) -> void:
 	if shape.is_empty():
 		return
 	var tp := _tile_px()
-	var dir := _guess_direction(caster)
+	var dir: Vector2 = ev.get("aim", _guess_direction(caster))
+	if not dir.is_zero_approx():
+		dir = dir.normalized()
 	var fx: VfxEffect = null
 	match kind:
 		KIND_LINE:
@@ -429,7 +431,7 @@ func _on_skill_cast(ev: Dictionary) -> void:
 	_last_cast[source_id] = {
 		"tick": int(ev.get("tick", 0)),
 		"effect": fx,
-		"aimed": false,
+		"aimed": ev.has("aim"),
 		"vfx_id": vfx_id,
 		"skill_id": skill_id,
 		"kind": kind,

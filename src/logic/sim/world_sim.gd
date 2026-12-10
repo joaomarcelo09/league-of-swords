@@ -1693,6 +1693,7 @@ func _resolve_cast_skill(entity: Entity, cmd: Commands.CastSkill, skill: Diction
 		"source": entity.id,
 		"skill": skill_id,
 		"slot": cmd.slot,
+		"aim": cmd.aim - entity.pos,
 	})
 
 	var aim_offset := cmd.aim - entity.pos

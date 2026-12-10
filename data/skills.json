@@ -66,5 +66,23 @@
     "vfx": "vfx_shadow_step",
     "description": "Slip a few paces toward the cursor in a blur of shadow.",
     "data_ref": "balance.dash"
+  },
+  "piercing_point": {
+    "name": "Piercing Point",
+    "slot": "Q",
+    "icon": "icon_piercing_point",
+    "vfx": "vfx_piercing_point",
+    "description": "A precise line thrust: 3.5 tile range, 0.6 tile width, 135% damage, 5 second cooldown.",
+    "cooldown_s": 5.0,
+    "cast_time_s": 0.25,
+    "shape": "line",
+    "range": 3.5,
+    "width": 0.6,
+    "effects": [
+      {
+        "type": "damage",
+        "mult": 1.35
+      }
+    ]
   }
 }
