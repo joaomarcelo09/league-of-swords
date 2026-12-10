@@ -37,5 +37,8 @@
   },
   "player_wayfarer": {
     "sheet_root": "assets/characters/player_design/wayfarer"
+  },
+  "player_workshop": {
+    "sheet_root": "assets/characters/player_design/workshop"
   }
 }

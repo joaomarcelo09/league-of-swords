@@ -198,10 +198,11 @@ static func from_dict(dict: Dictionary, arg1: Variant = null, arg2: Variant = nu
 	var outfits: Variant = dict.get("unlocked_outfits", [])
 	if outfits is Array:
 		for outfit: Variant in outfits:
-			if outfit is String and outfit == "wayfarer" and not cs.unlocked_outfits.has(outfit):
+			if outfit is String and outfit in ["wayfarer", "workshop"] and not cs.unlocked_outfits.has(outfit):
 				cs.unlocked_outfits.append(outfit)
-	if dict.get("selected_outfit") == "wayfarer" and cs.unlocked_outfits.has("wayfarer"):
-		cs.selected_outfit = "wayfarer"
+	var selected: Variant = dict.get("selected_outfit")
+	if selected is String and selected in ["wayfarer", "workshop"] and cs.unlocked_outfits.has(selected):
+		cs.selected_outfit = selected
 	cs.level = int(lvl_val)
 	cs.xp = int(xp_val)
 	cs.stats = Stats.from_dict(stats_dict)

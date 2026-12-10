@@ -400,12 +400,27 @@ func _add_outfit_controls() -> void:
 	for child: Node in outfit_box.get_children():
 		outfit_box.remove_child(child)
 		child.queue_free()
-	if merchant_id != "floor1_city_merchant" or outfit_character == null:
+	if outfit_character == null:
+		return
+	if merchant_id == "floor1_smith":
+		var claim_label := Label.new()
+		claim_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		claim_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+		var claimed := outfit_character.unlocked_outfits.has("workshop")
+		claim_label.text = outfit_error if not outfit_error.is_empty() else ("Completed: Workshop outfit claimed." if claimed else "Orrin offers the Workshop outfit.")
+		outfit_box.add_child(claim_label)
+		if not claimed:
+			var claim := Button.new()
+			claim.text = "Claim Workshop outfit"
+			claim.pressed.connect(_on_outfit_pressed.bind("claim_workshop"))
+			outfit_box.add_child(claim)
+		return
+	if merchant_id != "floor1_city_merchant":
 		return
 	var label := Label.new()
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	label.text = outfit_error if not outfit_error.is_empty() else "Outfit: " + ("Wayfarer" if outfit_character.selected_outfit == "wayfarer" else "Default")
+	label.text = outfit_error if not outfit_error.is_empty() else "Outfit: " + outfit_character.selected_outfit.capitalize()
 	outfit_box.add_child(label)
 	var buttons := HBoxContainer.new()
 	outfit_box.add_child(buttons)
@@ -414,8 +429,10 @@ func _add_outfit_controls() -> void:
 		claim.text = "Claim Wayfarer outfit"
 		claim.pressed.connect(_on_outfit_pressed.bind("claim"))
 		buttons.add_child(claim)
-	else:
-		for outfit: String in ["default", "wayfarer"]:
+	if outfit_character.unlocked_outfits.has("wayfarer") or outfit_character.unlocked_outfits.has("workshop"):
+		for outfit: String in ["default", "wayfarer", "workshop"]:
+			if outfit != "default" and not outfit_character.unlocked_outfits.has(outfit):
+				continue
 			var button := Button.new()
 			button.text = "Wear " + outfit.capitalize()
 			button.disabled = outfit_character.selected_outfit == outfit
