@@ -405,8 +405,9 @@ func _ensure_tileset() -> void:
 	ts.add_source(wayfinding_source, RUIN_WAYFINDING_SOURCE_ID)
 	var beacon_source := TileSetAtlasSource.new()
 	beacon_source.texture = load(EASTERN_BEACON_TEXTURE_PATH) as Texture2D
-	beacon_source.texture_region_size = Vector2i(32, 32)
+	beacon_source.texture_region_size = Vector2i(64, 96)
 	beacon_source.create_tile(Vector2i.ZERO)
+	beacon_source.get_tile_data(Vector2i.ZERO, 0).texture_origin = Vector2i(0, 32)
 	ts.add_source(beacon_source, EASTERN_BEACON_SOURCE_ID)
 	tile_set = ts
 

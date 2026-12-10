@@ -17,6 +17,10 @@ func test_landmark_preserves_tiles_and_spawns() -> void:
 	assert_true(baseline.is_valid(), str(baseline.errors))
 	var view: ZoneView = autofree(ZoneView.new())
 	view.build(zone)
+	var beacon_source := view.tile_set.get_source(15) as TileSetAtlasSource
+	assert_eq(beacon_source.texture.get_size(), Vector2(64, 96))
+	assert_eq(beacon_source.texture_region_size, Vector2i(64, 96))
+	assert_eq(beacon_source.get_tile_data(Vector2i.ZERO, 0).texture_origin, Vector2i(0, 32))
 	for y: int in range(32):
 		for x: int in range(32):
 			var tile := Vector2i(x, y)
@@ -36,6 +40,12 @@ func test_landmark_preserves_tiles_and_spawns() -> void:
 				assert_eq(zone.decor_at(tile), baseline.decor_at(tile), str(tile))
 	var beacon := Vector2i(24, 11)
 	var approach := Vector2i(22, 11)
+	var silhouette_tiles: Array[Vector2i] = []
+	for y: int in range(9, 12):
+		for x: int in range(23, 26):
+			silhouette_tiles.append(Vector2i(x, y))
+			assert_eq(zone.tile_type(Vector2i(x, y)), baseline.tile_type(Vector2i(x, y)))
+			assert_true(zone.is_walkable(Vector2i(x, y)))
 	assert_false(zone.find_path(zone.entry, approach).is_empty())
 	assert_false(zone.find_path(approach, beacon).is_empty())
 	assert_false(zone.find_path(beacon, approach).is_empty())
@@ -43,6 +53,7 @@ func test_landmark_preserves_tiles_and_spawns() -> void:
 		for spawn: Array in area["tiles"]:
 			var tile := Vector2i(int(spawn[0]), int(spawn[1]))
 			assert_ne(tile, beacon, str(tile))
+			assert_false(silhouette_tiles.has(tile), str(tile))
 			assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str(tile))
 			assert_eq(zone.decor_at(tile), baseline.decor_at(tile), str(tile))
 			assert_true(zone.is_walkable(tile), str(tile))
