@@ -9,6 +9,16 @@
     },
     "effects": {}
   },
+  "wardens_edge": {
+    "id": "wardens_edge",
+    "name": "Warden's Edge",
+    "type": "weapon",
+    "floor_tier": 1,
+    "stats": {
+      "weapon_damage": 9.0
+    },
+    "effects": {}
+  },
   "training_sword": {
     "id": "training_sword",
     "name": "Training Sword",

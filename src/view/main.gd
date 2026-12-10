@@ -413,6 +413,7 @@ func _init_game() -> void:
 		m_panel.supply_commit = _commit_supply_request
 		m_panel.ledger_commit = _commit_ledger
 		m_panel.tool_commit = _commit_tool
+		m_panel.wardens_edge_commit = _claim_wardens_edge
 		m_panel.training_sword_commit = _claim_training_sword
 		m_panel.field_tonic_commit = _claim_field_tonic
 		m_panel.reinforced_vest_commit = _claim_reinforced_vest
@@ -1010,6 +1011,40 @@ func _claim_field_tonic(owner: String) -> bool:
 		if snapshot.inventory.create("field_tonic", owner) < 0:
 			return false
 	snapshot.flags["i14_field_tonic.claimed"] = true
+	var live_inventory := snapshot.inventory.to_dict()
+	var persistent_owner := character_state.id if character_state.id.begins_with("character:") else "character:" + character_state.id
+	if owner != persistent_owner:
+		var equipped := snapshot.inventory.get_all_equipped(owner)
+		for uid: int in snapshot.inventory.items_of(owner):
+			if not snapshot.inventory.transfer(uid, persistent_owner):
+				return false
+		for slot: Variant in equipped.keys():
+			if not snapshot.inventory.equip(persistent_owner, int(equipped[slot])):
+				return false
+	if not bool(save_store.save_world(save_slot, snapshot).get("ok", false)):
+		return false
+	inventory.restore(live_inventory)
+	world_state.flags.clear()
+	world_state.flags.merge(snapshot.flags, true)
+	return true
+
+
+func _claim_wardens_edge(owner: String) -> bool:
+	if save_store == null or world_state == null or player == null or player.dead or character_state == null:
+		return false
+	if owner != "character:%d" % player.id or inventory == null or world_state.inventory != inventory:
+		return false
+	if item_db == null or not item_db.has_item("wardens_edge"):
+		return false
+	var reward := item_db.get_item("wardens_edge")
+	if str(reward.get("type", "")) != "weapon" or not ItemDB.validate_item(reward).is_empty():
+		return false
+	var snapshot := WorldState.from_dict(world_state.to_dict(), item_db)
+	if snapshot == null or not snapshot.bosses_defeated.has("floor1_warden") or snapshot.flags.get("i11_wardens_edge.claimed", false) != false:
+		return false
+	if snapshot.inventory.create("wardens_edge", owner) < 0:
+		return false
+	snapshot.flags["i11_wardens_edge.claimed"] = true
 	var live_inventory := snapshot.inventory.to_dict()
 	var persistent_owner := character_state.id if character_state.id.begins_with("character:") else "character:" + character_state.id
 	if owner != persistent_owner:
