@@ -86,12 +86,14 @@ func save_item_use(slot: String, character: CharacterState, world: WorldState) -
 	var recovery := _recover_item_use(slot)
 	if not recovery.get("ok", false):
 		return recovery
-	var journal := {"character": character.to_dict(), "world": world.to_dict()}
+	var journal := {"version": SAVE_VERSION, "character": character.to_dict(), "world": world.to_dict()}
 	var result := _write_json_atomic(get_slot_dir(slot).path_join("item_use.json"), journal)
 	if not result.get("ok", false):
 		return result
-	_recover_item_use(slot)
-	return {"ok": true}
+	result = _recover_item_use(slot)
+	if not result.get("ok", false):
+		result["committed"] = true
+	return result
 
 
 func save_world(slot: String, world_state: WorldState) -> Dictionary:

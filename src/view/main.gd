@@ -734,11 +734,15 @@ func _use_field_tonic(uid: int, max_hp: float) -> bool:
 	var result := save_store.save_item_use(save_slot, character_state, world_state)
 	_sync_items_to_entity()
 	if not result.get("ok", false):
-		inventory.restore(previous_inventory)
-		player.hp = previous_hp
-		character_state.hp = previous_hp
+		if not result.get("committed", false):
+			inventory.restore(previous_inventory)
+			player.hp = previous_hp
+			character_state.hp = previous_hp
 		if hud != null:
-			hud.show_travel_message("Could not save item use. Please try again.")
+			if result.get("committed", false):
+				hud.show_travel_message("Item use is awaiting save recovery.")
+			else:
+				hud.show_travel_message("Could not save item use. Please try again.")
 		return false
 	return true
 
