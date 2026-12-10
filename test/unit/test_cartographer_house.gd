@@ -37,16 +37,39 @@ func test_northwest_court_preserves_baseline_and_connects_streets() -> void:
 			assert_true(zone.is_walkable(tile), str(tile))
 			assert_eq(zone.decor_at(tile), "", str(tile))
 			assert_eq(view.get_cell_atlas_coords(tile), Vector2i(3, 3), str(tile))
+	for tile: Vector2i in [Vector2i(19, 18), Vector2i(20, 18), Vector2i(21, 18), Vector2i(22, 18), Vector2i(23, 18), Vector2i(24, 18), Vector2i(25, 18), Vector2i(26, 18), Vector2i(27, 18), Vector2i(28, 18), Vector2i(20, 19), Vector2i(21, 19)]:
+		assert_true(zone.is_walkable(tile), str(tile))
+		assert_true(zone.is_safe(tile), str(tile))
+		assert_eq(zone.tile_type(tile), "court_floor", str(tile))
+		assert_eq(zone.decor_at(tile), "", str(tile))
+		assert_eq(view.get_cell_atlas_coords(tile), Vector2i(3, 3), str(tile))
 	var chunked := ChunkedWorld.load_file(DIR + "/world.json", DIR)
 	chunked.update(chunked.start_entry())
 	var field := ChunkedZone.new(chunked)
 	var court := chunked.map.chunk_to_world(CHUNK, Vector2i(20, 22))
 	var points: Array[Vector2i] = [chunked.start_entry()]
-	for tile: Vector2i in [Vector2i(16, 22), Vector2i(25, 22), Vector2i(19, 18), Vector2i(28, 18), Vector2i(19, 17), Vector2i(28, 17)]:
+	for tile: Vector2i in [Vector2i(16, 16), Vector2i(16, 22), Vector2i(25, 22), Vector2i(19, 18), Vector2i(28, 18), Vector2i(19, 17), Vector2i(28, 17), Vector2i(31, 18)]:
 		points.append(chunked.map.chunk_to_world(CHUNK, tile))
 	for point: Vector2i in points:
 		assert_false(field.find_path(point, court).is_empty(), str(point))
 		assert_false(field.find_path(court, point).is_empty(), str(point))
+	for point: Vector2i in [Vector2i(64, 50), Vector2i(63, 50)]:
+		assert_false(field.find_path(point, court).is_empty(), str(point))
+		assert_false(field.find_path(court, point).is_empty(), str(point))
+
+
+func test_northwest_lane_old_positions_keep_precision() -> void:
+	var chunked := ChunkedWorld.load_file(DIR + "/world.json", DIR)
+	for tile: Vector2i in [Vector2i(16, 16), Vector2i(19, 18), Vector2i(28, 18), Vector2i(20, 22)]:
+		var character := CharacterState.new()
+		character.id = "player"
+		character.stats = Stats.new(100.0, 1.0, 1.0, 1.0, 1.0, 1.0)
+		character.chunk = CHUNK
+		character.position = [float(tile.x) + 0.25, float(tile.y) + 0.75]
+		character = CharacterState.from_dict(character.to_dict())
+		assert_eq(character.version, 1)
+		var resumed := ChunkResume.resume(chunked.map, chunked.loader, character)
+		assert_eq(resumed.get("world_pos"), Vector2(chunked.map.chunk_to_world(CHUNK, tile)) + Vector2(0.25, 0.75))
 
 
 func test_northwest_court_visits_both_houses_and_returns() -> void:
@@ -70,6 +93,13 @@ func test_northwest_court_visits_both_houses_and_returns() -> void:
 			if session.player.tile() == court:
 				break
 		assert_eq(session.player.tile(), court)
+		var outside := chunked.map.chunk_to_world(CHUNK, house["outside"])
+		session.world.submit(Commands.move_to(session.player.id, outside))
+		for tick in range(600):
+			session.step(session.world.tick_length)
+			if session.player.tile() == outside:
+				break
+		assert_eq(session.player.tile(), outside)
 		var door := chunked.map.chunk_to_world(CHUNK, house["door"])
 		session.world.submit(Commands.move_to(session.player.id, door))
 		for tick in range(600):
