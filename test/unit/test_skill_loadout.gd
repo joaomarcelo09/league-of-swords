@@ -27,6 +27,28 @@ func _view() -> MainView:
 	return view
 
 
+func test_watchkeeper_skill_panel_formats_and_assigns_loadout() -> void:
+	var view := _view()
+	view.character_state.unlocked_skills.append("piercing_point")
+	var panel := MerchantPanel.new()
+	autofree(panel)
+	panel.skill_state = view._skill_state
+	panel.skill_commit = view._commit_skill
+	panel.open_for(view.world.get_npc("floor1_watchkeeper"), null, view.session.item_db, "character:%d" % view.player.id)
+	assert_true(panel.is_shown())
+	assert_true(panel.skill_box.visible)
+	assert_eq(panel.skill_label.text, "Piercing Point: line, range 3.5 tiles, width 0.6, 135% damage, cooldown 5s.\nQ: ember_lance  W: crescent_sweep  R: mending_gale")
+	for i in range(panel.skill_choice.item_count):
+		if panel.skill_choice.get_item_metadata(i) == "piercing_point":
+			panel.skill_choice.select(i)
+	var buttons: HBoxContainer = panel.skill_box.get_child(3)
+	var assign_q: Button = buttons.get_child(0)
+	assign_q.pressed.emit()
+	assert_eq(view.character_state.skill_loadout["Q"], "piercing_point")
+	assert_eq(panel.skill_label.text, "Piercing Point: line, range 3.5 tiles, width 0.6, 135% damage, cooldown 5s.\nQ: piercing_point  W: crescent_sweep  R: mending_gale")
+	assert_engine_error_count(0, "Opening and updating the skill panel should not produce formatting errors")
+
+
 func test_old_save_defaults_and_round_trip() -> void:
 	var view := _view()
 	var raw := view.character_state.to_dict()
