@@ -675,7 +675,7 @@ func _create_npc_views(force: bool = false) -> void:
 func _skill_state() -> Dictionary:
 	if character_state == null:
 		return {}
-	return {"unlocked": character_state.unlocked_skills.duplicate(), "loadout": character_state.skill_loadout.duplicate()}
+	return {"unlocked": character_state.unlocked_skills.duplicate(), "loadout": character_state.skill_loadout.duplicate(), "guarding_claim": str(world_state.flags.get("i02_guarding_cut.owner", "")) if world_state != null else "", "character_id": character_state.id}
 
 
 func _commit_skill(action: String, slot: String, skill_id: String) -> String:
@@ -683,7 +683,7 @@ func _commit_skill(action: String, slot: String, skill_id: String) -> String:
 		return "Skill selection unavailable."
 	if action == "unlock":
 		var teacher := ""
-		if skill_id == "piercing_point":
+		if skill_id in ["piercing_point", "guarding_cut"]:
 			teacher = "floor1_watchkeeper"
 		elif skill_id == "close_arc":
 			teacher = "floor1_smith"
@@ -701,8 +701,37 @@ func _commit_skill(action: String, slot: String, skill_id: String) -> String:
 	if candidate.zone.is_empty():
 		candidate.zone = "floor1"
 	if action == "unlock":
+		if skill_id not in ["piercing_point", "guarding_cut", "close_arc", "measured_thrust"]:
+			return "Invalid skill unlock."
 		if candidate.unlocked_skills.has(skill_id):
 			return "Skill already unlocked."
+		if skill_id == "guarding_cut":
+			if world_state == null:
+				return "Skill unlock unavailable."
+			var owner := str(world_state.flags.get("i02_guarding_cut.owner", ""))
+			if not owner.is_empty() and owner != candidate.id:
+				return "Guarding Cut was already claimed in this world."
+			if owner.is_empty():
+				if inventory == null or world_state.inventory != inventory:
+					return "Could not prepare world save."
+				var snapshot := WorldState.from_dict(world_state.to_dict(), item_db)
+				if snapshot == null:
+					return "Could not prepare world save."
+				var entity_owner := "character:%d" % player.id
+				var persistent_owner := candidate.id if candidate.id.begins_with("character:") else "character:" + candidate.id
+				if entity_owner != persistent_owner:
+					var equipped := snapshot.inventory.get_all_equipped(entity_owner)
+					for uid: int in snapshot.inventory.items_of(entity_owner):
+						if not snapshot.inventory.transfer(uid, persistent_owner):
+							return "Could not prepare world save."
+					for equipment_slot: Variant in equipped.keys():
+						if not snapshot.inventory.equip(persistent_owner, int(equipped[equipment_slot])):
+							return "Could not prepare world save."
+				snapshot.flags["i02_guarding_cut.owner"] = candidate.id
+				var world_result := save_store.save_world(save_slot, snapshot)
+				if not world_result.get("ok", false):
+					return "Could not save skill claim: " + str(world_result.get("error", "unknown error"))
+				world_state.flags["i02_guarding_cut.owner"] = candidate.id
 		candidate.unlocked_skills.append(skill_id)
 	elif action == "select":
 		if not CharacterState.DEFAULT_SKILLS.has(slot) or not candidate.unlocked_skills.has(skill_id) or registry.get_entry("skills", skill_id).is_empty():

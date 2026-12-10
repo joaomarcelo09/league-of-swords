@@ -35,6 +35,8 @@ func test_neris_unlock_selection_and_save_failure() -> void:
 	var view := _view()
 	assert_ne(view._commit_skill("unlock", "", "close_arc"), "")
 	view.character_state.unlocked_skills.append("close_arc")
+	view.character_state.unlocked_skills.append("guarding_cut")
+	assert_eq(view._commit_skill("select", "W", "guarding_cut"), "")
 	var panel := MerchantPanel.new()
 	autofree(panel)
 	panel.skill_state = view._skill_state
@@ -46,6 +48,7 @@ func test_neris_unlock_selection_and_save_failure() -> void:
 	for i in range(panel.skill_choice.item_count):
 		choices.append(panel.skill_choice.get_item_metadata(i))
 	assert_true(choices.has("close_arc"))
+	assert_true(choices.has("guarding_cut"))
 	view.save_store = FailingStore.new("user://test_measured_thrust", view.session.item_db)
 	panel.skill_unlock.pressed.emit()
 	assert_false(view.character_state.unlocked_skills.has("measured_thrust"))
@@ -64,6 +67,8 @@ func test_neris_unlock_selection_and_save_failure() -> void:
 	var loaded: CharacterState = view.save_store.load_character(view.save_slot, "measured_hero").get("value")
 	assert_true(loaded.unlocked_skills.has("measured_thrust"))
 	assert_true(loaded.unlocked_skills.has("close_arc"))
+	assert_true(loaded.unlocked_skills.has("guarding_cut"))
+	assert_eq(loaded.skill_loadout["W"], "guarding_cut")
 	assert_eq(loaded.skill_loadout["Q"], "measured_thrust")
 	assert_eq(loaded.appearance, {"custom": "kept"})
 	var moved := view.session._spawn_in_zone(view.zone, Vector2i(5, 2), "floor1")

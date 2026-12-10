@@ -25,6 +25,7 @@ var skill_commit: Callable
 var skill_box: VBoxContainer = null
 var skill_label: Label = null
 var skill_unlock: Button = null
+var guarding_unlock: Button = null
 var skill_choice: OptionButton = null
 var skill_error: String = ""
 
@@ -261,6 +262,9 @@ func _init() -> void:
 	skill_unlock = Button.new()
 	skill_unlock.pressed.connect(_on_skill_unlock)
 	skill_box.add_child(skill_unlock)
+	guarding_unlock = Button.new()
+	guarding_unlock.pressed.connect(_on_guarding_unlock)
+	skill_box.add_child(guarding_unlock)
 	skill_choice = OptionButton.new()
 	skill_box.add_child(skill_choice)
 	var skill_slots := HBoxContainer.new()
@@ -448,14 +452,24 @@ func _refresh_skills() -> void:
 	elif offered == "close_arc":
 		description = "Close Arc: short 1.7 tile reach, broad 140 degree cone, 80% damage, cooldown 4s."
 		offered_name = "Close Arc"
+	if merchant_id == "floor1_watchkeeper":
+		description += "\nGuarding Cut: 2 tile cone, 70°, 80% damage; +30% defense for 3s, cooldown 8s."
 	skill_label.text = description + ("\nQ: %s  W: %s  R: %s" % [str(loadout.get("Q", "")), str(loadout.get("W", "")), str(loadout.get("R", ""))])
 	if not skill_error.is_empty():
 		skill_label.text += "\n" + skill_error
 	skill_unlock.text = offered_name + " unlocked" if unlocked.has(offered) else "Unlock " + offered_name
 	skill_unlock.disabled = unlocked.has(offered)
+	guarding_unlock.visible = merchant_id == "floor1_watchkeeper"
+	var has_guard := unlocked.has("guarding_cut")
+	var claim_owner := str(state.get("guarding_claim", ""))
+	var claimed_elsewhere := not claim_owner.is_empty() and claim_owner != str(state.get("character_id", ""))
+	guarding_unlock.text = "Guarding Cut unlocked" if has_guard else "Unlock Guarding Cut"
+	if claimed_elsewhere:
+		guarding_unlock.text = "Guarding Cut claimed by another character"
+	guarding_unlock.disabled = has_guard or claimed_elsewhere
 	var selected := skill_choice.get_selected_id()
 	skill_choice.clear()
-	var names := {"ember_lance": "Ember Lance", "crescent_sweep": "Crescent Sweep", "mending_gale": "Mending Gale", "piercing_point": "Piercing Point", "measured_thrust": "Measured Thrust", "close_arc": "Close Arc"}
+	var names := {"ember_lance": "Ember Lance", "crescent_sweep": "Crescent Sweep", "mending_gale": "Mending Gale", "piercing_point": "Piercing Point", "measured_thrust": "Measured Thrust", "close_arc": "Close Arc", "guarding_cut": "Guarding Cut"}
 	for skill: String in unlocked:
 		if names.has(skill):
 			skill_choice.add_item(names[skill])
@@ -474,6 +488,11 @@ func _offered_skill() -> String:
 
 func _on_skill_unlock() -> void:
 	skill_error = str(skill_commit.call("unlock", "", _offered_skill()))
+	_refresh_skills()
+
+
+func _on_guarding_unlock() -> void:
+	skill_error = str(skill_commit.call("unlock", "", "guarding_cut"))
 	_refresh_skills()
 
 

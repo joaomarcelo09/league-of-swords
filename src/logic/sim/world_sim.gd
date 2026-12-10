@@ -1697,7 +1697,7 @@ func _resolve_cast_skill(entity: Entity, cmd: Commands.CastSkill, skill: Diction
 	})
 
 	var aim_offset := cmd.aim - entity.pos
-	var hit_entities := get_entities_in_shape(skill, entity.pos, aim_offset, entity.id)
+	var hit_entities := get_entities_in_shape(skill, entity.pos, aim_offset, entity.id, str(skill.get("target_kind", "")))
 
 	for effect: Dictionary in skill.get("effects", []):
 		var eff_type: String = str(effect.get("type", ""))
