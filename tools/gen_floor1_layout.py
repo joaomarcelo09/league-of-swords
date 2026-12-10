@@ -19,14 +19,15 @@ the root of a disposable checkout containing commit 4654b1d6931d81775200229aad06
   python3 tools/apply_floor1_northern_route.py
   python3 tools/apply_floor1_eastern_circuit.py
   python3 tools/apply_floor1_residential_lane.py
+  python3 tools/apply_floor1_workshop_street.py
 
 The archive restores all Stack 3 authored data and the M01 northwest court;
 the scripts then restore the M11 eastern road, M03 workshop court and M15
 southern route, M05 southwest court, M17 guardian approach and M07 southeast
 court, M09 western route, M13 northern route, M19 eastern circuit and M02
-residential lane. This snapshot replaces generated files and would overwrite later authored changes:
+residential lane and M04 workshop street. This snapshot replaces generated files and would overwrite later authored changes:
 compare the result with the intended revision and preserve those changes before
-using it. M04 is separate and is not included in this procedure.
+using it.
 
 Layout (see .team/plans/floor1-layout-sketch.md):
   - 9x4 chunks of 32x32 tiles = 288x128 tiles.
