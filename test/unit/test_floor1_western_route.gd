@@ -2,6 +2,7 @@ extends GutTest
 
 const DIR := "res://data/zones/floor1"
 const BASELINE := "res://test/fixtures/western_route_baseline"
+const CIRCUIT_MARKERS := [Vector2i(9, 67), Vector2i(12, 67), Vector2i(9, 71), Vector2i(12, 71), Vector2i(32, 70), Vector2i(35, 72)]
 
 
 func test_route_preserves_collision_and_draws_walkable_field() -> void:
@@ -26,7 +27,10 @@ func test_route_preserves_collision_and_draws_walkable_field() -> void:
 					assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str([x, tile]))
 				elif not (world_x >= 10 and world_x <= 34 and y in [8, 9]) and not (world_x in [10, 11, 33, 34] and y >= 2 and y <= 9):
 					assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str([x, tile]))
-					assert_eq(zone.decor_at(tile), baseline.decor_at(tile), str([x, tile]))
+					if Vector2i(world_x, y + 64) in CIRCUIT_MARKERS:
+						assert_eq(zone.decor_at(tile), "rubble", str([x, tile]))
+					else:
+						assert_eq(zone.decor_at(tile), baseline.decor_at(tile), str([x, tile]))
 		var anchor := Vector2i(10, 0) if x == 0 else Vector2i(2, 0)
 		assert_false(zone.find_path(zone.entry, anchor).is_empty(), stem)
 		assert_false(zone.find_path(anchor, zone.entry).is_empty(), stem)

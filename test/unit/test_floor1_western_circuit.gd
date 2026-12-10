@@ -3,6 +3,7 @@ extends GutTest
 const DIR := "res://data/zones/floor1"
 const BASELINE := "res://test/fixtures/western_circuit_baseline"
 const CHUNKS := [Vector2i(0, 2), Vector2i(1, 2)]
+const MARKERS := [Vector2i(9, 67), Vector2i(12, 67), Vector2i(9, 71), Vector2i(12, 71), Vector2i(32, 70), Vector2i(35, 72)]
 
 
 func _on_circuit(tile: Vector2i) -> bool:
@@ -31,6 +32,15 @@ func test_circuit_preserves_collision_art_entries_and_spawns() -> void:
 					assert_eq(zone.tile_type(tile), "path", str(world_tile))
 					assert_false(zone.is_safe(tile), str(world_tile))
 					assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str(world_tile))
+					assert_eq(zone.decor_at(tile), "", str(world_tile))
+					assert_true(world.transition_at(chunk, tile).is_empty(), str(world_tile))
+				elif world_tile in MARKERS:
+					assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str(world_tile))
+					assert_true(zone.is_walkable(tile), str(world_tile))
+					assert_false(zone.is_safe(tile), str(world_tile))
+					assert_eq(zone.decor_at(tile), "rubble", str(world_tile))
+					assert_eq(view.decor_layer.get_cell_source_id(tile), ZoneView.ATLAS_SOURCE_ID, str(world_tile))
+					assert_eq(view.decor_layer.get_cell_atlas_coords(tile), view.tileset.decor_coords("rubble"), str(world_tile))
 					assert_true(world.transition_at(chunk, tile).is_empty(), str(world_tile))
 				else:
 					assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str(world_tile))
@@ -41,6 +51,7 @@ func test_circuit_preserves_collision_art_entries_and_spawns() -> void:
 			for spawn: Array in area.get("tiles", []):
 				var tile := Vector2i(int(spawn[0]), int(spawn[1]))
 				assert_false(_on_circuit(cell * 32 + tile), str(tile))
+				assert_false(cell * 32 + tile in MARKERS, str(tile))
 				assert_true(zone.is_walkable(tile), str(tile))
 				assert_false(zone.is_safe(tile), str(tile))
 				assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str(tile))
