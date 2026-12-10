@@ -416,22 +416,25 @@ func _on_outfit_pressed(action: String) -> void:
 
 
 func _refresh_skills() -> void:
-	var available := merchant_id == "floor1_watchkeeper" and skill_state.is_valid() and skill_commit.is_valid()
+	var available := merchant_id in ["floor1_watchkeeper", "floor1_cartographer"] and skill_state.is_valid() and skill_commit.is_valid()
 	skill_box.visible = available
 	if not available:
 		return
 	var state: Dictionary = skill_state.call()
 	var unlocked: Array = state.get("unlocked", [])
 	var loadout: Dictionary = state.get("loadout", {})
-	var has_point := unlocked.has("piercing_point")
-	skill_label.text = "Piercing Point: line, range 3.5 tiles, width 0.6, 135%% damage, cooldown 5s.\nQ: %s  W: %s  R: %s" % [str(loadout.get("Q", "")), str(loadout.get("W", "")), str(loadout.get("R", ""))]
+	var offered := "measured_thrust" if merchant_id == "floor1_cartographer" else "piercing_point"
+	var has_skill := unlocked.has(offered)
+	var description := "Measured Thrust: line, range 4.5 tiles, width 0.5, 170%% damage, cast 0.55s, cooldown 8s." if offered == "measured_thrust" else "Piercing Point: line, range 3.5 tiles, width 0.6, 135%% damage, cooldown 5s."
+	skill_label.text = (description + "\nQ: %s  W: %s  R: %s") % [str(loadout.get("Q", "")), str(loadout.get("W", "")), str(loadout.get("R", ""))]
 	if not skill_error.is_empty():
 		skill_label.text += "\n" + skill_error
-	skill_unlock.text = "Piercing Point unlocked" if has_point else "Unlock Piercing Point"
-	skill_unlock.disabled = has_point
+	var offered_name := "Measured Thrust" if offered == "measured_thrust" else "Piercing Point"
+	skill_unlock.text = offered_name + " unlocked" if has_skill else "Unlock " + offered_name
+	skill_unlock.disabled = has_skill
 	var selected := skill_choice.get_selected_id()
 	skill_choice.clear()
-	var names := {"ember_lance": "Ember Lance", "crescent_sweep": "Crescent Sweep", "mending_gale": "Mending Gale", "piercing_point": "Piercing Point"}
+	var names := {"ember_lance": "Ember Lance", "crescent_sweep": "Crescent Sweep", "mending_gale": "Mending Gale", "piercing_point": "Piercing Point", "measured_thrust": "Measured Thrust"}
 	for skill: String in unlocked:
 		if names.has(skill):
 			skill_choice.add_item(names[skill])
@@ -441,7 +444,7 @@ func _refresh_skills() -> void:
 
 
 func _on_skill_unlock() -> void:
-	skill_error = str(skill_commit.call("unlock", "", "piercing_point"))
+	skill_error = str(skill_commit.call("unlock", "", "measured_thrust" if merchant_id == "floor1_cartographer" else "piercing_point"))
 	_refresh_skills()
 
 

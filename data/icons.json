@@ -43,5 +43,14 @@
       1.0,
       1.0
     ]
+  },
+  "icon_measured_thrust": {
+    "path": "res://assets/ui/icons/icon_measured_thrust.png",
+    "color": [
+      0.95,
+      0.85,
+      0.55,
+      1.0
+    ]
   }
 }
