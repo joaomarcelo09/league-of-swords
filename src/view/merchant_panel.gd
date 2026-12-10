@@ -56,6 +56,10 @@ var tool_commit: Callable
 var tool_error: String = ""
 var tool_label: Label = null
 var tool_button: Button = null
+var training_sword_commit: Callable
+var training_sword_error: String = ""
+var training_sword_label: Label = null
+var training_sword_button: Button = null
 var supply_commit: Callable
 var supply_error: String = ""
 var supply_label: Label = null
@@ -113,6 +117,16 @@ func _init() -> void:
 	var content := VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(content)
+
+	training_sword_label = Label.new()
+	training_sword_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	training_sword_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	content.add_child(training_sword_label)
+
+	training_sword_button = Button.new()
+	training_sword_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	training_sword_button.pressed.connect(_on_training_sword_pressed)
+	content.add_child(training_sword_button)
 
 	quest_label = Label.new()
 	quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -252,6 +266,7 @@ func place_center(viewport_size: Vector2) -> void:
 ## Opens the panel for a zone NPC entry; taken items go to `p_character_owner`
 ## ("character:<id>").
 func open_for(p_npc: Dictionary, p_inventory: Inventory, p_item_db: ItemDB, p_character_owner: String, p_quest_flags: Dictionary = {}) -> void:
+	training_sword_error = ""
 	skill_error = ""
 	quest_error = ""
 	slime_error = ""
@@ -290,6 +305,7 @@ func get_title() -> String:
 
 ## Rebuilds one row (name + Take button) per stock item.
 func refresh() -> void:
+	_refresh_training_sword()
 	_refresh_skills()
 	_refresh_quest()
 	_refresh_slime()
@@ -638,6 +654,32 @@ func _on_ledger_pressed() -> void:
 		ledger_error = "That did not work. Please try again."
 	else:
 		ledger_error = ""
+		quest_changed.emit()
+	refresh()
+
+
+func _refresh_training_sword() -> void:
+	var is_orrin := merchant_id == "floor1_smith"
+	training_sword_label.visible = is_orrin
+	training_sword_button.visible = is_orrin and quest_flags.get("i09_training_sword.claimed", false) != true
+	if not is_orrin:
+		return
+	if quest_flags.get("i09_training_sword.claimed", false) == true:
+		training_sword_label.text = "Completed: You claimed Orrin's Training Sword."
+	else:
+		training_sword_label.text = "Orrin offers you a Training Sword."
+		training_sword_button.text = "Claim Training Sword"
+	if not training_sword_error.is_empty():
+		training_sword_label.text = training_sword_error
+
+
+func _on_training_sword_pressed() -> void:
+	if merchant_id != "floor1_smith" or quest_flags.get("i09_training_sword.claimed", false) != false:
+		return
+	if not training_sword_commit.is_valid() or not bool(training_sword_commit.call(character_owner)):
+		training_sword_error = "Could not save the Training Sword reward. Please try again."
+	else:
+		training_sword_error = ""
 		quest_changed.emit()
 	refresh()
 
