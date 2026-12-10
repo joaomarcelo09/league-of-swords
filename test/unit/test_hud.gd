@@ -601,7 +601,7 @@ func test_inventory_buttons_refresh_and_reopen() -> void:
 	assert_eq(_inventory.get_equipped(owner, "weapon"), sword)
 	assert_eq(hud.inventory_items_vbox.get_child_count(), 2)
 	button = hud.inventory_items_vbox.get_node("ItemBtn_%d" % sword) as Button
-	assert_eq(button.text, HUD.format_inventory_row("Iron Sword", true))
+	assert_eq(button.text, HUD.format_inventory_row("Iron Sword", true, "weapon"))
 	button.pressed.emit()
 	assert_eq(_inventory.get_equipped(owner, "weapon"), 0)
 	button = hud.inventory_items_vbox.get_node("ItemBtn_%d" % potion) as Button
@@ -613,6 +613,74 @@ func test_inventory_buttons_refresh_and_reopen() -> void:
 	hud.open_inventory()
 	assert_eq(hud.inventory_items_vbox.get_child_count(), 1)
 	assert_eq((hud.inventory_items_vbox.get_child(0) as Button).text, "Iron Sword")
+
+
+func test_inventory_equipment_markers_follow_replacement() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var owner := "character:%d" % player.id
+	var sword := _inventory.create("iron_sword", owner)
+	var bow := _inventory.create("hunting_bow", owner)
+	var vest := _inventory.create("leather_vest", owner)
+	var plate := _inventory.create("iron_plate", owner)
+	var potion := _inventory.create("healing_draught", owner)
+	var note := _inventory.create("q03_tavi_note", owner)
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry)
+	hud.open_inventory()
+	for uid: int in [sword, vest, bow, plate]:
+		(hud.inventory_items_vbox.get_node("ItemBtn_%d" % uid) as Button).pressed.emit()
+	assert_eq((hud.inventory_items_vbox.get_node("ItemBtn_%d" % sword) as Button).text, "Iron Sword")
+	assert_eq((hud.inventory_items_vbox.get_node("ItemBtn_%d" % vest) as Button).text, "Leather Vest")
+	assert_eq((hud.inventory_items_vbox.get_node("ItemBtn_%d" % bow) as Button).text, "[E] Weapon Hunting Bow")
+	assert_eq((hud.inventory_items_vbox.get_node("ItemBtn_%d" % plate) as Button).text, "[E] Armor Iron Plate")
+	assert_eq((hud.inventory_items_vbox.get_node("ItemBtn_%d" % potion) as Button).text, "Healing Draught")
+	var note_button := hud.inventory_items_vbox.get_node("ItemBtn_%d" % note) as Button
+	assert_eq(note_button.text, "Tavi's Note")
+	assert_false(note_button.disabled)
+
+
+func test_inventory_equipment_markers_follow_transfer() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var owner := "character:%d" % player.id
+	var sword := _inventory.create("iron_sword", owner)
+	var vest := _inventory.create("leather_vest", owner)
+	assert_true(_inventory.equip(owner, sword))
+	assert_true(_inventory.equip(owner, vest))
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry)
+	hud.open_inventory()
+	assert_true(_inventory.transfer(sword, "character:999"))
+	assert_false(hud.inventory_items_vbox.has_node("ItemBtn_%d" % sword))
+	assert_eq((hud.inventory_items_vbox.get_node("ItemBtn_%d" % vest) as Button).text, "[E] Armor Leather Vest")
+	assert_true(_inventory.transfer(sword, owner))
+	assert_eq((hud.inventory_items_vbox.get_node("ItemBtn_%d" % sword) as Button).text, "Iron Sword")
+	assert_true(_inventory.transfer(vest, "character:999"))
+	assert_false(hud.inventory_items_vbox.has_node("ItemBtn_%d" % vest))
+
+
+func test_inventory_equipment_markers_after_restore() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var owner := "character:%d" % player.id
+	var sword := _inventory.create("iron_sword", owner)
+	var vest := _inventory.create("leather_vest", owner)
+	assert_true(_inventory.equip(owner, sword))
+	assert_true(_inventory.equip(owner, vest))
+	var restored := Inventory.from_dict(_inventory.to_dict(), _item_db)
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, restored, _item_db, _registry)
+	hud.open_inventory()
+	assert_eq((hud.inventory_items_vbox.get_node("ItemBtn_%d" % sword) as Button).text, "[E] Weapon Iron Sword")
+	assert_eq((hud.inventory_items_vbox.get_node("ItemBtn_%d" % vest) as Button).text, "[E] Armor Leather Vest")
+	assert_true(restored.unequip(owner, "weapon"))
+	assert_eq((hud.inventory_items_vbox.get_node("ItemBtn_%d" % sword) as Button).text, "Iron Sword")
+	restored.restore(_inventory.to_dict())
+	assert_eq((hud.inventory_items_vbox.get_node("ItemBtn_%d" % sword) as Button).text, "[E] Weapon Iron Sword")
 
 
 func test_activation_rejects_missing_and_foreign_items() -> void:
