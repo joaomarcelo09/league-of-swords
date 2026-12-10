@@ -673,6 +673,10 @@ func _commit_skill(action: String, slot: String, skill_id: String) -> String:
 	var candidate := CharacterState.from_dict(character_state.to_dict())
 	if candidate == null:
 		return "Could not prepare character save."
+	_capture_character_position(candidate)
+	_sync_progression_to_character(candidate)
+	if candidate.zone.is_empty():
+		candidate.zone = "floor1"
 	if action == "unlock":
 		if candidate.unlocked_skills.has("piercing_point"):
 			return "Piercing Point already unlocked."
@@ -1818,31 +1822,35 @@ func _advance_player_hit_feedback() -> void:
 ## and tile, so a load resumes on the chunked floor; the raw world position on
 ## the classic single-zone path. Leaves the character untouched when the
 ## position cannot be recorded safely.
-func _capture_character_position() -> void:
-	if character_state == null or player == null:
+func _capture_character_position(target: CharacterState = null) -> void:
+	if target == null:
+		target = character_state
+	if target == null or player == null:
 		return
 	if in_chunked_mode() and chunked_world != null:
-		ChunkResume.capture_position(chunked_world.map, character_state, player.pos)
+		ChunkResume.capture_position(chunked_world.map, target, player.pos)
 		return
 	if chunked_world != null:
 		# Inside a door's zone: keep the chunk the door returns to (never write
 		# zone coordinates as a chunk-local position).
 		if session != null and not session.active_door.is_empty():
-			ChunkResume.capture_door_return(chunked_world.map, character_state, session.active_door)
+			ChunkResume.capture_door_return(chunked_world.map, target, session.active_door)
 		return
 	# Classic single-zone path: keep the old raw world position.
-	if character_state.chunk.is_empty():
-		character_state.position = [player.pos.x, player.pos.y]
+	if target.chunk.is_empty():
+		target.position = [player.pos.x, player.pos.y]
 
 
-func _sync_progression_to_character() -> void:
-	if character_state == null or player == null:
+func _sync_progression_to_character(target: CharacterState = null) -> void:
+	if target == null:
+		target = character_state
+	if target == null or player == null:
 		return
-	character_state.level = player.level
-	character_state.xp = player.xp
-	character_state.hp = player.hp
+	target.level = player.level
+	target.xp = player.xp
+	target.hp = player.hp
 	if player.stats != null:
-		character_state.stats = player.stats.duplicate()
+		target.stats = player.stats.duplicate()
 
 
 func save_now() -> Dictionary:

@@ -66,6 +66,47 @@ func test_failed_unlock_has_no_partial_grant() -> void:
 	assert_eq(view.player.skills, CharacterState.DEFAULT_SKILLS)
 
 
+func test_skill_transactions_save_live_character_snapshot() -> void:
+	var view := _view()
+	view.player.pos = Vector2(5.25, 2.25)
+	view.player.level = 3
+	view.player.xp = 42
+	view.player.hp = 31.0
+	view.player.stats.max_hp = 125.0
+	assert_eq(view._commit_skill("unlock", "", "piercing_point"), "")
+	var loaded: CharacterState = view.save_store.load_character(view.save_slot, "hero").get("value")
+	assert_eq(loaded.position, [5.25, 2.25])
+	assert_eq(loaded.level, 3)
+	assert_eq(loaded.xp, 42)
+	assert_eq(loaded.hp, 31.0)
+	assert_eq(loaded.stats.max_hp, 125.0)
+	assert_true(loaded.unlocked_skills.has("piercing_point"))
+	view.player.pos = Vector2(5.75, 2.25)
+	view.player.level = 4
+	view.player.xp = 57
+	view.player.hp = 22.0
+	view.player.stats.max_hp = 140.0
+	assert_eq(view._commit_skill("select", "Q", "piercing_point"), "")
+	loaded = view.save_store.load_character(view.save_slot, "hero").get("value")
+	assert_eq(loaded.position, [5.75, 2.25])
+	assert_eq(loaded.level, 4)
+	assert_eq(loaded.xp, 57)
+	assert_eq(loaded.hp, 22.0)
+	assert_eq(loaded.stats.max_hp, 140.0)
+	assert_eq(loaded.skill_loadout["Q"], "piercing_point")
+
+
+func test_failed_skill_transaction_preserves_character_snapshot() -> void:
+	var view := _view()
+	var before := view.character_state.to_dict()
+	view.player.level = 3
+	view.player.hp = 25.0
+	view.save_store = FailingStore.new(TEST_ROOT, view.session.item_db)
+	assert_ne(view._commit_skill("unlock", "", "piercing_point"), "")
+	assert_eq(view.character_state.to_dict(), before)
+	assert_eq(view.player.skills, CharacterState.DEFAULT_SKILLS)
+
+
 func test_point_geometry_and_travel_cooldown() -> void:
 	var view := _view()
 	var skill := view.registry.get_entry("skills", "piercing_point")
