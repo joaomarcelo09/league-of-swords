@@ -52,14 +52,18 @@ func test_vfx_entries_are_well_formed() -> void:
 			assert_true((frames is float or frames is int) and float(frames) >= 1.0, "sprite vfx '%s' needs 'frames' >= 1" % v_id)
 
 
-func test_slots_q_w_r_e_each_covered_exactly_once() -> void:
-	var counts: Dictionary = {}
+func test_default_and_catalog_slots() -> void:
+	var defaults := {"Q": "ember_lance", "W": "crescent_sweep", "R": "mending_gale"}
+	assert_eq(CharacterState.DEFAULT_SKILLS, defaults)
+	for slot: String in defaults:
+		assert_eq(str(_registry.get_entry("skills", defaults[slot]).get("slot", "")), slot)
+	var dash_ids: Array[String] = []
 	for s_id: String in _registry.ids("skills"):
 		var slot := str(_registry.get_entry("skills", s_id).get("slot", ""))
-		counts[slot] = int(counts.get(slot, 0)) + 1
-	for slot: String in REQUIRED_SLOTS:
-		assert_eq(int(counts.get(slot, 0)), 1, "Slot '%s' must be covered exactly once" % slot)
-	assert_eq(counts.size(), REQUIRED_SLOTS.size(), "No slots beyond Q/W/R/E: %s" % str(counts))
+		assert_has(REQUIRED_SLOTS, slot, "Invalid slot on skill '%s'" % s_id)
+		if slot == "E":
+			dash_ids.append(s_id)
+	assert_eq(dash_ids, ["shadow_step"])
 
 
 func test_e_entry_references_dash_balance_without_copying_numbers() -> void:

@@ -140,7 +140,7 @@ class VfxEffect extends Node2D:
 		if radius <= 0.0:
 			return
 		var start_scale := clampf(_style("ring_start_scale"), 0.0, 1.0)
-		var r := radius * lerpf(start_scale, 1.0, progress())
+		var r := radius if bool(params.get("fixed_radius", false)) else radius * lerpf(start_scale, 1.0, progress())
 		draw_circle(Vector2.ZERO, r, Color(c.r, c.g, c.b, c.a * _style("fill_alpha_ratio")))
 		draw_arc(Vector2.ZERO, r, 0.0, TAU, 48, c, _style("ring_width_px"), true)
 
@@ -470,7 +470,7 @@ func _on_skill_cast(ev: Dictionary) -> void:
 				"dir": dir, "range": shape["range"] * tp, "angle_deg": shape["angle_deg"]})
 		KIND_CIRCLE:
 			var center: Vector2 = caster.pos + dir * float(shape["range"])
-			spawn_effect(vfx_id, _to_px(center), {"radius": shape["radius"] * tp})
+			spawn_effect(vfx_id, _to_px(center), {"radius": shape["radius"] * tp, "fixed_radius": skill_id == "turning_blade"})
 	_last_cast[source_id] = {
 		"tick": int(ev.get("tick", 0)),
 		"effect": fx,
