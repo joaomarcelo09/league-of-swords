@@ -34,11 +34,14 @@ func test_baseline_collision_safe_status_and_road_art() -> void:
 				assert_eq(zone.is_safe(tile), baseline.is_safe(tile), str([x, tile]))
 				var southern_route := x == 6 and local_x in [10, 11] and y >= 2
 				var guardian_approach := x == 7 and ((local_x in [5, 6] and y >= 1 and y <= 16) or (local_x >= 5 and local_x <= 13 and y in [15, 16]))
+				var wayfinding := (x == 6 and tile == Vector2i(24, 2)) or (x == 7 and tile == Vector2i(7, 2))
 				var guardian_marker := x == 7 and tile in [Vector2i(8, 3), Vector2i(11, 14)]
 				if on_road or southern_route or guardian_approach:
 					assert_eq(zone.tile_type(tile), "path", str([x, tile]))
 					assert_false(zone.is_safe(tile), str([x, tile]))
 					assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str([x, tile]))
+				elif wayfinding:
+					assert_eq(zone.decor_at(tile), "ruin_way_north" if x == 6 else "ruin_way_south", str([x, tile]))
 				elif guardian_marker:
 					assert_eq(zone.decor_at(tile), "rubble", str([x, tile]))
 				else:
@@ -100,6 +103,8 @@ func test_guardian_approach_preserves_field_and_draws_route() -> void:
 				assert_eq(zone.tile_type(tile), "path", str(tile))
 				assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str(tile))
 				assert_true(world.transition_at("floor1_x7_y2", tile).is_empty(), str(tile))
+			elif tile == Vector2i(7, 2):
+				assert_eq(zone.decor_at(tile), "ruin_way_south")
 			elif marker:
 				assert_eq(zone.decor_at(tile), "rubble", str(tile))
 			else:
