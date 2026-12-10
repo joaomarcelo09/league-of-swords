@@ -4,17 +4,18 @@ tools/gen_floor1_layout.py
 
 Generates the Floor 1 chunk grid: data/zones/floor1/world.json plus one zone
 pair (<stem>.map + <stem>.json) per chunk. The generator alone does not
-preserve authored Floor 1 content. To reproduce the M03 data, run these from
+preserve authored Floor 1 content. To reproduce the M15 data, run these from
 the root of a disposable checkout containing commit 4654b1d6931d81775200229aad06b604ba7894e6:
 
   python3 tools/gen_floor1_layout.py
   git archive 4654b1d6931d81775200229aad06b604ba7894e6 data/zones/floor1 | tar -x
   python3 tools/apply_floor1_east_road.py
   python3 tools/apply_floor1_workshop_court.py
+  python3 tools/apply_floor1_southern_route.py
 
 The archive restores all Stack 3 authored data and the M01 northwest court;
-the scripts then restore the M11 eastern road and M03 workshop court. This
-snapshot replaces generated files and would overwrite later authored changes:
+the scripts then restore the M11 eastern road, M03 workshop court and M15
+southern route. This snapshot replaces generated files and would overwrite later authored changes:
 compare the result with the intended revision and preserve those changes before
 using it. M04 is separate and is not included in this procedure.
 

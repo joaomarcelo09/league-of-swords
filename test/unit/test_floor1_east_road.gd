@@ -32,7 +32,8 @@ func test_baseline_collision_safe_status_and_road_art() -> void:
 				var on_road := x * 32 + local_x >= 157 and x * 32 + local_x <= 230 and y <= 1
 				assert_eq(zone.is_walkable(tile), baseline.is_walkable(tile), str([x, tile]))
 				assert_eq(zone.is_safe(tile), baseline.is_safe(tile), str([x, tile]))
-				if on_road:
+				var southern_route := x == 6 and local_x in [10, 11] and y >= 2
+				if on_road or southern_route:
 					assert_eq(zone.tile_type(tile), "path", str([x, tile]))
 					assert_false(zone.is_safe(tile), str([x, tile]))
 					assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str([x, tile]))
