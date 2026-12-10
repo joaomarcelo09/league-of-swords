@@ -112,3 +112,35 @@ func test_bounded_movement_to_ruin_approach_and_back() -> void:
 			if session.player.tile() == target:
 				break
 		assert_eq(session.player.tile(), target, str(target))
+
+
+func test_junction_wayfinding_faces_ruin_and_keeps_approaches_clear() -> void:
+	var fixtures: Array[Dictionary] = [
+		{"chunk": Vector2i(6, 2), "sign": Vector2i(24, 2), "decor": "ruin_way_north", "atlas": Vector2i(0, 0), "junction": Vector2i(26, 0), "branch": Vector2i(26, -1)},
+		{"chunk": Vector2i(7, 2), "sign": Vector2i(7, 2), "decor": "ruin_way_south", "atlas": Vector2i(1, 0), "junction": Vector2i(5, 0), "branch": Vector2i(5, 3)},
+	]
+	var world := WorldMap.load_file(DIR + "/world.json")
+	for fixture: Dictionary in fixtures:
+		var cell: Vector2i = fixture["chunk"]
+		var tile: Vector2i = fixture["sign"]
+		var junction: Vector2i = fixture["junction"]
+		var branch: Vector2i = fixture["branch"]
+		var stem := "chunk_x%d_y%d" % [cell.x, cell.y]
+		var zone := _load_room(stem)
+		var baseline := Zone.load_files("res://test/fixtures/east_road_baseline".path_join(stem + ".map"), DIR.path_join(stem + ".json"))
+		var view: ZoneView = autofree(ZoneView.new())
+		view.build(zone)
+		assert_eq(zone.decor_at(tile), fixture["decor"])
+		assert_eq(view.decor_layer.get_cell_source_id(tile), ZoneView.RUIN_WAYFINDING_SOURCE_ID)
+		assert_eq(view.decor_layer.get_cell_atlas_coords(tile), fixture["atlas"])
+		assert_true(zone.is_walkable(tile))
+		assert_eq(zone.is_walkable(tile), baseline.is_walkable(tile))
+		assert_eq(zone.is_safe(tile), baseline.is_safe(tile))
+		assert_true(world.transition_at("floor1_x%d_y%d" % [cell.x, cell.y], tile).is_empty())
+		assert_false(zone.find_path(tile, junction).is_empty())
+		assert_true(zone.is_walkable(junction))
+		assert_eq(branch.x, junction.x)
+		assert_eq(signi(branch.y - junction.y), -1 if fixture["decor"] == "ruin_way_north" else 1)
+		for area: Dictionary in zone.spawn_areas:
+			for spawn: Array in area.get("tiles", []):
+				assert_ne(tile, Vector2i(int(spawn[0]), int(spawn[1])))

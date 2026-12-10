@@ -45,6 +45,9 @@ func test_collision_art_entries_and_encounters() -> void:
 					assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str(world_tile))
 				elif world_tile.y == 107 and world_tile.x in [175, 176]:
 					assert_eq(zone.decor_at(tile), "bones", str(world_tile))
+				elif world_tile == Vector2i(216, 66):
+					assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str(world_tile))
+					assert_eq(zone.decor_at(tile), "ruin_way_north", str(world_tile))
 				else:
 					assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str(world_tile))
 					assert_eq(zone.decor_at(tile), baseline.decor_at(tile), str(world_tile))

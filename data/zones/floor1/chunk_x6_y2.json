@@ -1,5 +1,6 @@
 {
   "legend": {
+    "w": {"type": "grass", "walkable": true, "decor": "ruin_way_north"},
     "p": {"type": "path", "walkable": true},
     ",": {
       "type": "grass",

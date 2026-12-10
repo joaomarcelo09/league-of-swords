@@ -2,7 +2,8 @@
 """Restore the northern field route after the authored Floor 1 changes.
 
 Run from the repository root: python3 tools/apply_floor1_northern_route.py
-The path and rubble use project-created atlas tiles.
+The path and rubble use project-created atlas tiles. Junction signs use
+assets/tiles/ruin_wayfinding.svg and are restored after the other routes.
 """
 
 import json
@@ -12,6 +13,28 @@ from pathlib import Path
 DIRECTORY = Path("data/zones/floor1")
 ROAD = {"type": "path", "walkable": True}
 MARKER = {"type": "grass", "walkable": True, "decor": "rubble"}
+
+
+def restore_signs() -> None:
+    signs = {6: (24, 2, "ruin_way_north"), 7: (7, 2, "ruin_way_south")}
+    for chunk_x, (x, y, decor) in signs.items():
+        stem = DIRECTORY / f"chunk_x{chunk_x}_y2"
+        map_path = stem.with_suffix(".map")
+        json_path = stem.with_suffix(".json")
+        rows = map_path.read_text().splitlines()
+        zone_text = json_path.read_text()
+        zone = json.loads(zone_text)
+        definition = {"type": "grass", "walkable": True, "decor": decor}
+        if "w" in zone["legend"] and zone["legend"]["w"] != definition:
+            raise ValueError(f"Conflicting legend in {json_path}: w")
+        if rows[y][x] not in (".", ",", "w"):
+            raise ValueError(f"Sign would cover {stem} tile {x},{y}")
+        rows[y] = rows[y][:x] + "w" + rows[y][x + 1:]
+        if "w" not in zone["legend"]:
+            entry = json.dumps(definition, separators=(", ", ": "))
+            zone_text = zone_text.replace('  "legend": {\n', f'  "legend": {{\n    "w": {entry},\n', 1)
+        map_path.write_text("\n".join(rows) + "\n")
+        json_path.write_text(zone_text)
 
 
 def main() -> None:
@@ -43,6 +66,8 @@ def main() -> None:
                 zone_text = zone_text.replace('  "legend": {\n', f'  "legend": {{\n    "{glyph}": {entry},\n', 1)
         map_path.write_text("\n".join(rows) + "\n")
         json_path.write_text(zone_text)
+
+    restore_signs()
 
 
 if __name__ == "__main__":

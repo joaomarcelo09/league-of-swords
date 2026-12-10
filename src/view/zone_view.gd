@@ -29,6 +29,8 @@ const SAFETY_NOTICE_SOURCE_ID: int = 13
 const SAFETY_NOTICE_TEXTURE_PATH: String = "res://assets/tiles/safety_notice.svg"
 const ROUTE_NOTES_SOURCE_ID: int = 12
 const ROUTE_NOTES_TEXTURE_PATH: String = "res://assets/tiles/route_notes.svg"
+const RUIN_WAYFINDING_SOURCE_ID: int = 14
+const RUIN_WAYFINDING_TEXTURE_PATH: String = "res://assets/tiles/ruin_wayfinding.svg"
 const ROAD_EDGE_DIRECTIONS: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const RUIN_LAYER_NAMES := ["Foundation", "Shadow", "Stairs", "Walls", "Pillars", "Decoration"]
 
@@ -128,6 +130,10 @@ func build(zone: Zone, neighbor_type: Callable = Callable()) -> void:
 				shop_cue_layer.set_cell(t, WATCHKEEPER_CUE_SOURCE_ID, Vector2i.ZERO)
 			if decor_id == "house_a_wall_cartographer":
 				shop_cue_layer.set_cell(t, CARTOGRAPHER_CUE_SOURCE_ID, Vector2i.ZERO)
+			if decor_id in ["ruin_way_north", "ruin_way_south"]:
+				var direction := 0 if decor_id == "ruin_way_north" else 1
+				decor_layer.set_cell(t, RUIN_WAYFINDING_SOURCE_ID, Vector2i(direction, 0))
+				continue
 			if decor_id == "watchkeeper_notice":
 				decor_layer.set_cell(t, SAFETY_NOTICE_SOURCE_ID, Vector2i.ZERO)
 				continue
@@ -366,6 +372,12 @@ func _ensure_tileset() -> void:
 	safety_notice_source.texture_region_size = Vector2i(32, 32)
 	safety_notice_source.create_tile(Vector2i.ZERO)
 	ts.add_source(safety_notice_source, SAFETY_NOTICE_SOURCE_ID)
+	var wayfinding_source := TileSetAtlasSource.new()
+	wayfinding_source.texture = load(RUIN_WAYFINDING_TEXTURE_PATH) as Texture2D
+	wayfinding_source.texture_region_size = Vector2i(32, 32)
+	for x in range(2):
+		wayfinding_source.create_tile(Vector2i(x, 0))
+	ts.add_source(wayfinding_source, RUIN_WAYFINDING_SOURCE_ID)
 	tile_set = ts
 
 
