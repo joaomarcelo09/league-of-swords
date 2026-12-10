@@ -30,6 +30,9 @@ func test_court_preserves_baseline_collision_and_opens_paving() -> void:
 				assert_eq(zone.tile_type(tile), "town_floor", str(tile))
 				assert_eq(zone.decor_at(tile), "", str(tile))
 				assert_eq(view.decor_layer.get_cell_source_id(tile), -1, str(tile))
+			elif x == 30 and y >= 4 and y < 28 or (x == 31 and y == 5):
+				assert_eq(zone.tile_type(tile), "court_floor", str(tile))
+				assert_eq(zone.decor_at(tile), baseline.decor_at(tile), str(tile))
 			else:
 				assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str(tile))
 				assert_eq(zone.decor_at(tile), baseline.decor_at(tile), str(tile))
