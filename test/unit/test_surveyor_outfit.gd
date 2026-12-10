@@ -137,3 +137,28 @@ func test_sheets_preserve_silhouette_and_change_every_frame() -> void:
 						if before != after:
 							changed = true
 				assert_true(changed, suffix + " frame " + str(frame))
+
+
+func test_combat_frames_keep_surveyor_clothing_and_attachment_pixels() -> void:
+	for action: String in ["attack", "recovery"]:
+		for direction: String in ["north", "south", "east", "west"]:
+			var suffix := "action".path_join(action).path_join(direction + ".png")
+			var original := CharacterAppearance.load_image("res://assets/characters/player_design/wayfarer/" + suffix)
+			var surveyor := CharacterAppearance.load_image("res://" + ROOT.path_join(suffix))
+			for frame in range(original.get_width() / 64):
+				var mantle := 0
+				var tunic := 0
+				for y in range(64):
+					for x in range(frame * 64, (frame + 1) * 64):
+						var before := original.get_pixel(x, y)
+						var after := surveyor.get_pixel(x, y)
+						var clothing := y >= 28 and y < 58 and before.a > 0.0 and before.g > before.r * 1.05 and before.g > before.b * 1.05
+						if not clothing:
+							assert_eq(after, before)
+						if y >= 28 and y < 44:
+							if after == Color8(111, 52, 39) or after == Color8(183, 92, 56):
+								mantle += 1
+							if after == Color8(210, 190, 151) or after == Color8(235, 218, 180):
+								tunic += 1
+				assert_gt(mantle, 0, suffix + " mantle frame " + str(frame))
+				assert_gt(tunic, 0, suffix + " tunic frame " + str(frame))
