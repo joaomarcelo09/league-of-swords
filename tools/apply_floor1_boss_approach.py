@@ -9,7 +9,7 @@ def main() -> None:
     for y in range(32):
         for x in range(32):
             wx, wy = 160 + x, 96 + y
-            route = (166 <= wx <= 174 and wy in (108, 109)) or (wx in (166, 167) and 110 <= wy <= 124)
+            route = (166 <= wx <= 174 and wy in (108, 109)) or (wx in (166, 167) and 110 <= wy <= 126)
             if not route:
                 continue
             if rows[y][x] not in (".", ",", "p"):

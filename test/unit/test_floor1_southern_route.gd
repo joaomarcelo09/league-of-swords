@@ -45,7 +45,7 @@ func test_collision_art_entries_and_encounters() -> void:
 					assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str(world_tile))
 				elif world_tile.y == 107 and world_tile.x in [175, 176]:
 					assert_eq(zone.decor_at(tile), "bones", str(world_tile))
-				elif (world_tile.x >= 166 and world_tile.x <= 173 and world_tile.y in [108, 109]) or (world_tile.x in [166, 167] and world_tile.y >= 110 and world_tile.y <= 124):
+				elif (world_tile.x >= 166 and world_tile.x <= 173 and world_tile.y in [108, 109]) or (world_tile.x in [166, 167] and world_tile.y >= 110 and world_tile.y <= 126):
 					assert_eq(zone.tile_type(tile), "path", str(world_tile))
 				elif world_tile == Vector2i(201, 66):
 					assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str(world_tile))
@@ -90,13 +90,21 @@ func test_final_boss_approach_preserves_terrain_and_reaches_every_gate_return() 
 			var world_tile := tile + Vector2i(160, 96)
 			assert_eq(zone.is_walkable(tile), baseline.is_walkable(tile), str(world_tile))
 			assert_eq(zone.is_safe(tile), baseline.is_safe(tile), str(world_tile))
-			var approach := (world_tile.x >= 166 and world_tile.x <= 174 and world_tile.y in [108, 109]) or (world_tile.x in [166, 167] and world_tile.y >= 110 and world_tile.y <= 124)
+			var approach := (world_tile.x >= 166 and world_tile.x <= 174 and world_tile.y in [108, 109]) or (world_tile.x in [166, 167] and world_tile.y >= 110 and world_tile.y <= 126)
 			if approach:
 				assert_eq(zone.tile_type(tile), "path", str(world_tile))
 				assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str(world_tile))
 			else:
 				assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str(world_tile))
 				assert_eq(zone.decor_at(tile), baseline.decor_at(tile), str(world_tile))
+	for x: int in [166, 167]:
+		for y: int in range(108, 127):
+			var tile := Vector2i(x - 160, y - 96)
+			assert_eq(zone.tile_type(tile), "path", str(Vector2i(x, y)))
+			assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str(Vector2i(x, y)))
+		var gate := Vector2i(x - 160, 31)
+		assert_eq(zone.tile_type(gate), "gate", str(gate))
+		assert_eq(zone.tile_type(gate), baseline.tile_type(gate), str(gate))
 	var chunked := ChunkedWorld.load_file(DIR + "/world.json", DIR)
 	chunked.update(Vector2i(174, 108))
 	var field := ChunkedZone.new(chunked)
