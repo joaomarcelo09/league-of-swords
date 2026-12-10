@@ -40,6 +40,8 @@ func test_old_save_defaults_and_round_trip() -> void:
 
 func test_unlock_selection_persistence_and_restrictions() -> void:
 	var view := _view()
+	view.character_state.unlocked_outfits.append("wayfarer")
+	view.character_state.selected_outfit = "wayfarer"
 	assert_ne(view._commit_skill("select", "Q", "piercing_point"), "")
 	assert_eq(view._commit_skill("unlock", "", "piercing_point"), "")
 	assert_ne(view._commit_skill("unlock", "", "piercing_point"), "")
@@ -54,6 +56,8 @@ func test_unlock_selection_persistence_and_restrictions() -> void:
 	assert_eq(view._commit_skill("select", "Q", "piercing_point"), "")
 	var loaded: CharacterState = view.save_store.load_character(view.save_slot, "hero").get("value")
 	assert_eq(loaded.skill_loadout["Q"], "piercing_point")
+	assert_eq(loaded.unlocked_outfits, ["wayfarer"])
+	assert_eq(loaded.selected_outfit, "wayfarer")
 	assert_eq(loaded.appearance, {"custom": "kept"})
 	assert_eq(view._commit_skill("select", "Q", "ember_lance"), "")
 

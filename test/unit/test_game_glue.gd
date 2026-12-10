@@ -246,6 +246,9 @@ func test_new_character_preserves_spawn_delay_after_death() -> void:
 	view.save_slot = "respawn_slot"
 	autofree(view)
 	view._ready()
+	var deceased := view.character_state
+	deceased.unlocked_outfits.append("wayfarer")
+	deceased.selected_outfit = "wayfarer"
 
 	_zone.spawns.clear()
 	_zone.spawn_areas = [{
@@ -271,6 +274,25 @@ func test_new_character_preserves_spawn_delay_after_death() -> void:
 	view._on_new_character_requested("New Hero")
 
 	assert_eq(view.character_state.name, "New Hero")
+	var panel := view.hud.get_merchant_panel()
+	assert_eq(panel.outfit_character, view.character_state)
+	panel.open_for({"id": "floor1_city_merchant"}, view.inventory, view.item_db, "character:%d" % view.player.id)
+	var row := panel.outfit_box.get_child(1)
+	assert_eq((row.get_child(0) as Button).text, "Claim Wayfarer outfit")
+	(row.get_child(0) as Button).pressed.emit()
+	row = panel.outfit_box.get_child(1)
+	assert_eq((row.get_child(1) as Button).text, "Wear Wayfarer")
+	(row.get_child(1) as Button).pressed.emit()
+	assert_eq(view.character_state.selected_outfit, "wayfarer")
+	row = panel.outfit_box.get_child(1)
+	(row.get_child(0) as Button).pressed.emit()
+	assert_eq(view.character_state.selected_outfit, "default")
+	assert_eq(deceased.selected_outfit, "wayfarer")
+	assert_eq(deceased.unlocked_outfits, ["wayfarer"])
+	var loaded := view.save_store.load_character(view.save_slot, view.character_state.id)
+	assert_true(loaded.get("ok", false))
+	assert_eq((loaded.get("value") as CharacterState).selected_outfit, "default")
+	assert_eq((loaded.get("value") as CharacterState).unlocked_outfits, ["wayfarer"])
 	assert_eq(view.world.spawn_timers["floor1//test_area"][0], 30.0)
 	assert_eq(view.world.spawn_zone_enemies().size(), 0)
 	view.world.step(29.0)

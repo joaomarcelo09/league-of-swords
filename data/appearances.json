@@ -34,5 +34,8 @@
       "weapon": "res://assets/characters/thornback_warden/weapon.png",
       "weapon_phase2": "res://assets/characters/thornback_warden/weapon_phase2.png"
     }
+  },
+  "player_wayfarer": {
+    "sheet_root": "assets/characters/player_design/wayfarer"
   }
 }

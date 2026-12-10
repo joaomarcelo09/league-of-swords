@@ -869,3 +869,20 @@ func test_character_hp_round_trip_and_legacy_default() -> void:
 		var errors: Array = []
 		assert_null(CharacterState.from_dict(malformed, errors))
 		assert_true(str(errors[0]).contains("hp"))
+
+
+func test_wayfarer_character_persists_without_changing_appearance() -> void:
+	var character := CharacterState.new()
+	character.id = "wayfarer"
+	character.name = "Wayfarer"
+	character.appearance = {"hair": "original", "extra": {"color": "blue"}}
+	character.stats = Stats.new(100.0, 10.0, 4.0, 1.5, 1.0, 8.0)
+	character.hp = 70.0
+	character.zone = "floor1"
+	character.unlocked_outfits.append("wayfarer")
+	character.selected_outfit = "wayfarer"
+	assert_true(_store.save_character("slot_1", character).get("ok", false))
+	var loaded: CharacterState = _store.load_character("slot_1", "wayfarer").get("value")
+	assert_true(loaded.equals(character))
+	assert_eq(loaded.appearance, character.appearance)
+	assert_eq(loaded.selected_outfit, "wayfarer")

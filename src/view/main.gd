@@ -399,6 +399,8 @@ func _init_game() -> void:
 		player_input.npc_interact.connect(_on_npc_interact)
 	var m_panel := hud.get_merchant_panel() if hud != null else null
 	if m_panel != null:
+		m_panel.outfit_commit = _commit_outfit
+		m_panel.outfit_character = character_state
 		m_panel.skill_state = _skill_state
 		m_panel.skill_commit = _commit_skill
 		m_panel.quest_commit = _commit_merchant_quest
@@ -602,6 +604,9 @@ func _rebuild_after_zone_change() -> void:
 	if hud != null:
 		hud.clear_loot_markers()
 		hud.setup(session, world, player, inventory, item_db, registry, entities_root, zone_view)
+		var m_panel := hud.get_merchant_panel()
+		if m_panel != null:
+			m_panel.outfit_character = character_state
 	_sync_items_to_entity()
 
 
@@ -719,6 +724,47 @@ func _on_merchant_item_taken(_uid: int) -> void:
 func _on_quest_changed() -> void:
 	if hud != null:
 		hud.refresh_inventory()
+
+
+func _commit_outfit(action: String, owner: String) -> bool:
+	if save_store == null or character_state == null or player == null or player.dead:
+		return false
+	if owner != "character:%d" % player.id:
+		return false
+	_capture_character_position()
+	_sync_progression_to_character()
+	var snapshot := CharacterState.from_dict(character_state.to_dict())
+	if snapshot == null:
+		return false
+	match action:
+		"claim":
+			if snapshot.unlocked_outfits.has("wayfarer"):
+				return false
+			snapshot.unlocked_outfits.append("wayfarer")
+		"default":
+			snapshot.selected_outfit = "default"
+		"wayfarer":
+			if not snapshot.unlocked_outfits.has("wayfarer"):
+				return false
+			snapshot.selected_outfit = "wayfarer"
+		_:
+			return false
+	if not save_store.save_character(save_slot, snapshot).get("ok", false):
+		return false
+	character_state.unlocked_outfits = snapshot.unlocked_outfits.duplicate()
+	character_state.selected_outfit = snapshot.selected_outfit
+	_apply_player_outfit()
+	return true
+
+
+func _apply_player_outfit() -> void:
+	var design := player_sprite as PlayerDesignSprite
+	if design == null or character_state == null:
+		return
+	var appearances := CharacterAppearance.load_json(APPEARANCES_PATH)
+	var entry := CharacterAppearance.get_appearance(appearances, "player_wayfarer")
+	design.select_outfit(character_state.selected_outfit, str(entry.get("sheet_root", "")))
+	design._draw_pose(design.current_anim, design.current_dir, design.current_frame)
 
 
 func _commit_merchant_quest(owner: String) -> bool:
@@ -1526,6 +1572,7 @@ func _respawn_new_character() -> void:
 	player_animator.reset(player.pos)
 	if player_sprite is PlayerDesignSprite:
 		player_sprite.reset_design()
+	_apply_player_outfit()
 
 	if player_input != null:
 		player_input.process_mode = Node.PROCESS_MODE_INHERIT
@@ -1541,6 +1588,9 @@ func _respawn_new_character() -> void:
 	if hud != null:
 		hud.clear_loot_markers()
 		hud.setup(session, world, player, inventory, item_db, registry, entities_root, zone_view)
+		var m_panel := hud.get_merchant_panel()
+		if m_panel != null:
+			m_panel.outfit_character = character_state
 
 	if death_screen != null:
 		death_screen.close()
@@ -1617,6 +1667,10 @@ func _build_player_sprite() -> LayeredSprite:
 		return null
 	var redesigned := PlayerDesignSprite.new()
 	if redesigned.setup():
+		if character_state != null:
+			var outfit_data := CharacterAppearance.load_json(APPEARANCES_PATH)
+			var outfit_entry := CharacterAppearance.get_appearance(outfit_data, "player_wayfarer")
+			redesigned.select_outfit(character_state.selected_outfit, str(outfit_entry.get("sheet_root", "")))
 		redesigned.name = "PlayerSprite"
 		player_sprite_source = "player_design"
 		return redesigned
