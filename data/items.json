@@ -49,6 +49,16 @@
     },
     "effects": {}
   },
+  "trail_vest": {
+    "id": "trail_vest",
+    "name": "Trail Vest",
+    "type": "armor",
+    "floor_tier": 1,
+    "stats": {
+      "defense": 4.0
+    },
+    "effects": {}
+  },
   "reinforced_vest": {
     "id": "reinforced_vest",
     "name": "Reinforced Vest",
