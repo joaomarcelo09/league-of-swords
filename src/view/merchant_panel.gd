@@ -57,6 +57,10 @@ var tool_commit: Callable
 var tool_error: String = ""
 var tool_label: Label = null
 var tool_button: Button = null
+var field_tonic_commit: Callable
+var field_tonic_error: String = ""
+var field_tonic_label: Label = null
+var field_tonic_button: Button = null
 var reinforced_vest_commit: Callable
 var reinforced_vest_error: String = ""
 var reinforced_vest_label: Label = null
@@ -128,6 +132,16 @@ func _init() -> void:
 	var content := VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(content)
+
+	field_tonic_label = Label.new()
+	field_tonic_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	field_tonic_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	content.add_child(field_tonic_label)
+
+	field_tonic_button = Button.new()
+	field_tonic_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	field_tonic_button.pressed.connect(_on_field_tonic_pressed)
+	content.add_child(field_tonic_button)
 
 	reinforced_vest_label = Label.new()
 	reinforced_vest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -290,6 +304,7 @@ func place_center(viewport_size: Vector2) -> void:
 ## Opens the panel for a zone NPC entry; taken items go to `p_character_owner`
 ## ("character:<id>").
 func open_for(p_npc: Dictionary, p_inventory: Inventory, p_item_db: ItemDB, p_character_owner: String, p_quest_flags: Dictionary = {}) -> void:
+	field_tonic_error = ""
 	reinforced_vest_error = ""
 	training_sword_error = ""
 	skill_error = ""
@@ -331,6 +346,7 @@ func get_title() -> String:
 
 ## Rebuilds one row (name + Take button) per stock item.
 func refresh() -> void:
+	_refresh_field_tonic()
 	_refresh_reinforced_vest()
 	_refresh_training_sword()
 	_refresh_skills()
@@ -420,21 +436,27 @@ func _on_outfit_pressed(action: String) -> void:
 
 
 func _refresh_skills() -> void:
-	var available := merchant_id in ["floor1_watchkeeper", "floor1_smith"] and skill_state.is_valid() and skill_commit.is_valid()
+	var available := merchant_id in ["floor1_watchkeeper", "floor1_smith", "floor1_cartographer"] and skill_state.is_valid() and skill_commit.is_valid()
 	skill_box.visible = available
 	if not available:
 		return
 	var state: Dictionary = skill_state.call()
 	var unlocked: Array = state.get("unlocked", [])
 	var loadout: Dictionary = state.get("loadout", {})
-	var offered := "close_arc" if merchant_id == "floor1_smith" else "piercing_point"
-	var description := "Close Arc: short 1.7 tile reach, broad 140 degree cone, 80% damage, cooldown 4s." if offered == "close_arc" else "Piercing Point: line, range 3.5 tiles, width 0.6, 135% damage, cooldown 5s."
+	var offered := _offered_skill()
+	var description := "Piercing Point: line, range 3.5 tiles, width 0.6, 135% damage, cooldown 5s."
+	var offered_name := "Piercing Point"
+	if offered == "measured_thrust":
+		description = "Measured Thrust: line, range 4.5 tiles, width 0.5, 170% damage, cast 0.55s, cooldown 8s."
+		offered_name = "Measured Thrust"
+	elif offered == "close_arc":
+		description = "Close Arc: short 1.7 tile reach, broad 140 degree cone, 80% damage, cooldown 4s."
+		offered_name = "Close Arc"
 	if merchant_id == "floor1_watchkeeper":
 		description += "\nGuarding Cut: 2 tile cone, 70°, 80% damage; +30% defense for 3s, cooldown 8s."
-	skill_label.text = description + "\nQ: %s  W: %s  R: %s" % [str(loadout.get("Q", "")), str(loadout.get("W", "")), str(loadout.get("R", ""))]
+	skill_label.text = description + ("\nQ: %s  W: %s  R: %s" % [str(loadout.get("Q", "")), str(loadout.get("W", "")), str(loadout.get("R", ""))])
 	if not skill_error.is_empty():
 		skill_label.text += "\n" + skill_error
-	var offered_name := "Close Arc" if offered == "close_arc" else "Piercing Point"
 	skill_unlock.text = offered_name + " unlocked" if unlocked.has(offered) else "Unlock " + offered_name
 	skill_unlock.disabled = unlocked.has(offered)
 	guarding_unlock.visible = merchant_id == "floor1_watchkeeper"
@@ -447,7 +469,7 @@ func _refresh_skills() -> void:
 	guarding_unlock.disabled = has_guard or claimed_elsewhere
 	var selected := skill_choice.get_selected_id()
 	skill_choice.clear()
-	var names := {"ember_lance": "Ember Lance", "crescent_sweep": "Crescent Sweep", "mending_gale": "Mending Gale", "piercing_point": "Piercing Point", "close_arc": "Close Arc", "guarding_cut": "Guarding Cut"}
+	var names := {"ember_lance": "Ember Lance", "crescent_sweep": "Crescent Sweep", "mending_gale": "Mending Gale", "piercing_point": "Piercing Point", "measured_thrust": "Measured Thrust", "close_arc": "Close Arc", "guarding_cut": "Guarding Cut"}
 	for skill: String in unlocked:
 		if names.has(skill):
 			skill_choice.add_item(names[skill])
@@ -456,9 +478,16 @@ func _refresh_skills() -> void:
 		skill_choice.select(selected)
 
 
+func _offered_skill() -> String:
+	if merchant_id == "floor1_cartographer":
+		return "measured_thrust"
+	if merchant_id == "floor1_smith":
+		return "close_arc"
+	return "piercing_point"
+
+
 func _on_skill_unlock() -> void:
-	var offered := "close_arc" if merchant_id == "floor1_smith" else "piercing_point"
-	skill_error = str(skill_commit.call("unlock", "", offered))
+	skill_error = str(skill_commit.call("unlock", "", _offered_skill()))
 	_refresh_skills()
 
 
@@ -735,6 +764,32 @@ func _on_ledger_pressed() -> void:
 		ledger_error = "That did not work. Please try again."
 	else:
 		ledger_error = ""
+		quest_changed.emit()
+	refresh()
+
+
+func _refresh_field_tonic() -> void:
+	var is_elowen := merchant_id == "floor1_apothecary"
+	field_tonic_label.visible = is_elowen
+	field_tonic_button.visible = is_elowen and quest_flags.get("i14_field_tonic.claimed", false) != true
+	if not is_elowen:
+		return
+	if quest_flags.get("i14_field_tonic.claimed", false) == true:
+		field_tonic_label.text = "Completed: You claimed Elowen's Field Tonic bundle (2)."
+	else:
+		field_tonic_label.text = "Elowen offers a Field Tonic bundle: 2 tonics."
+		field_tonic_button.text = "Claim Field Tonic bundle (2)"
+	if not field_tonic_error.is_empty():
+		field_tonic_label.text = field_tonic_error
+
+
+func _on_field_tonic_pressed() -> void:
+	if merchant_id != "floor1_apothecary" or quest_flags.get("i14_field_tonic.claimed", false) != false:
+		return
+	if not field_tonic_commit.is_valid() or not bool(field_tonic_commit.call(character_owner)):
+		field_tonic_error = "Could not save the Field Tonic bundle. Please try again."
+	else:
+		field_tonic_error = ""
 		quest_changed.emit()
 	refresh()
 

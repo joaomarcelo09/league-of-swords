@@ -206,6 +206,31 @@ func setup(p_world: WorldSim, p_zone_view: ZoneView, p_registry: DataRegistry) -
 	clear()
 
 
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+
+func _draw() -> void:
+	if world == null or registry == null:
+		return
+	var shape := shape_params(registry, "measured_thrust", KIND_LINE)
+	if shape.is_empty():
+		return
+	for caster: Entity in world.entities.values():
+		if caster.dead or not caster.command is Commands.CastSkill:
+			continue
+		var cast := caster.command as Commands.CastSkill
+		if caster.skills.get(cast.slot, "") != "measured_thrust":
+			continue
+		var dir := (cast.aim - caster.pos).normalized()
+		var origin := _to_px(caster.pos)
+		var tip := origin + dir * float(shape["length"]) * _tile_px()
+		var side := Vector2(-dir.y, dir.x) * float(shape["width"]) * _tile_px() * 0.5
+		var outline := PackedVector2Array([origin + side, tip + side, tip - side, origin - side])
+		outline.append(outline[0])
+		draw_polyline(outline, Color(0.95, 0.85, 0.55, 0.55), 1.0, true)
+
+
 ## Frees every live effect.
 func clear() -> void:
 	_last_cast.clear()
@@ -439,7 +464,7 @@ func _on_skill_cast(ev: Dictionary) -> void:
 		KIND_LINE:
 			fx = spawn_effect(vfx_id, _to_px(caster.pos), {
 				"dir": dir, "length": shape["length"] * tp, "width": shape["width"] * tp,
-				"rectangular": skill_id == "piercing_point"})
+				"rectangular": skill_id in ["piercing_point", "measured_thrust"]})
 		KIND_CONE:
 			fx = spawn_effect(vfx_id, _to_px(caster.pos), {
 				"dir": dir, "range": shape["range"] * tp, "angle_deg": shape["angle_deg"]})

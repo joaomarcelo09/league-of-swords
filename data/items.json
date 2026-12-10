@@ -80,6 +80,16 @@
       "heal": 30.0
     }
   },
+  "field_tonic": {
+    "id": "field_tonic",
+    "name": "Field Tonic",
+    "type": "consumable",
+    "floor_tier": 1,
+    "stats": {},
+    "effects": {
+      "heal": 15.0
+    }
+  },
   "ruin_sword": {
     "id": "ruin_sword",
     "name": "Ruin Sword",

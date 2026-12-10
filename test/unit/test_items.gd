@@ -199,6 +199,31 @@ func test_potion_use_on_dead_entity_fails() -> void:
 	assert_eq(dummy.hp, 0.0)
 
 
+func test_field_tonic_healing_invalid_use_and_roundtrip() -> void:
+	var tonic := _item_db.get_item("field_tonic")
+	assert_eq(tonic.get("floor_tier"), 1.0)
+	assert_eq(tonic.get("effects", {}).get("heal"), 15.0)
+	var stats := Stats.new(100.0, 10.0, 0.0, 1.0, 1.0, 0.0)
+	var player := Entity.new(1, "player", Vector2.ZERO, 4.0, 50.0, stats)
+	var first := _inventory.create("field_tonic", "character:1")
+	var second := _inventory.create("field_tonic", "character:1")
+	assert_false(_inventory.use(first, null))
+	player.dead = true
+	assert_false(_inventory.use(first, player))
+	player.dead = false
+	assert_false(_inventory.use(first, player, "character:2"))
+	assert_true(_inventory.use(first, player))
+	assert_eq(player.hp, 65.0)
+	assert_false(_inventory.use(first, player))
+	assert_push_error_count(4)
+	player.hp = 115.0
+	assert_true(_inventory.use(second, player, "character:1", 120.0))
+	assert_eq(player.hp, 120.0)
+	var restored := Inventory.from_dict(_inventory.to_dict(), _item_db)
+	assert_true(restored.is_consumed(first))
+	assert_true(restored.is_consumed(second))
+
+
 func test_uids_are_unique_across_many_items_and_owners() -> void:
 	var seen_uids: Dictionary = {}
 	var owners: Array[String] = [
@@ -912,6 +937,11 @@ func test_reinforced_vest_switching_and_healing() -> void:
 		assert_true(PlayerInput.activate_inventory_item(_inventory, _item_db, plate, player))
 		assert_eq(player.hp, base_hp)
 	assert_true(PlayerInput.activate_inventory_item(_inventory, _item_db, vest, player))
+	player.hp = base_hp + 10.0
+	var tonic := _inventory.create("field_tonic", owner)
+	assert_true(_inventory.use(tonic, player, owner))
+	assert_eq(player.hp, base_hp + 15.0)
+	assert_true(_inventory.is_consumed(tonic))
 	player.hp = base_hp - 5.0
 	var potion := _inventory.create("healing_draught", owner)
 	assert_true(_inventory.use(potion, player, owner))

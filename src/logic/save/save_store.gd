@@ -56,6 +56,46 @@ func slot_exists(slot: String) -> bool:
 	return FileAccess.file_exists(world_path) or DirAccess.dir_exists_absolute(get_slot_dir(slot))
 
 
+func _recover_item_use(slot: String) -> Dictionary:
+	var path := get_slot_dir(slot).path_join("item_use.json")
+	if not FileAccess.file_exists(path):
+		return {"ok": true}
+	var journal := _read_json_file(path)
+	if not journal.get("ok", false):
+		return journal
+	var data: Dictionary = journal["value"]
+	var character: Variant = data.get("character")
+	var world: Variant = data.get("world")
+	if not character is Dictionary or not world is Dictionary or not is_valid_name(str(character.get("id", ""))):
+		return {"ok": false, "error": "Invalid item use journal", "value": null}
+	var result := _write_json_atomic(get_character_file_path(slot, character["id"]), character)
+	if not result.get("ok", false):
+		return result
+	result = _write_json_atomic(get_world_file_path(slot), world)
+	if not result.get("ok", false):
+		return result
+	var err := DirAccess.remove_absolute(path)
+	if err != OK:
+		return {"ok": false, "error": "Failed to remove item use journal", "value": null}
+	return {"ok": true}
+
+
+func save_item_use(slot: String, character: CharacterState, world: WorldState) -> Dictionary:
+	if not is_valid_name(slot) or character == null or world == null or not is_valid_name(character.id):
+		return {"ok": false, "error": "Invalid item use save", "value": null}
+	var recovery := _recover_item_use(slot)
+	if not recovery.get("ok", false):
+		return recovery
+	var journal := {"version": SAVE_VERSION, "character": character.to_dict(), "world": world.to_dict()}
+	var result := _write_json_atomic(get_slot_dir(slot).path_join("item_use.json"), journal)
+	if not result.get("ok", false):
+		return result
+	result = _recover_item_use(slot)
+	if not result.get("ok", false):
+		result["committed"] = true
+	return result
+
+
 func save_world(slot: String, world_state: WorldState) -> Dictionary:
 	if not is_valid_name(slot):
 		return {
@@ -69,6 +109,10 @@ func save_world(slot: String, world_state: WorldState) -> Dictionary:
 			"error": "world_state cannot be null",
 			"value": null
 		}
+
+	var recovery := _recover_item_use(slot)
+	if not recovery.get("ok", false):
+		return recovery
 
 	var target_path := get_world_file_path(slot)
 	return _write_json_atomic(target_path, world_state.to_dict())
@@ -150,6 +194,10 @@ func load_world(slot: String, p_item_db: ItemDB = null) -> Dictionary:
 			"value": null
 		}
 
+	var recovery := _recover_item_use(slot)
+	if not recovery.get("ok", false):
+		return recovery
+
 	var target_path := get_world_file_path(slot)
 	var read_res := _read_json_file(target_path)
 	if not read_res["ok"]:
@@ -193,6 +241,10 @@ func save_character(slot: String, character_state: CharacterState) -> Dictionary
 			"value": null
 		}
 
+	var recovery := _recover_item_use(slot)
+	if not recovery.get("ok", false):
+		return recovery
+
 	var target_path := get_character_file_path(slot, character_state.id)
 	return _write_json_atomic(target_path, character_state.to_dict())
 
@@ -210,6 +262,10 @@ func load_character(slot: String, char_id: String, p_item_db: ItemDB = null) -> 
 			"error": "Invalid or unsafe char_id '%s'" % char_id,
 			"value": null
 		}
+
+	var recovery := _recover_item_use(slot)
+	if not recovery.get("ok", false):
+		return recovery
 
 	var target_path := get_character_file_path(slot, char_id)
 	var read_res := _read_json_file(target_path)
