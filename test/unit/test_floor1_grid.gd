@@ -299,7 +299,9 @@ func test_city_keeps_fountain_houses_and_torches() -> void:
 		for x in range(MAP_W):
 			var t := Vector2i(x, y)
 			var name := _zone_at(t).decor_at(_local(t))
-			if not name.is_empty() and name != "grass_tuft":
+			if name == "bones" and t in [Vector2i(175, 107), Vector2i(176, 107)]:
+				assert_false(_in_circle(t), "%s decor at %s sits outside the city" % [name, str(t)])
+			elif not name.is_empty() and name != "grass_tuft":
 				assert_true(_in_circle(t), "%s decor at %s sits inside the city" % [name, str(t)])
 				decor[name] = int(decor.get(name, 0)) + 1
 	assert_eq(int(decor.get("fountain", 0)), 4, "a 2x2 fountain")

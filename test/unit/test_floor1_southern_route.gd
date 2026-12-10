@@ -13,6 +13,17 @@ func _on_route(tile: Vector2i) -> bool:
 	return (tile.x in [202, 203] and tile.y >= 65 and tile.y <= 109) or (tile.x >= 174 and tile.x <= 203 and tile.y in [108, 109])
 
 
+func test_route_markers_are_outside_the_city_and_next_to_the_route() -> void:
+	var zone := _load_room("chunk_x5_y3")
+	for world_tile: Vector2i in [Vector2i(175, 107), Vector2i(176, 107)]:
+		var tile := world_tile - Vector2i(5, 3) * 32
+		assert_gt(Vector2(world_tile).distance_to(Vector2(96, 64)), 61.0, str(world_tile))
+		assert_eq(zone.decor_at(tile), "bones", str(world_tile))
+		assert_true(zone.is_walkable(tile), str(world_tile))
+		assert_false(zone.is_safe(tile), str(world_tile))
+		assert_eq(zone.tile_type(tile + Vector2i.DOWN), "path", str(world_tile))
+
+
 func test_collision_art_entries_and_encounters() -> void:
 	for cell: Vector2i in CHUNKS:
 		var stem := "chunk_x%d_y%d" % [cell.x, cell.y]
