@@ -1466,6 +1466,98 @@ func test_field_tonic_use_save_failures_and_recovery() -> void:
 		assert_true(reloaded.load_world(slot).get("value").flags.get("unrelated", false))
 
 
+func test_wardens_edge_requires_recorded_defeat() -> void:
+	var state := WorldState.new()
+	state.inventory = Inventory.new(_item_db)
+	var sim := WorldSim.new(_zone, _registry, state.inventory, _item_db)
+	var player := _player(sim, _center())
+	var owner := "character:%d" % player.id
+	var main := MainView.new()
+	autofree(main)
+	main.world_state = state
+	main.inventory = state.inventory
+	main.item_db = _item_db
+	main.player = player
+	main.save_store = FailingQuestStore.new(TEST_ROOT, _item_db)
+	main.save_slot = "warden_locked"
+	main.character_state = CharacterState.new()
+	main.character_state.id = "char_1"
+	var panel := MerchantPanel.new()
+	autofree(panel)
+	panel.wardens_edge_commit = main._claim_wardens_edge
+	panel.open_for({"id": "floor1_watchkeeper"}, state.inventory, _item_db, owner, state.flags, state.bosses_defeated)
+	assert_true(panel.wardens_edge_label.text.contains("Defeat the Thornback Warden"))
+	assert_false(panel.wardens_edge_button.visible)
+	assert_false(main._claim_wardens_edge(owner))
+	assert_true(state.inventory.items_of(owner).is_empty())
+	assert_false(state.flags.has("i11_wardens_edge.claimed"))
+	panel.open_for({"id": "floor1_smith"}, state.inventory, _item_db, owner, state.flags, state.bosses_defeated)
+	assert_false(panel.wardens_edge_label.visible)
+
+
+func test_wardens_edge_legacy_claim_failure_retry_and_reload() -> void:
+	var state := WorldState.new()
+	state.inventory = Inventory.new(_item_db)
+	state.flags["q03_tool.state"] = "completed"
+	state.bosses_defeated.append("floor1_warden")
+	state = WorldState.from_dict(state.to_dict(), _item_db)
+	var sim := WorldSim.new(_zone, _registry, state.inventory, _item_db)
+	var player := _player(sim, _center())
+	var owner := "character:%d" % player.id
+	var existing := state.inventory.create("iron_sword", owner)
+	assert_true(state.inventory.equip(owner, existing))
+	var store := FailingQuestStore.new(TEST_ROOT, _item_db)
+	var main := MainView.new()
+	autofree(main)
+	main.world_state = state
+	main.inventory = state.inventory
+	main.item_db = _item_db
+	main.player = player
+	main.save_store = store
+	main.save_slot = "warden"
+	main.character_state = CharacterState.new()
+	main.character_state.id = "char_1"
+	main.character_state.name = "Hero"
+	assert_true(main._commit_merchant_quest(owner))
+	var panel := MerchantPanel.new()
+	autofree(panel)
+	panel.wardens_edge_commit = main._claim_wardens_edge
+	panel.open_for({"id": "floor1_watchkeeper"}, state.inventory, _item_db, owner, state.flags, state.bosses_defeated)
+	assert_true(panel.wardens_edge_button.visible)
+	assert_eq(panel.wardens_edge_button.text, "Claim Warden's Edge")
+	store.fail_write = true
+	panel._on_wardens_edge_pressed()
+	assert_true(panel.wardens_edge_label.text.contains("Could not save"))
+	assert_false(state.flags.has("i11_wardens_edge.claimed"))
+	assert_eq(state.inventory.items_of(owner), [existing])
+	var saved: WorldState = store.load_world("warden").get("value")
+	assert_false(saved.flags.has("i11_wardens_edge.claimed"))
+	assert_eq(saved.inventory.items_of("character:char_1"), [existing])
+	store.fail_write = false
+	panel._on_wardens_edge_pressed()
+	assert_true(state.flags.get("i11_wardens_edge.claimed", false))
+	assert_eq(state.flags.get("q03_tool.state"), "completed")
+	assert_true(panel.wardens_edge_label.text.contains("Completed"))
+	assert_false(panel.wardens_edge_button.visible)
+	panel._on_wardens_edge_pressed()
+	var items := state.inventory.items_of(owner)
+	assert_eq(items.size(), 2)
+	var sword: int = items[1]
+	assert_eq(state.inventory.def_id_of(sword), "wardens_edge")
+	assert_true(state.inventory.equip(owner, sword))
+	assert_eq(state.inventory.equipped_stats(player.stats, owner).weapon_damage, 9.0)
+	assert_true(main._commit_merchant_quest(owner))
+	saved = store.load_world("warden").get("value")
+	assert_eq(saved.inventory.get_equipped("character:char_1", "weapon"), sword)
+	assert_eq(saved.inventory.items_of("character:char_1"), items)
+	assert_true(saved.bosses_defeated.has("floor1_warden"))
+	assert_eq(saved.inventory.equipped_stats(player.stats, "character:char_1").weapon_damage, 9.0)
+	main.world_state = saved
+	main.inventory = saved.inventory
+	assert_false(main._claim_wardens_edge(owner))
+	assert_eq(saved.inventory.items_of("character:char_1"), items)
+
+
 func test_training_sword_legacy_claim_failure_retry_and_reload() -> void:
 	var state := WorldState.new()
 	state.inventory = Inventory.new(_item_db)

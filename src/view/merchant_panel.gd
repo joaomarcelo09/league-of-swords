@@ -65,6 +65,11 @@ var reinforced_vest_commit: Callable
 var reinforced_vest_error: String = ""
 var reinforced_vest_label: Label = null
 var reinforced_vest_button: Button = null
+var wardens_edge_commit: Callable
+var wardens_edge_error: String = ""
+var wardens_edge_label: Label = null
+var wardens_edge_button: Button = null
+var bosses_defeated: Array[String] = []
 var training_sword_commit: Callable
 var training_sword_error: String = ""
 var training_sword_label: Label = null
@@ -152,6 +157,16 @@ func _init() -> void:
 	reinforced_vest_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
 	reinforced_vest_button.pressed.connect(_on_reinforced_vest_pressed)
 	content.add_child(reinforced_vest_button)
+
+	wardens_edge_label = Label.new()
+	wardens_edge_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	wardens_edge_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	content.add_child(wardens_edge_label)
+
+	wardens_edge_button = Button.new()
+	wardens_edge_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	wardens_edge_button.pressed.connect(_on_wardens_edge_pressed)
+	content.add_child(wardens_edge_button)
 
 	training_sword_label = Label.new()
 	training_sword_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -303,7 +318,8 @@ func place_center(viewport_size: Vector2) -> void:
 
 ## Opens the panel for a zone NPC entry; taken items go to `p_character_owner`
 ## ("character:<id>").
-func open_for(p_npc: Dictionary, p_inventory: Inventory, p_item_db: ItemDB, p_character_owner: String, p_quest_flags: Dictionary = {}) -> void:
+func open_for(p_npc: Dictionary, p_inventory: Inventory, p_item_db: ItemDB, p_character_owner: String, p_quest_flags: Dictionary = {}, p_bosses_defeated: Array[String] = []) -> void:
+	wardens_edge_error = ""
 	field_tonic_error = ""
 	reinforced_vest_error = ""
 	training_sword_error = ""
@@ -324,6 +340,7 @@ func open_for(p_npc: Dictionary, p_inventory: Inventory, p_item_db: ItemDB, p_ch
 	item_db = p_item_db
 	character_owner = p_character_owner
 	quest_flags = p_quest_flags
+	bosses_defeated = p_bosses_defeated
 	title_label.text = title_for(p_npc)
 	refresh()
 	visible = true
@@ -349,6 +366,7 @@ func refresh() -> void:
 	_refresh_field_tonic()
 	_refresh_reinforced_vest()
 	_refresh_training_sword()
+	_refresh_wardens_edge()
 	_refresh_skills()
 	_refresh_quest()
 	_refresh_slime()
@@ -847,6 +865,36 @@ func _on_reinforced_vest_pressed() -> void:
 		reinforced_vest_error = "Could not save the Reinforced Vest reward. Please try again."
 	else:
 		reinforced_vest_error = ""
+		quest_changed.emit()
+	refresh()
+
+
+func _refresh_wardens_edge() -> void:
+	var is_mara := merchant_id == "floor1_watchkeeper"
+	var defeated := bosses_defeated.has("floor1_warden")
+	var claimed: bool = quest_flags.get("i11_wardens_edge.claimed", false) == true
+	wardens_edge_label.visible = is_mara
+	wardens_edge_button.visible = is_mara and defeated and not claimed
+	if not is_mara:
+		return
+	if claimed:
+		wardens_edge_label.text = "Completed: You claimed Warden's Edge."
+	elif defeated:
+		wardens_edge_label.text = "Mara offers Warden's Edge: a sword with 9 weapon damage."
+		wardens_edge_button.text = "Claim Warden's Edge"
+	else:
+		wardens_edge_label.text = "Defeat the Thornback Warden to claim Warden's Edge."
+	if not wardens_edge_error.is_empty():
+		wardens_edge_label.text = wardens_edge_error
+
+
+func _on_wardens_edge_pressed() -> void:
+	if merchant_id != "floor1_watchkeeper" or not bosses_defeated.has("floor1_warden") or quest_flags.get("i11_wardens_edge.claimed", false) != false:
+		return
+	if not wardens_edge_commit.is_valid() or not bool(wardens_edge_commit.call(character_owner)):
+		wardens_edge_error = "Could not save Warden's Edge. Please try again."
+	else:
+		wardens_edge_error = ""
 		quest_changed.emit()
 	refresh()
 
