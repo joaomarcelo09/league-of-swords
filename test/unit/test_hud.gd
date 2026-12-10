@@ -200,6 +200,7 @@ func test_loot_marker_spawn_from_loot_drop_event() -> void:
 	assert_eq(marker.item_name, "Iron Sword")
 	assert_eq(marker.get_parent(), entities_root, "Marker must be parented to entities_root")
 	assert_eq(marker.label.text, marker.item_name)
+	assert_eq(marker.label.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 	assert_eq(marker.label.get_parent(), marker)
 	assert_eq(marker.marker_color, LootDropView.DEFAULT_MARKER_COLOR)
 	assert_eq(marker.marker_border_color, LootDropView.DEFAULT_BORDER_COLOR)
@@ -217,6 +218,53 @@ func test_loot_marker_spawn_from_loot_drop_event() -> void:
 
 	assert_true(hud.get_loot_markers().has(uid), "HUD must track marker by uid")
 	assert_eq(hud.get_loot_marker(uid), marker)
+
+
+func test_loot_labels_group_items_and_update_after_pickup() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry, null, _zone_view)
+	var first_uid := _inventory.create("iron_sword", "ground:floor1")
+	var second_uid := _inventory.create("healing_draught", "ground:floor1")
+	var third_uid := _inventory.create("iron_plate", "ground:floor1")
+	hud.spawn_loot_drop({"items": [first_uid, second_uid, third_uid], "tile": player.tile()})
+	var first := hud.get_loot_marker(first_uid)
+	var second := hud.get_loot_marker(second_uid)
+	var third := hud.get_loot_marker(third_uid)
+	assert_eq(first.label.text, "Iron Sword +2")
+	assert_true(first.label.visible)
+	assert_false(second.label.visible)
+	assert_false(third.label.visible)
+	assert_true(hud.pickup_loot_item(second_uid))
+	assert_eq(first.label.text, "Iron Sword +1")
+	assert_true(second.is_queued_for_deletion())
+	assert_true(hud.pickup_loot_item(first_uid))
+	assert_false(first.label.visible)
+	assert_true(third.label.visible)
+	assert_eq(third.label.text, third.item_name)
+	assert_true(hud.pickup_loot_item(third_uid))
+	assert_true(third.is_queued_for_deletion())
+	assert_true(hud.get_loot_markers().is_empty())
+
+
+func test_loot_label_fallback_for_missing_display_data() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry, null, _zone_view)
+	var first_uid := _inventory.create("iron_sword", "ground:floor1")
+	var second_uid := _inventory.create("healing_draught", "ground:floor1")
+	_item_db._items.erase("iron_sword")
+	_item_db._items["healing_draught"]["name"] = "  "
+	hud.spawn_loot_drop({"items": [first_uid, second_uid], "tile": player.tile()})
+	assert_eq(hud.get_loot_marker(first_uid).label.text, "Item +1")
+	assert_true(hud.pickup_loot_item(first_uid))
+	assert_eq(hud.get_loot_marker(second_uid).label.text, "Item")
+	assert_true(hud.pickup_loot_item(second_uid))
+	assert_true(hud.get_loot_markers().is_empty())
 
 
 # --- 5. Loot Pickup Removes Marker and Moves Item to Owner ---
