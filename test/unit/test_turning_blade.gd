@@ -54,6 +54,29 @@ func test_tavi_unlock_and_loadout_survive_reload_and_travel() -> void:
 	assert_eq(moved.skills["Q"], "turning_blade")
 
 
+func test_turning_blade_and_guarding_cut_coexist_in_save_and_panel() -> void:
+	var view := _view()
+	view.character_state.unlocked_skills.append("guarding_cut")
+	view.character_state.skill_loadout["W"] = "guarding_cut"
+	assert_eq(view._commit_skill("unlock", "", "turning_blade"), "")
+	assert_eq(view._commit_skill("select", "Q", "turning_blade"), "")
+	var loaded: CharacterState = view.save_store.load_character(view.save_slot, "hero").get("value")
+	assert_has(loaded.unlocked_skills, "guarding_cut")
+	assert_has(loaded.unlocked_skills, "turning_blade")
+	assert_eq(loaded.skill_loadout["W"], "guarding_cut")
+	assert_eq(loaded.skill_loadout["Q"], "turning_blade")
+	var panel := MerchantPanel.new()
+	autofree(panel)
+	panel.skill_state = view._skill_state
+	panel.skill_commit = view._commit_skill
+	panel.open_for(view.world.get_npc("floor1_city_merchant"), null, view.session.item_db, "character:%d" % view.player.id)
+	var choices: Array = []
+	for i in range(panel.skill_choice.item_count):
+		choices.append(panel.skill_choice.get_item_metadata(i))
+	assert_has(choices, "guarding_cut")
+	assert_has(choices, "turning_blade")
+
+
 func test_failed_unlock_does_not_grant_skill() -> void:
 	var view := _view()
 	view.save_store = FailingStore.new(TEST_ROOT, view.session.item_db)

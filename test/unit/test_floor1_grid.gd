@@ -303,7 +303,7 @@ func test_city_keeps_fountain_houses_and_torches() -> void:
 				assert_false(_in_circle(t), "%s decor at %s sits outside the city" % [name, str(t)])
 			elif name == "rubble" and t in [Vector2i(232, 67), Vector2i(235, 78), Vector2i(222, 51), Vector2i(227, 51), Vector2i(9, 67), Vector2i(12, 67), Vector2i(9, 71), Vector2i(12, 71), Vector2i(32, 70), Vector2i(35, 72)]:
 				assert_false(_in_circle(t), "%s decor at %s sits outside the city" % [name, str(t)])
-			elif (name == "ruin_way_north" and t == Vector2i(216, 66)) or (name == "ruin_way_south" and t == Vector2i(231, 66)):
+			elif (name == "ruin_way_north" and t == Vector2i(216, 66)) or (name == "ruin_way_south" and t == Vector2i(231, 66)) or (name == "eastern_fork" and t == Vector2i(201, 66)):
 				assert_false(_in_circle(t), "%s decor at %s sits outside the city" % [name, str(t)])
 			elif not name.is_empty() and name != "grass_tuft":
 				assert_true(_in_circle(t), "%s decor at %s sits inside the city" % [name, str(t)])
