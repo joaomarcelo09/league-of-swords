@@ -1,5 +1,6 @@
 {
   "legend": {
+    "b": {"type": "grass", "walkable": true, "decor": "eastern_beacon"},
     "p": {"type": "path", "walkable": true},
     "#": {
       "type": "wall",
