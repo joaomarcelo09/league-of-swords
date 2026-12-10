@@ -33,6 +33,8 @@ func _view() -> MainView:
 
 func test_neris_unlock_selection_and_save_failure() -> void:
 	var view := _view()
+	assert_ne(view._commit_skill("unlock", "", "close_arc"), "")
+	view.character_state.unlocked_skills.append("close_arc")
 	var panel := MerchantPanel.new()
 	autofree(panel)
 	panel.skill_state = view._skill_state
@@ -40,6 +42,10 @@ func test_neris_unlock_selection_and_save_failure() -> void:
 	panel.open_for(view.world.get_npc("floor1_cartographer"), null, view.session.item_db, "character:%d" % view.player.id)
 	assert_true(panel.skill_box.visible)
 	assert_eq(panel.skill_unlock.text, "Unlock Measured Thrust")
+	var choices: Array = []
+	for i in range(panel.skill_choice.item_count):
+		choices.append(panel.skill_choice.get_item_metadata(i))
+	assert_true(choices.has("close_arc"))
 	view.save_store = FailingStore.new("user://test_measured_thrust", view.session.item_db)
 	panel.skill_unlock.pressed.emit()
 	assert_false(view.character_state.unlocked_skills.has("measured_thrust"))
@@ -57,6 +63,7 @@ func test_neris_unlock_selection_and_save_failure() -> void:
 	assert_eq(view._commit_skill("select", "Q", "measured_thrust"), "")
 	var loaded: CharacterState = view.save_store.load_character(view.save_slot, "measured_hero").get("value")
 	assert_true(loaded.unlocked_skills.has("measured_thrust"))
+	assert_true(loaded.unlocked_skills.has("close_arc"))
 	assert_eq(loaded.skill_loadout["Q"], "measured_thrust")
 	assert_eq(loaded.appearance, {"custom": "kept"})
 	var moved := view.session._spawn_in_zone(view.zone, Vector2i(5, 2), "floor1")
