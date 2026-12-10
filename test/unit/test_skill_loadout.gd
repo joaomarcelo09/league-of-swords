@@ -35,6 +35,7 @@ func test_old_save_defaults_and_round_trip() -> void:
 	var restored := CharacterState.from_dict(raw)
 	assert_eq(restored.skill_loadout, CharacterState.DEFAULT_SKILLS)
 	assert_false(restored.unlocked_skills.has("piercing_point"))
+	assert_false(restored.unlocked_skills.has("guarding_cut"))
 	assert_eq(restored.appearance, {"custom": "kept"})
 
 
@@ -135,3 +136,76 @@ func test_point_cast_hits_only_the_line_and_starts_cooldown() -> void:
 	assert_lt(inside.hp, 500.0)
 	assert_eq(outside.hp, 500.0)
 	assert_gt(float(view.player.skill_ready_ticks["Q"]), float(view.world.tick_count))
+
+
+func _guarding_world(view: MainView) -> void:
+	view.item_db = view.session.item_db
+	view.world_state = WorldState.new()
+	view.world_state.inventory = view.session.inventory
+	view.world.quest_flags = view.world_state.flags
+
+
+func test_guarding_cut_unlock_select_save_and_world_claim() -> void:
+	var view := _view()
+	_guarding_world(view)
+	assert_ne(view._commit_skill("select", "W", "guarding_cut"), "")
+	assert_eq(view._commit_skill("unlock", "", "guarding_cut"), "")
+	assert_ne(view._commit_skill("unlock", "", "guarding_cut"), "")
+	view.player.skill_ready_ticks["W"] = float(view.world.tick_count) + 10.0
+	assert_ne(view._commit_skill("select", "W", "guarding_cut"), "")
+	view.player.skill_ready_ticks["W"] = 0.0
+	assert_eq(view._commit_skill("select", "W", "guarding_cut"), "")
+	var loaded: CharacterState = view.save_store.load_character(view.save_slot, "hero").get("value")
+	var loaded_world: WorldState = view.save_store.load_world(view.save_slot, view.item_db).get("value")
+	assert_has(loaded.unlocked_skills, "guarding_cut")
+	assert_eq(loaded.skill_loadout["W"], "guarding_cut")
+	assert_eq(loaded_world.flags.get("i02_guarding_cut.owner"), "hero")
+	assert_eq(loaded.appearance, {"custom": "kept"})
+	var moved := view.session._spawn_in_zone(view.zone, Vector2i(5, 2), "floor1")
+	assert_eq(moved.skills["W"], "guarding_cut")
+
+
+func test_guarding_cut_failed_character_save_can_retry_reserved_claim() -> void:
+	var view := _view()
+	_guarding_world(view)
+	view.save_store = FailingStore.new(TEST_ROOT, view.item_db)
+	assert_ne(view._commit_skill("unlock", "", "guarding_cut"), "")
+	assert_false(view.character_state.unlocked_skills.has("guarding_cut"))
+	assert_eq(view.world_state.flags.get("i02_guarding_cut.owner"), "hero")
+	view.save_store = SaveStore.new(TEST_ROOT, view.item_db)
+	assert_eq(view._commit_skill("unlock", "", "guarding_cut"), "")
+	assert_has(view.character_state.unlocked_skills, "guarding_cut")
+
+
+func test_guarding_cut_geometry_damage_buff_and_cooldown() -> void:
+	var view := _view()
+	var skill := view.registry.get_entry("skills", "guarding_cut")
+	assert_true(SkillSystem.in_shape(skill, Vector2.ZERO, Vector2.RIGHT, Vector2.from_angle(deg_to_rad(35.0)) * 2.0))
+	assert_false(SkillSystem.in_shape(skill, Vector2.ZERO, Vector2.RIGHT, Vector2.from_angle(deg_to_rad(36.0))))
+	assert_false(SkillSystem.in_shape(skill, Vector2.ZERO, Vector2.RIGHT, Vector2(2.01, 0.0)))
+	view.player.skills["W"] = "guarding_cut"
+	view.player.stats.defense = 10.0
+	var inside := view.world.spawn("enemy", Vector2i(7, 2), 0.0, 500.0)
+	var outside := view.world.spawn("enemy", Vector2i(7, 3), 0.0, 500.0)
+	inside.stats.atk = 30.0
+	var expected := 0.8 * Combat.compute_damage(view.world.effective_stats(view.player), view.world.effective_stats(inside), view.registry)
+	view.world.submit(Commands.cast_skill(view.player.id, "W", view.player.pos + Vector2.RIGHT * 2.0))
+	for tick in range(6):
+		view.world.step(view.world.tick_length)
+	assert_almost_eq(inside.hp, 500.0 - expected, 0.001)
+	assert_eq(outside.hp, 500.0)
+	assert_almost_eq(view.world.effective_stats(view.player).defense, 13.0, 0.001)
+	var guarded_damage := Combat.compute_damage(view.world.effective_stats(inside), view.world.effective_stats(view.player), view.registry)
+	assert_eq(view.player.buffs.size(), 1)
+	var expiry := int(view.player.buffs[0]["expires_tick"])
+	assert_almost_eq(float(view.player.skill_ready_ticks["W"]) - float(view.world.tick_count), 8.0 / view.world.tick_length, 0.01)
+	view.world.submit(Commands.cast_skill(view.player.id, "W", view.player.pos + Vector2.RIGHT))
+	view.world.step(view.world.tick_length)
+	assert_eq(view.player.buffs.size(), 1)
+	assert_almost_eq(inside.hp, 500.0 - expected, 0.001)
+	while view.world.tick_count < expiry:
+		view.world.step(view.world.tick_length)
+	assert_almost_eq(view.world.effective_stats(view.player).defense, 10.0, 0.001)
+	var normal_damage := Combat.compute_damage(view.world.effective_stats(inside), view.world.effective_stats(view.player), view.registry)
+	assert_lt(guarded_damage, normal_damage)
+	assert_true(view.player.buffs.is_empty())

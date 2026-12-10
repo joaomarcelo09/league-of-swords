@@ -48,5 +48,15 @@
       0.48
     ],
     "duration_s": 0.2
+  },
+  "vfx_guarding_cut": {
+    "kind": "cone",
+    "color": [
+      0.3,
+      0.9,
+      0.8,
+      0.4
+    ],
+    "duration_s": 0.2
   }
 }
