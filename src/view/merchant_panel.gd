@@ -863,7 +863,7 @@ func _on_reinforced_vest_pressed() -> void:
 func _refresh_wardens_edge() -> void:
 	var is_mara := merchant_id == "floor1_watchkeeper"
 	var defeated := bosses_defeated.has("floor1_warden")
-	var claimed := quest_flags.get("i11_wardens_edge.claimed", false) == true
+	var claimed: bool = quest_flags.get("i11_wardens_edge.claimed", false) == true
 	wardens_edge_label.visible = is_mara
 	wardens_edge_button.visible = is_mara and defeated and not claimed
 	if not is_mara:
