@@ -134,7 +134,7 @@ func test_sheets_preserve_silhouette_and_change_every_frame() -> void:
 						var before := original.get_pixel(x, y)
 						var after := surveyor.get_pixel(x, y)
 						assert_eq(after.a, before.a)
-						if before != after:
+						if before.a > 0.0 and before != after:
 							changed = true
 				assert_true(changed, suffix + " frame " + str(frame))
 
@@ -152,8 +152,9 @@ func test_combat_frames_keep_surveyor_clothing_and_attachment_pixels() -> void:
 					for x in range(frame * 64, (frame + 1) * 64):
 						var before := original.get_pixel(x, y)
 						var after := surveyor.get_pixel(x, y)
+						assert_eq(after.a, before.a)
 						var clothing := y >= 28 and y < 58 and before.a > 0.0 and before.g > before.r * 1.05 and before.g > before.b * 1.05
-						if not clothing:
+						if before.a > 0.0 and not clothing:
 							assert_eq(after, before)
 						if y >= 28 and y < 44:
 							if after == Color8(111, 52, 39) or after == Color8(183, 92, 56):
