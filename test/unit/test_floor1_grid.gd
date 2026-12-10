@@ -265,7 +265,7 @@ func test_city_is_safe_and_plains_are_not() -> void:
 					if type == "town_floor" or type == "road":
 						assert_true(_safe(t), "%s gate opening is safe" % str(t))
 			elif type != "wall" and type != "gate" and type != "gate_post":
-				assert_eq(type, "grass", "%s outside the city is plains" % str(t))
+				assert_true(type in ["grass", "path"], "%s outside the city is plains" % str(t))
 				assert_false(_safe(t), "%s on the plains is not safe" % str(t))
 
 

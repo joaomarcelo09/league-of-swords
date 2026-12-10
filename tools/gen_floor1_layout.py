@@ -3,7 +3,8 @@
 tools/gen_floor1_layout.py
 
 Generates the Floor 1 chunk grid: data/zones/floor1/world.json plus one zone
-pair (<stem>.map + <stem>.json) per chunk.
+pair (<stem>.map + <stem>.json) per chunk. After restoring authored changes,
+run tools/apply_floor1_east_road.py to apply the eastern road.
 
 Layout (see .team/plans/floor1-layout-sketch.md):
   - 9x4 chunks of 32x32 tiles = 288x128 tiles.
