@@ -886,3 +886,19 @@ func test_wayfarer_character_persists_without_changing_appearance() -> void:
 	assert_true(loaded.equals(character))
 	assert_eq(loaded.appearance, character.appearance)
 	assert_eq(loaded.selected_outfit, "wayfarer")
+
+
+func test_workshop_character_survives_save_and_load() -> void:
+	var character := CharacterState.new()
+	character.id = "workshop"
+	character.name = "Smith"
+	character.appearance = {"hair": "original"}
+	character.stats = Stats.new(100.0, 10.0, 4.0, 1.5, 1.0, 8.0)
+	character.hp = 70.0
+	character.zone = "floor1"
+	character.unlocked_outfits.assign(["wayfarer", "workshop"])
+	character.selected_outfit = "workshop"
+	assert_true(_store.save_character("slot_1", character).get("ok", false))
+	var loaded: CharacterState = _store.load_character("slot_1", character.id).get("value")
+	assert_true(loaded.equals(character))
+	assert_eq(loaded.appearance, character.appearance)

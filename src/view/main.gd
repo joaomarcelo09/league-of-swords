@@ -815,12 +815,16 @@ func _commit_outfit(action: String, owner: String) -> bool:
 			if snapshot.unlocked_outfits.has("wayfarer"):
 				return false
 			snapshot.unlocked_outfits.append("wayfarer")
+		"claim_workshop":
+			if snapshot.unlocked_outfits.has("workshop"):
+				return false
+			snapshot.unlocked_outfits.append("workshop")
 		"default":
 			snapshot.selected_outfit = "default"
-		"wayfarer":
-			if not snapshot.unlocked_outfits.has("wayfarer"):
+		"wayfarer", "workshop":
+			if not snapshot.unlocked_outfits.has(action):
 				return false
-			snapshot.selected_outfit = "wayfarer"
+			snapshot.selected_outfit = action
 		_:
 			return false
 	if not save_store.save_character(save_slot, snapshot).get("ok", false):
@@ -836,7 +840,7 @@ func _apply_player_outfit() -> void:
 	if design == null or character_state == null:
 		return
 	var appearances := CharacterAppearance.load_json(APPEARANCES_PATH)
-	var entry := CharacterAppearance.get_appearance(appearances, "player_wayfarer")
+	var entry := CharacterAppearance.get_appearance(appearances, "player_" + character_state.selected_outfit)
 	design.select_outfit(character_state.selected_outfit, str(entry.get("sheet_root", "")))
 	design._draw_pose(design.current_anim, design.current_dir, design.current_frame)
 
@@ -1812,7 +1816,7 @@ func _build_player_sprite() -> LayeredSprite:
 	if redesigned.setup():
 		if character_state != null:
 			var outfit_data := CharacterAppearance.load_json(APPEARANCES_PATH)
-			var outfit_entry := CharacterAppearance.get_appearance(outfit_data, "player_wayfarer")
+			var outfit_entry := CharacterAppearance.get_appearance(outfit_data, "player_" + character_state.selected_outfit)
 			redesigned.select_outfit(character_state.selected_outfit, str(outfit_entry.get("sheet_root", "")))
 		redesigned.name = "PlayerSprite"
 		player_sprite_source = "player_design"
