@@ -130,8 +130,8 @@ func build(zone: Zone, neighbor_type: Callable = Callable()) -> void:
 				shop_cue_layer.set_cell(t, WATCHKEEPER_CUE_SOURCE_ID, Vector2i.ZERO)
 			if decor_id == "house_a_wall_cartographer":
 				shop_cue_layer.set_cell(t, CARTOGRAPHER_CUE_SOURCE_ID, Vector2i.ZERO)
-			if decor_id in ["ruin_way_north", "ruin_way_south"]:
-				var direction := 0 if decor_id == "ruin_way_north" else 1
+			if decor_id in ["ruin_way_north", "ruin_way_south", "eastern_fork"]:
+				var direction := ["ruin_way_north", "ruin_way_south", "eastern_fork"].find(decor_id)
 				decor_layer.set_cell(t, RUIN_WAYFINDING_SOURCE_ID, Vector2i(direction, 0))
 				continue
 			if decor_id == "watchkeeper_notice":
@@ -375,7 +375,7 @@ func _ensure_tileset() -> void:
 	var wayfinding_source := TileSetAtlasSource.new()
 	wayfinding_source.texture = load(RUIN_WAYFINDING_TEXTURE_PATH) as Texture2D
 	wayfinding_source.texture_region_size = Vector2i(32, 32)
-	for x in range(2):
+	for x in range(3):
 		wayfinding_source.create_tile(Vector2i(x, 0))
 	ts.add_source(wayfinding_source, RUIN_WAYFINDING_SOURCE_ID)
 	tile_set = ts
