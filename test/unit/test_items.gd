@@ -208,17 +208,14 @@ func test_field_tonic_healing_invalid_use_and_roundtrip() -> void:
 	var first := _inventory.create("field_tonic", "character:1")
 	var second := _inventory.create("field_tonic", "character:1")
 	assert_false(_inventory.use(first, null))
-	assert_push_error_count(1)
 	player.dead = true
 	assert_false(_inventory.use(first, player))
-	assert_push_error_count(1)
 	player.dead = false
 	assert_false(_inventory.use(first, player, "character:2"))
-	assert_push_error_count(1)
 	assert_true(_inventory.use(first, player))
 	assert_eq(player.hp, 65.0)
 	assert_false(_inventory.use(first, player))
-	assert_push_error_count(1)
+	assert_push_error_count(4)
 	player.hp = 115.0
 	assert_true(_inventory.use(second, player, "character:1", 120.0))
 	assert_eq(player.hp, 120.0)

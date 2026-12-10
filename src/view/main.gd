@@ -399,7 +399,7 @@ func _init_game() -> void:
 		player_input.npc_interact.connect(_on_npc_interact)
 	var m_panel := hud.get_merchant_panel() if hud != null else null
 	if hud != null:
-		hud.consumable_used.connect(_on_consumable_used)
+		hud.field_tonic_use = _use_field_tonic
 	if m_panel != null:
 		m_panel.outfit_commit = _commit_outfit
 		m_panel.outfit_character = character_state
@@ -719,9 +719,28 @@ func _on_npc_interact(npc_id: String) -> void:
 		hud.open_merchant(npc_id)
 
 
-func _on_consumable_used() -> void:
-	if not save_now().get("ok", false) and hud != null:
-		hud.show_travel_message("Could not save item use. Please save again.")
+func _use_field_tonic(uid: int, max_hp: float) -> bool:
+	if save_store == null or world_state == null or character_state == null or player == null or inventory == null or not load_error.is_empty():
+		return false
+	var previous_inventory := inventory.to_dict()
+	var previous_hp := player.hp
+	if not PlayerInput.activate_inventory_item(inventory, item_db, uid, player, max_hp):
+		return false
+	_capture_character_position()
+	_sync_progression_to_character()
+	if character_state.zone.is_empty():
+		character_state.zone = "floor1"
+	_sync_items_to_character()
+	var result := save_store.save_item_use(save_slot, character_state, world_state)
+	_sync_items_to_entity()
+	if not result.get("ok", false):
+		inventory.restore(previous_inventory)
+		player.hp = previous_hp
+		character_state.hp = previous_hp
+		if hud != null:
+			hud.show_travel_message("Could not save item use. Please try again.")
+		return false
+	return true
 
 
 ## Taking from a merchant changes the world, so it is written to the save at once.

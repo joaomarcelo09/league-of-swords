@@ -24,6 +24,15 @@ class FailingRewardInventory extends Inventory:
 			return false
 		return super.transfer(uid, new_owner)
 
+class FailingItemUseStore extends SaveStore:
+	var fail_target := ""
+
+	func _write_json_atomic(target_path: String, data: Dictionary) -> Dictionary:
+		if not fail_target.is_empty() and target_path.ends_with(fail_target):
+			return {"ok": false, "error": "injected failure", "value": null}
+		return super._write_json_atomic(target_path, data)
+
+
 class FailingQuestStore extends SaveStore:
 	var fail_write := false
 
@@ -1368,13 +1377,56 @@ func test_field_tonic_bundle_claim_failure_retry_and_reload() -> void:
 	assert_eq(saved.inventory.items_of("character:char_1"), items)
 	assert_false(main._claim_field_tonic(owner))
 	player.hp = 20.0
-	assert_true(state.inventory.use(items[0], player))
-	main._on_consumable_used()
+	assert_true(main._use_field_tonic(items[0], 0.0))
 	saved = store.load_world("tonic").get("value")
 	assert_true(saved.inventory.is_consumed(items[0]))
 	assert_eq(saved.inventory.items_of("character:char_1"), [items[1]])
 	var saved_character: CharacterState = store.load_character("tonic", "char_1").get("value")
 	assert_eq(saved_character.hp, 35.0)
+
+
+func test_field_tonic_use_save_failures_and_recovery() -> void:
+	for failure: String in ["item_use.json", "char_1.json", "world.json"]:
+		var slot := "tonic_" + failure.get_basename()
+		var state := WorldState.new()
+		state.inventory = Inventory.new(_item_db)
+		var sim := WorldSim.new(_zone, _registry, state.inventory, _item_db)
+		var player := _player(sim, _center())
+		player.hp = 20.0
+		var owner := "character:%d" % player.id
+		var uid := state.inventory.create("field_tonic", owner)
+		var store := FailingItemUseStore.new(TEST_ROOT, _item_db)
+		var main := MainView.new()
+		autofree(main)
+		main.world_state = state
+		main.inventory = state.inventory
+		main.item_db = _item_db
+		main.player = player
+		main.save_store = store
+		main.save_slot = slot
+		main.character_state = CharacterState.new()
+		main.character_state.id = "char_1"
+		main.character_state.name = "Hero"
+		assert_true(main.save_now().get("ok", false))
+		store.fail_target = failure
+		var used := main._use_field_tonic(uid, 100.0)
+		if failure == "item_use.json":
+			assert_false(used)
+			assert_eq(player.hp, 20.0)
+			assert_false(state.inventory.is_consumed(uid))
+		else:
+			assert_true(used)
+			assert_eq(player.hp, 35.0)
+			assert_true(state.inventory.is_consumed(uid))
+			assert_false(store.load_world(slot).get("ok", true))
+			assert_false(store.save_character(slot, main.character_state).get("ok", true))
+		var reloaded := SaveStore.new(TEST_ROOT, _item_db)
+		var saved_world: WorldState = reloaded.load_world(slot).get("value")
+		var saved_character: CharacterState = reloaded.load_character(slot, "char_1").get("value")
+		assert_eq(saved_world.inventory.is_consumed(uid), used)
+		assert_eq(saved_character.hp, 35.0 if used else 20.0)
+		assert_true(reloaded.load_world(slot).get("ok", false))
+		assert_eq(reloaded.load_character(slot, "char_1").get("value").hp, saved_character.hp)
 
 
 func test_training_sword_legacy_claim_failure_retry_and_reload() -> void:
