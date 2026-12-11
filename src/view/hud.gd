@@ -1148,7 +1148,10 @@ func _on_inventory_item_activated(uid: int) -> void:
 	var changed := false
 	if str(item.get("id", "")) == "field_tonic":
 		if field_tonic_use.is_valid():
-			changed = field_tonic_use.call(uid, max_hp)
+			var result: String = field_tonic_use.call(uid, max_hp)
+			changed = result in ["used", "recovery"]
+			if result == "recovery":
+				inventory_feedback.text = "Item used. Save recovery is pending."
 	else:
 		changed = PlayerInput.activate_inventory_item(inventory, item_db, uid, player, max_hp)
 	if not changed:

@@ -1390,8 +1390,8 @@ func test_field_tonic_bundle_claim_failure_retry_and_reload() -> void:
 	assert_eq(saved.inventory.items_of("character:char_1"), items)
 	assert_false(main._claim_field_tonic(owner))
 	player.hp = 20.0
-	assert_true(main._use_field_tonic(items[0], 0.0))
-	assert_false(main._use_field_tonic(items[0], 0.0))
+	assert_eq(main._use_field_tonic(items[0], 0.0), "used")
+	assert_eq(main._use_field_tonic(items[0], 0.0), "failed")
 	assert_eq(player.hp, 35.0)
 	saved = store.load_world("tonic").get("value")
 	assert_true(saved.inventory.is_consumed(items[0]))
@@ -1410,8 +1410,8 @@ func test_field_tonic_bundle_claim_failure_retry_and_reload() -> void:
 
 
 func test_field_tonic_use_save_failures_and_recovery() -> void:
-	for failure: String in ["item_use.json", "char_1.json", "world.json"]:
-		var slot := "tonic_" + failure.get_basename()
+	for failure: String in ["item_use.json", "char_1.json", "world.json", ""]:
+		var slot := "tonic_" + (failure.get_basename() if not failure.is_empty() else "success")
 		var state := WorldState.new()
 		state.inventory = Inventory.new(_item_db)
 		var sim := WorldSim.new(_zone, _registry, state.inventory, _item_db)
@@ -1431,24 +1431,37 @@ func test_field_tonic_use_save_failures_and_recovery() -> void:
 		main.character_state = CharacterState.new()
 		main.character_state.id = "char_1"
 		main.character_state.name = "Hero"
+		var hud := HUD.new()
+		autofree(hud)
+		hud.setup(null, sim, player, state.inventory, _item_db, _registry)
+		hud.field_tonic_use = main._use_field_tonic
+		main.hud = hud
+		hud.open_inventory()
 		assert_true(main.save_now().get("ok", false))
 		store.fail_target = failure
-		var used := main._use_field_tonic(uid, 100.0)
+		hud._on_inventory_item_activated(uid)
 		if failure == "item_use.json":
-			assert_false(used)
+			assert_string_contains(hud.inventory_feedback.text, "Could not use")
 			assert_eq(player.hp, 20.0)
 			assert_false(state.inventory.is_consumed(uid))
+			assert_eq(state.inventory.owner_of(uid), owner)
 		else:
-			assert_false(used)
+			if failure.is_empty():
+				assert_eq(hud.inventory_feedback.text, "")
+			else:
+				assert_string_contains(hud.inventory_feedback.text, "Item used")
+				assert_string_contains(hud.inventory_feedback.text, "recovery")
+				assert_false(hud.inventory_feedback.text.contains("try again"))
 			assert_eq(player.hp, 35.0)
 			assert_true(state.inventory.is_consumed(uid))
-			assert_false(main._use_field_tonic(uid, 100.0))
+			assert_eq(main._use_field_tonic(uid, 100.0), "failed")
 			assert_eq(player.hp, 35.0)
-			var journal := store._read_json_file(store.get_slot_dir(slot).path_join("item_use.json"))
-			assert_true(journal.get("ok", false))
-			assert_eq(int(journal.get("value", {}).get("version", -1)), SaveStore.SAVE_VERSION)
-			assert_false(store.load_world(slot).get("ok", true))
-			assert_false(store.save_character(slot, main.character_state).get("ok", true))
+			if not failure.is_empty():
+				var journal := store._read_json_file(store.get_slot_dir(slot).path_join("item_use.json"))
+				assert_true(journal.get("ok", false))
+				assert_eq(int(journal.get("value", {}).get("version", -1)), SaveStore.SAVE_VERSION)
+				assert_false(store.load_world(slot).get("ok", true))
+				assert_false(store.save_character(slot, main.character_state).get("ok", true))
 		var reloaded := SaveStore.new(TEST_ROOT, _item_db)
 		var saved_world: WorldState = reloaded.load_world(slot).get("value")
 		var saved_character: CharacterState = reloaded.load_character(slot, "char_1").get("value")
