@@ -210,7 +210,7 @@ func equipped_stats(base: Stats, character_owner: String) -> Stats:
 
 	if eq.has("weapon") and eq["weapon"] > 0:
 		var w_uid: int = eq["weapon"]
-		if _items.has(w_uid) and _item_db != null:
+		if _items.has(w_uid) and _item_db != null and _item_db.has_item(_items[w_uid]["def_id"]):
 			var w_def := _item_db.get_item(_items[w_uid]["def_id"])
 			if w_def.has("stats") and (w_def["stats"] is Dictionary):
 				var w_stats: Dictionary = w_def["stats"]
@@ -221,7 +221,7 @@ func equipped_stats(base: Stats, character_owner: String) -> Stats:
 
 	if eq.has("armor") and eq["armor"] > 0:
 		var a_uid: int = eq["armor"]
-		if _items.has(a_uid) and _item_db != null:
+		if _items.has(a_uid) and _item_db != null and _item_db.has_item(_items[a_uid]["def_id"]):
 			var a_def := _item_db.get_item(_items[a_uid]["def_id"])
 			if a_def.has("stats") and (a_def["stats"] is Dictionary):
 				var a_stats: Dictionary = a_def["stats"]

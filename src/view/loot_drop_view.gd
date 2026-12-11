@@ -58,6 +58,7 @@ func _setup_label() -> void:
 	label = Label.new()
 	label.name = "ItemLabel"
 	label.text = item_name
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", 11)
@@ -71,6 +72,12 @@ func _setup_label() -> void:
 	backing.set_corner_radius_all(3)
 	label.add_theme_stylebox_override("normal", backing)
 	add_child(label)
+	label.size = label.get_combined_minimum_size()
+	label.position = Vector2(-label.size.x * 0.5, -marker_size - label.size.y - 4.0)
+
+
+func set_label_text(text: String) -> void:
+	label.text = text
 	label.size = label.get_combined_minimum_size()
 	label.position = Vector2(-label.size.x * 0.5, -marker_size - label.size.y - 4.0)
 

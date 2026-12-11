@@ -319,6 +319,10 @@ var cast_fail_labels: Dictionary = {} # reason -> short text (view.hud_cast_fail
 var inventory_panel: PanelContainer = null
 var inventory_items_vbox: VBoxContainer = null
 var inventory_empty_label: Label = null
+var inventory_comparison: Label = null
+var inventory_stats: Label = null
+var inventory_feedback: Label = null
+var selected_inventory_uid: int = 0
 
 var boss_bar: BossBar = null
 var floor_cleared_panel: FloorClearedPanel = null
@@ -327,6 +331,8 @@ var safety_notice_panel: SafetyNoticePanel = null
 var merchant_panel: MerchantPanel = null
 var travel_message_label: Label = null
 var travel_message_time_left: float = 0.0
+var acquisition_label: Label = null
+var acquisition_time_left: float = 0.0
 
 
 # --- Lifecycle & Setup ---
@@ -401,6 +407,7 @@ func _ensure_ui_tree() -> void:
 	safety_notice_panel.position = (_viewport_size() - safety_notice_panel.custom_minimum_size) / 2.0
 	root_control.add_child(safety_notice_panel)
 	_build_travel_message()
+	_build_acquisition_message()
 
 
 func _build_bottom_hud() -> void:
@@ -575,6 +582,12 @@ func _build_inventory_panel() -> void:
 	var sep := HSeparator.new()
 	vbox.add_child(sep)
 
+	inventory_stats = Label.new()
+	inventory_stats.name = "EffectiveStats"
+	inventory_stats.add_theme_font_size_override("font_size", 11)
+	inventory_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(inventory_stats)
+
 	# Scroll area for items
 	var scroll := ScrollContainer.new()
 	scroll.name = "ItemScroll"
@@ -587,6 +600,19 @@ func _build_inventory_panel() -> void:
 	inventory_items_vbox.add_theme_constant_override("separation", 4)
 	scroll.add_child(inventory_items_vbox)
 	vbox.add_child(scroll)
+
+	inventory_comparison = Label.new()
+	inventory_comparison.name = "EquipmentComparison"
+	inventory_comparison.add_theme_font_size_override("font_size", 11)
+	inventory_comparison.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(inventory_comparison)
+
+	inventory_feedback = Label.new()
+	inventory_feedback.name = "ItemFeedback"
+	inventory_feedback.add_theme_font_size_override("font_size", 11)
+	inventory_feedback.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4, 1.0))
+	inventory_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(inventory_feedback)
 
 	inventory_empty_label = Label.new()
 	inventory_empty_label.name = "EmptyLabel"
@@ -626,6 +652,7 @@ func _build_merchant_panel() -> void:
 	merchant_panel = MerchantPanel.new()
 	merchant_panel.place_center(_viewport_size())
 	merchant_panel.item_taken.connect(func(_uid: int) -> void: refresh_inventory())
+	merchant_panel.items_acquired.connect(show_items_acquired)
 	root_control.add_child(merchant_panel)
 
 
@@ -653,6 +680,39 @@ func show_travel_message(text: String) -> void:
 	travel_message_label.text = text
 	travel_message_label.visible = true
 	travel_message_time_left = DEFAULT_TRAVEL_MESSAGE_DURATION_S
+
+
+func _build_acquisition_message() -> void:
+	acquisition_label = Label.new()
+	acquisition_label.name = "AcquisitionMessage"
+	acquisition_label.visible = false
+	acquisition_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	acquisition_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	acquisition_label.add_theme_font_size_override("font_size", DEFAULT_TRAVEL_MESSAGE_FONT_SIZE)
+	acquisition_label.add_theme_color_override("font_color", DEFAULT_TRAVEL_MESSAGE_COLOR)
+	acquisition_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
+	acquisition_label.add_theme_constant_override("outline_size", 4)
+	var vp := _viewport_size()
+	acquisition_label.position = Vector2(0.0, vp.y * 0.5 - 85.0)
+	acquisition_label.size = Vector2(vp.x, 30.0)
+	root_control.add_child(acquisition_label)
+
+
+func show_items_acquired(def_ids: Array[String]) -> void:
+	if acquisition_label == null or def_ids.is_empty():
+		return
+	var counts: Dictionary = {}
+	for def_id: String in def_ids:
+		counts[def_id] = int(counts.get(def_id, 0)) + 1
+	var entries: Array[String] = []
+	for def_id: String in counts:
+		var item_name := def_id
+		if item_db != null and item_db.has_item(def_id):
+			item_name = str(item_db.get_item(def_id).get("name", def_id))
+		entries.append("%s x%d" % [item_name, counts[def_id]])
+	acquisition_label.text = "Acquired: " + ", ".join(entries)
+	acquisition_label.visible = true
+	acquisition_time_left = DEFAULT_TRAVEL_MESSAGE_DURATION_S
 
 
 func get_travel_message_label() -> Label:
@@ -741,6 +801,7 @@ func _try_pickup_at_world_pos(world_pos: Vector2) -> bool:
 
 func _process(delta: float) -> void:
 	_advance_travel_message(delta)
+	_advance_acquisition_message(delta)
 	update_view()
 
 
@@ -752,7 +813,18 @@ func _advance_travel_message(delta: float) -> void:
 		travel_message_label.visible = false
 
 
+func _advance_acquisition_message(delta: float) -> void:
+	if acquisition_time_left <= 0.0:
+		return
+	acquisition_time_left -= maxf(delta, 0.0)
+	if acquisition_time_left <= 0.0 and acquisition_label != null:
+		acquisition_label.visible = false
+
+
 func update_view() -> void:
+	if is_inventory_open():
+		_update_inventory_stats()
+		_update_inventory_comparison()
 	_update_hp_bar()
 	_update_xp_bar()
 	_update_skill_slots()
@@ -874,8 +946,12 @@ func _check_loot_proximity() -> void:
 			if is_in_pickup_range(player_pos, marker.tile, loot_pickup_radius):
 				to_pickup.append(uid)
 
+	var acquired: Array[String] = []
 	for uid: int in to_pickup:
-		pickup_loot_item(uid)
+		var def_id := inventory.def_id_of(uid)
+		if pickup_loot_item(uid, false):
+			acquired.append(def_id)
+	show_items_acquired(acquired)
 
 
 # --- Event Handling & Loot Markers ---
@@ -957,13 +1033,12 @@ func spawn_loot_drop(event: Dictionary) -> Array[LootDropView]:
 			continue
 		var def_id := inventory.def_id_of(uid)
 
-		var item_name := def_id
-		if item_db != null and not def_id.is_empty():
+		var item_name := "Item"
+		if item_db != null and item_db.has_item(def_id):
 			var item_def := item_db.get_item(def_id)
-			if item_def.has("name"):
-				item_name = str(item_def["name"])
-		if item_name.is_empty():
-			item_name = "Item"
+			var display_name: Variant = item_def.get("name")
+			if display_name is String and not display_name.strip_edges().is_empty():
+				item_name = display_name.strip_edges()
 
 		var world_pos := base_pos
 		if count > 1:
@@ -981,21 +1056,44 @@ func spawn_loot_drop(event: Dictionary) -> Array[LootDropView]:
 		loot_markers[uid] = marker
 		spawned.append(marker)
 
+	_update_loot_labels(tile)
 	return spawned
 
 
-func pickup_loot_item(uid: int) -> bool:
+func _update_loot_labels(tile: Vector2i) -> void:
+	var markers: Array[LootDropView] = []
+	for marker: LootDropView in loot_markers.values():
+		if is_instance_valid(marker) and marker.tile == tile:
+			markers.append(marker)
+	if markers.is_empty():
+		return
+	for marker: LootDropView in markers:
+		marker.label.visible = false
+	var first := markers[0]
+	var text := first.item_name
+	if markers.size() > 1:
+		text += " +%d" % (markers.size() - 1)
+	first.set_label_text(text)
+	first.label.visible = true
+
+
+func pickup_loot_item(uid: int, notify: bool = true) -> bool:
 	if inventory == null or player == null or player.dead or player.kind != "player" or not loot_markers.has(uid):
 		return false
 
+	var def_id := inventory.def_id_of(uid)
 	var success := PlayerInput.pickup_loot(inventory, uid, player.id)
 	if success:
 		if loot_markers.has(uid):
 			var marker: LootDropView = loot_markers[uid]
 			loot_markers.erase(uid)
 			if marker != null and is_instance_valid(marker):
+				marker.label.visible = false
+				_update_loot_labels(marker.tile)
 				marker.queue_free()
 		refresh_inventory()
+		if notify:
+			show_items_acquired([def_id])
 		return true
 
 	return false
@@ -1059,6 +1157,8 @@ func refresh_inventory() -> void:
 
 	var char_owner := "character:%d" % player.id
 	var item_uids := inventory.items_of(char_owner)
+	_update_inventory_stats()
+	_update_inventory_comparison()
 
 	if item_uids.is_empty():
 		inventory_empty_label = Label.new()
@@ -1074,7 +1174,7 @@ func refresh_inventory() -> void:
 		var def_id := inventory.def_id_of(uid)
 		var item_name := def_id
 		var item_type := ""
-		if item_db != null and not def_id.is_empty():
+		if item_db != null and item_db.has_item(def_id):
 			var item_def := item_db.get_item(def_id)
 			if item_def.has("name"):
 				item_name = str(item_def["name"])
@@ -1095,23 +1195,132 @@ func refresh_inventory() -> void:
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.custom_minimum_size = Vector2(0.0, 26.0)
 		btn.add_theme_font_size_override("font_size", 11)
+		btn.mouse_entered.connect(func() -> void: _select_inventory_item(uid))
+		btn.focus_entered.connect(func() -> void: _select_inventory_item(uid))
 		btn.pressed.connect(func() -> void: _on_inventory_item_activated(uid))
 		inventory_items_vbox.add_child(btn)
 
 
 func _on_inventory_item_activated(uid: int) -> void:
-	if inventory == null or item_db == null or player == null:
+	if inventory_feedback == null:
 		return
+	inventory_feedback.text = _inventory_action_error(uid)
+	if not inventory_feedback.text.is_empty():
+		refresh_inventory()
+		return
+	_select_inventory_item(uid)
 	var item := item_db.get_item(inventory.def_id_of(uid))
 	var effective := world.effective_stats(player) if world != null else null
 	var max_hp := effective.max_hp if effective != null else 0.0
+	var changed := false
 	if str(item.get("id", "")) == "field_tonic":
 		if field_tonic_use.is_valid():
-			field_tonic_use.call(uid, max_hp)
+			var result: String = field_tonic_use.call(uid, max_hp)
+			changed = result in ["used", "recovery"]
+			if result == "recovery":
+				inventory_feedback.text = "Item used. Save recovery is pending."
 	else:
-		PlayerInput.activate_inventory_item(inventory, item_db, uid, player, max_hp)
+		changed = PlayerInput.activate_inventory_item(inventory, item_db, uid, player, max_hp)
+	if not changed:
+		inventory_feedback.text = "Could not use item. Please try again."
 	refresh_inventory()
 	update_view()
+
+
+func _inventory_action_error(uid: int) -> String:
+	if inventory == null or player == null:
+		return "No valid player. Try again when alive."
+	if inventory.is_consumed(uid):
+		return "Already consumed. Choose another item."
+	var owner := "character:%d" % player.id
+	if not inventory.items_of(owner).has(uid):
+		return "Item no longer owned. Choose another item."
+	var def_id := inventory.def_id_of(uid)
+	if item_db == null or not item_db.has_item(def_id):
+		return "Item action unavailable. Choose another item."
+	var item := item_db.get_item(def_id)
+	var item_type := str(item.get("type", ""))
+	if item_type not in ["weapon", "armor", "consumable"]:
+		return "This item cannot be used here."
+	if item_type == "consumable":
+		if player.kind != "player" or player.dead or player.hp <= 0.0:
+			return "Cannot use on this player. Try again when alive."
+		if not ItemDB.validate_item(item).is_empty():
+			return "Item action unavailable. Choose another item."
+		var stats: Stats = null
+		if world != null:
+			stats = world.effective_stats(player)
+		if (stats == null or stats.max_hp <= 0.0) and player.stats != null:
+			stats = inventory.equipped_stats(player.stats, owner)
+		if stats == null or stats.max_hp <= 0.0:
+			return "No valid player. Try again when alive."
+	return ""
+
+
+func _update_inventory_stats() -> void:
+	if inventory_stats == null:
+		return
+	inventory_stats.text = ""
+	if player == null:
+		return
+	var stats: Stats = null
+	var buff_label := "includes temporary buffs"
+	if world != null:
+		stats = world.effective_stats(player)
+	elif inventory != null and player.stats != null:
+		stats = inventory.equipped_stats(player.stats, "character:%d" % player.id)
+		buff_label = "excludes temporary buffs"
+	if stats == null:
+		return
+	inventory_stats.text = "Effective totals (%s)\nWeapon damage: %s  Attack: %s\nDefense: %s  Max HP: %s" % [buff_label, _comparison_number(stats.weapon_damage), _comparison_number(stats.atk), _comparison_number(stats.defense), _comparison_number(stats.max_hp)]
+
+
+func _select_inventory_item(uid: int) -> void:
+	selected_inventory_uid = uid
+	_update_inventory_comparison()
+
+
+func _update_inventory_comparison() -> void:
+	if inventory_comparison == null:
+		return
+	inventory_comparison.text = ""
+	if inventory == null or item_db == null or player == null or player.stats == null:
+		return
+	var owner := "character:%d" % player.id
+	if not inventory.items_of(owner).has(selected_inventory_uid):
+		return
+	var selected_id := inventory.def_id_of(selected_inventory_uid)
+	if not item_db.has_item(selected_id):
+		return
+	var item := item_db.get_item(selected_id)
+	var slot := str(item.get("type", ""))
+	if slot not in ["weapon", "armor"]:
+		return
+	var equipped_uid := inventory.get_equipped(owner, slot)
+	var equipped := {}
+	if equipped_uid > 0 and inventory.items_of(owner).has(equipped_uid):
+		var equipped_id := inventory.def_id_of(equipped_uid)
+		if item_db.has_item(equipped_id):
+			equipped = item_db.get_item(equipped_id)
+	var selected_stats: Dictionary = item.get("stats", {})
+	var equipped_stats: Dictionary = equipped.get("stats", {})
+	var comparison := "Equipped: %s" % str(equipped.get("name", "empty slot"))
+	if slot == "weapon":
+		var base_damage := player.stats.weapon_damage
+		comparison += "\nWeapon damage: %s (%s)" % [_comparison_number(float(selected_stats.get("weapon_damage", base_damage))), _comparison_delta(float(selected_stats.get("weapon_damage", base_damage)) - float(equipped_stats.get("weapon_damage", base_damage)))]
+		comparison += "\nATK bonus: %s (%s)" % [_comparison_number(float(selected_stats.get("atk", 0.0))), _comparison_delta(float(selected_stats.get("atk", 0.0)) - float(equipped_stats.get("atk", 0.0)))]
+	else:
+		comparison += "\nDefense bonus: %s (%s)" % [_comparison_number(float(selected_stats.get("defense", 0.0))), _comparison_delta(float(selected_stats.get("defense", 0.0)) - float(equipped_stats.get("defense", 0.0)))]
+		comparison += "\nMax HP bonus: %s (%s)" % [_comparison_number(float(selected_stats.get("max_hp", 0.0))), _comparison_delta(float(selected_stats.get("max_hp", 0.0)) - float(equipped_stats.get("max_hp", 0.0)))]
+	inventory_comparison.text = comparison
+
+
+static func _comparison_number(value: float) -> String:
+	return str(value)
+
+
+static func _comparison_delta(value: float) -> String:
+	return ("+" if value >= 0.0 else "") + _comparison_number(value)
 
 
 # --- Getters for Testing ---

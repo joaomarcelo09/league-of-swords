@@ -200,6 +200,7 @@ func test_loot_marker_spawn_from_loot_drop_event() -> void:
 	assert_eq(marker.item_name, "Iron Sword")
 	assert_eq(marker.get_parent(), entities_root, "Marker must be parented to entities_root")
 	assert_eq(marker.label.text, marker.item_name)
+	assert_eq(marker.label.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 	assert_eq(marker.label.get_parent(), marker)
 	assert_eq(marker.marker_color, LootDropView.DEFAULT_MARKER_COLOR)
 	assert_eq(marker.marker_border_color, LootDropView.DEFAULT_BORDER_COLOR)
@@ -217,6 +218,53 @@ func test_loot_marker_spawn_from_loot_drop_event() -> void:
 
 	assert_true(hud.get_loot_markers().has(uid), "HUD must track marker by uid")
 	assert_eq(hud.get_loot_marker(uid), marker)
+
+
+func test_loot_labels_group_items_and_update_after_pickup() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry, null, _zone_view)
+	var first_uid := _inventory.create("iron_sword", "ground:floor1")
+	var second_uid := _inventory.create("healing_draught", "ground:floor1")
+	var third_uid := _inventory.create("iron_plate", "ground:floor1")
+	hud.spawn_loot_drop({"items": [first_uid, second_uid, third_uid], "tile": player.tile()})
+	var first := hud.get_loot_marker(first_uid)
+	var second := hud.get_loot_marker(second_uid)
+	var third := hud.get_loot_marker(third_uid)
+	assert_eq(first.label.text, "Iron Sword +2")
+	assert_true(first.label.visible)
+	assert_false(second.label.visible)
+	assert_false(third.label.visible)
+	assert_true(hud.pickup_loot_item(second_uid))
+	assert_eq(first.label.text, "Iron Sword +1")
+	assert_true(second.is_queued_for_deletion())
+	assert_true(hud.pickup_loot_item(first_uid))
+	assert_false(first.label.visible)
+	assert_true(third.label.visible)
+	assert_eq(third.label.text, third.item_name)
+	assert_true(hud.pickup_loot_item(third_uid))
+	assert_true(third.is_queued_for_deletion())
+	assert_true(hud.get_loot_markers().is_empty())
+
+
+func test_loot_label_fallback_for_missing_display_data() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry, null, _zone_view)
+	var first_uid := _inventory.create("iron_sword", "ground:floor1")
+	var second_uid := _inventory.create("healing_draught", "ground:floor1")
+	_item_db._items.erase("iron_sword")
+	_item_db._items["healing_draught"]["name"] = "  "
+	hud.spawn_loot_drop({"items": [first_uid, second_uid], "tile": player.tile()})
+	assert_eq(hud.get_loot_marker(first_uid).label.text, "Item +1")
+	assert_true(hud.pickup_loot_item(first_uid))
+	assert_eq(hud.get_loot_marker(second_uid).label.text, "Item")
+	assert_true(hud.pickup_loot_item(second_uid))
+	assert_true(hud.get_loot_markers().is_empty())
 
 
 # --- 5. Loot Pickup Removes Marker and Moves Item to Owner ---
@@ -255,6 +303,11 @@ func test_loot_pickup_removes_marker_and_moves_item_to_owner() -> void:
 	# Perform pickup via HUD
 	var picked_up := hud.pickup_loot_item(uid)
 	assert_true(picked_up, "pickup_loot_item must succeed")
+	assert_eq(hud.acquisition_label.text, "Acquired: Healing Draught x1")
+	assert_true(hud.acquisition_label.visible)
+	assert_eq(hud.acquisition_label.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	hud._advance_acquisition_message(HUD.DEFAULT_TRAVEL_MESSAGE_DURATION_S + 0.1)
+	assert_false(hud.acquisition_label.visible)
 
 	# Item moved to player
 	assert_eq(_inventory.owner_of(uid), char_owner, "Item owner must now be player")
@@ -276,9 +329,11 @@ func test_loot_pickup_rejects_dead_player_and_unmarked_item() -> void:
 	hud.setup(session, session.world, player, _inventory, _item_db, _registry, null, _zone_view)
 	var uid := _inventory.create("healing_draught", "ground:floor1")
 	assert_false(hud.pickup_loot_item(uid))
+	assert_false(hud.acquisition_label.visible)
 	hud.spawn_loot_drop({"items": [uid], "tile": player.tile()})
 	player.dead = true
 	assert_false(hud.pickup_loot_item(uid))
+	assert_false(hud.acquisition_label.visible)
 	assert_eq(_inventory.owner_of(uid), "ground:floor1")
 	assert_true(hud.get_loot_markers().has(uid))
 	player.dead = false
@@ -349,6 +404,33 @@ func test_proximity_pickup_when_player_walks_within_radius() -> void:
 
 
 # --- 7. Inventory UI Toggle and Equip/Use Interaction ---
+
+func test_proximity_acquisition_groups_identical_items() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry, null, _zone_view)
+	var first := _inventory.create("healing_draught", "ground:floor1")
+	var second := _inventory.create("healing_draught", "ground:floor1")
+	hud.spawn_loot_drop({"items": [first, second], "tile": player.tile()})
+	hud.update_view()
+	assert_eq(hud.acquisition_label.text, "Acquired: Healing Draught x2")
+	assert_true(hud.acquisition_label.visible)
+
+
+func test_loading_and_refresh_do_not_show_acquisition() -> void:
+	var owner := "character:1"
+	_inventory.create("healing_draught", owner)
+	var loaded := Inventory.from_dict(_inventory.to_dict(), _item_db)
+	var session := GameSession.new(_zone, _registry, loaded, _item_db)
+	var player := session.spawn_player()
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, loaded, _item_db, _registry)
+	hud.refresh_inventory()
+	assert_false(hud.acquisition_label.visible)
+
 
 func test_inventory_toggle_and_item_equip() -> void:
 	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
@@ -683,6 +765,129 @@ func test_inventory_equipment_markers_after_restore() -> void:
 	assert_eq((hud.inventory_items_vbox.get_node("ItemBtn_%d" % sword) as Button).text, "[E] Weapon Iron Sword")
 
 
+func test_equipment_comparison_tracks_selection_and_equipment() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	player.stats.weapon_damage = 3.0
+	var owner := "character:%d" % player.id
+	var sword := _inventory.create("iron_sword", owner)
+	var ruin := _inventory.create("ruin_sword", owner)
+	var vest := _inventory.create("reinforced_vest", owner)
+	var plate := _inventory.create("iron_plate", owner)
+	var potion := _inventory.create("healing_draught", owner)
+	var quest := _inventory.create("q03_marker", owner)
+	var foreign := _inventory.create("iron_sword", "character:999")
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry)
+	hud.open_inventory()
+	var button := hud.inventory_items_vbox.get_node("ItemBtn_%d" % sword) as Button
+	button.mouse_entered.emit()
+	assert_string_contains(hud.inventory_comparison.text, "Equipped: empty slot")
+	assert_string_contains(hud.inventory_comparison.text, "Weapon damage: 8.0 (+5.0)")
+	assert_eq(_inventory.get_equipped(owner, "weapon"), 0)
+	button.pressed.emit()
+	assert_string_contains(hud.inventory_comparison.text, "Weapon damage: 8.0 (+0.0)")
+	button = hud.inventory_items_vbox.get_node("ItemBtn_%d" % ruin) as Button
+	button.focus_entered.emit()
+	assert_string_contains(hud.inventory_comparison.text, "Weapon damage: 3.0 (-5.0)")
+	assert_string_contains(hud.inventory_comparison.text, "ATK bonus: 5.0 (+5.0)")
+	button.pressed.emit()
+	assert_string_contains(hud.inventory_comparison.text, "Equipped: Ruin Sword")
+	assert_string_contains(hud.inventory_comparison.text, "ATK bonus: 5.0 (+0.0)")
+	assert_eq((hud.inventory_items_vbox.get_node("ItemBtn_%d" % ruin) as Button).text, "[E] Weapon Ruin Sword")
+	assert_eq((hud.inventory_items_vbox.get_node("ItemBtn_%d" % sword) as Button).text, "Iron Sword")
+	button = hud.inventory_items_vbox.get_node("ItemBtn_%d" % sword) as Button
+	button.mouse_entered.emit()
+	assert_string_contains(hud.inventory_comparison.text, "ATK bonus: 0.0 (-5.0)")
+	_inventory.equip(owner, plate)
+	button = hud.inventory_items_vbox.get_node("ItemBtn_%d" % vest) as Button
+	button.mouse_entered.emit()
+	assert_string_contains(hud.inventory_comparison.text, "Defense bonus: 2.0 (-4.0)")
+	assert_string_contains(hud.inventory_comparison.text, "Max HP bonus: 15.0 (+15.0)")
+	_inventory.unequip(owner, "armor")
+	hud.update_view()
+	assert_string_contains(hud.inventory_comparison.text, "Equipped: empty slot")
+	assert_string_contains(hud.inventory_comparison.text, "Defense bonus: 2.0 (+2.0)")
+	for uid: int in [potion, quest, foreign]:
+		hud._select_inventory_item(uid)
+		assert_eq(hud.inventory_comparison.text, "")
+	assert_eq(_inventory.owner_of(sword), owner)
+	assert_eq(_inventory.owner_of(foreign), "character:999")
+	hud._select_inventory_item(ruin)
+	assert_true(_inventory.transfer(ruin, "character:999"))
+	assert_false(hud.inventory_items_vbox.has_node("ItemBtn_%d" % ruin))
+	assert_eq(hud.inventory_comparison.text, "")
+	assert_eq(_inventory.get_equipped(owner, "weapon"), 0)
+
+
+func test_effective_inventory_stats_refresh_with_equipment_levels_and_buffs() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	player.stats = Stats.new(100.0, 10.0, 2.0, 1.0, 1.0, 5.0)
+	player.hp = 73.0
+	var owner := "character:%d" % player.id
+	var sword := _inventory.create("iron_sword", owner)
+	var ruin := _inventory.create("ruin_sword", owner)
+	var vest := _inventory.create("reinforced_vest", owner)
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry)
+	hud.open_inventory()
+	assert_string_contains(hud.inventory_stats.text, "includes temporary buffs")
+	assert_string_contains(hud.inventory_stats.text, "Weapon damage: 5.0  Attack: 10.0")
+	assert_string_contains(hud.inventory_stats.text, "Defense: 2.0  Max HP: 100.0")
+	(hud.inventory_items_vbox.get_node("ItemBtn_%d" % sword) as Button).pressed.emit()
+	assert_string_contains(hud.inventory_stats.text, "Weapon damage: 8.0  Attack: 10.0")
+	(hud.inventory_items_vbox.get_node("ItemBtn_%d" % vest) as Button).pressed.emit()
+	assert_string_contains(hud.inventory_stats.text, "Defense: 4.0  Max HP: 115.0")
+	(hud.inventory_items_vbox.get_node("ItemBtn_%d" % ruin) as Button).pressed.emit()
+	assert_string_contains(hud.inventory_stats.text, "Weapon damage: 5.0  Attack: 15.0")
+	player.buffs.append({"stat": "atk", "mult": 2.0, "expires_tick": 10.0})
+	hud.update_view()
+	assert_string_contains(hud.inventory_stats.text, "Attack: 30.0")
+	player.buffs.clear()
+	player.xp = 90
+	var enemy := session.world.spawn_enemy("cinder_bat", Vector2i(4, 10))
+	session.world._award_defeat_xp(player.id, enemy)
+	assert_eq(player.level, 2)
+	var leveled_stats := player.stats.to_dict()
+	hud.update_view()
+	assert_string_contains(hud.inventory_stats.text, "Weapon damage: 5.0  Attack: 16.0")
+	assert_string_contains(hud.inventory_stats.text, "Defense: 4.5  Max HP: 125.0")
+	(hud.inventory_items_vbox.get_node("ItemBtn_%d" % ruin) as Button).pressed.emit()
+	(hud.inventory_items_vbox.get_node("ItemBtn_%d" % vest) as Button).pressed.emit()
+	assert_string_contains(hud.inventory_stats.text, "Weapon damage: 5.0  Attack: 11.0")
+	assert_string_contains(hud.inventory_stats.text, "Defense: 2.5  Max HP: 110.0")
+	assert_eq(player.hp, 73.0)
+	assert_eq(player.stats.to_dict(), leveled_stats)
+
+
+func test_effective_inventory_stats_after_reload() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	player.stats = Stats.new(120.0, 12.0, 3.0, 1.0, 1.0, 5.0)
+	player.hp = 80.0
+	var owner := "character:%d" % player.id
+	var sword := _inventory.create("ruin_sword", owner)
+	var vest := _inventory.create("reinforced_vest", owner)
+	assert_true(_inventory.equip(owner, sword))
+	assert_true(_inventory.equip(owner, vest))
+	var loaded_inventory := Inventory.from_dict(_inventory.to_dict(), _item_db)
+	var loaded_session := GameSession.new(_zone, _registry, loaded_inventory, _item_db)
+	var loaded_player := loaded_session.spawn_player()
+	loaded_player.stats = Stats.from_dict(player.stats.to_dict())
+	loaded_player.hp = player.hp
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(loaded_session, loaded_session.world, loaded_player, loaded_inventory, _item_db, _registry)
+	hud.open_inventory()
+	assert_string_contains(hud.inventory_stats.text, "Weapon damage: 5.0  Attack: 17.0")
+	assert_string_contains(hud.inventory_stats.text, "Defense: 5.0  Max HP: 135.0")
+	assert_eq(loaded_player.hp, 80.0)
+	assert_eq(loaded_player.stats.to_dict(), player.stats.to_dict())
+
+
 func test_activation_rejects_missing_and_foreign_items() -> void:
 	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
 	var player := session.spawn_player()
@@ -699,6 +904,64 @@ func test_activation_rejects_missing_and_foreign_items() -> void:
 		assert_eq(_inventory.to_dict(), before)
 		assert_eq(player.hp, 50.0)
 		assert_eq(session.world.effective_stats(player).weapon_damage, weapon_damage)
+
+
+func test_inventory_action_feedback_and_recovery() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var owner := "character:%d" % player.id
+	var sword := _inventory.create("iron_sword", owner)
+	var foreign := _inventory.create("iron_plate", "character:999")
+	var potion := _inventory.create("healing_draught", owner)
+	var quest := _inventory.create("q03_marker", owner)
+	var unknown := _inventory.create("iron_plate", owner)
+	var snapshot := _inventory.to_dict()
+	snapshot["items"][unknown]["def_id"] = "missing_item"
+	_inventory.restore(snapshot)
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry)
+	hud.open_inventory()
+	player.hp = 50.0
+	var before := _inventory.to_dict()
+	for uid in [foreign, 999999]:
+		hud._on_inventory_item_activated(uid)
+		assert_string_contains(hud.inventory_feedback.text, "no longer owned")
+		assert_eq(_inventory.to_dict(), before)
+		assert_eq(player.hp, 50.0)
+	for uid in [quest, unknown]:
+		hud._on_inventory_item_activated(uid)
+		assert_false(hud.inventory_feedback.text.is_empty())
+		assert_eq(_inventory.to_dict(), before)
+		assert_eq(player.hp, 50.0)
+	assert_string_contains(hud.inventory_feedback.text, "unavailable")
+	player.dead = true
+	hud._on_inventory_item_activated(potion)
+	assert_string_contains(hud.inventory_feedback.text, "alive")
+	assert_eq(_inventory.to_dict(), before)
+	assert_eq(player.hp, 50.0)
+	player.dead = false
+	player.kind = "enemy"
+	hud._on_inventory_item_activated(potion)
+	assert_string_contains(hud.inventory_feedback.text, "player")
+	assert_eq(_inventory.to_dict(), before)
+	assert_eq(player.hp, 50.0)
+	player.kind = "player"
+	hud._on_inventory_item_activated(sword)
+	assert_eq(hud.inventory_feedback.text, "")
+	assert_eq(_inventory.get_equipped(owner, "weapon"), sword)
+	hud._on_inventory_item_activated(potion)
+	assert_eq(hud.inventory_feedback.text, "")
+	assert_true(_inventory.is_consumed(potion))
+	assert_gt(player.hp, 50.0)
+	before = _inventory.to_dict()
+	var healed_hp := player.hp
+	hud._on_inventory_item_activated(potion)
+	assert_string_contains(hud.inventory_feedback.text, "Already consumed")
+	assert_eq(_inventory.to_dict(), before)
+	assert_eq(player.hp, healed_hp)
+	hud._on_inventory_item_activated(quest)
+	assert_string_contains(hud.inventory_feedback.text, "cannot be used")
 
 
 func test_xp_bar_updates_after_enemy_defeats() -> void:

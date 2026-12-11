@@ -623,6 +623,8 @@ static func activate_inventory_item(
 	if not p_inventory.items_of(char_owner).has(uid):
 		return false
 	var def_id := p_inventory.def_id_of(uid)
+	if not p_item_db.has_item(def_id):
+		return false
 	var item := p_item_db.get_item(def_id)
 	if item.is_empty():
 		return false

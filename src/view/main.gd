@@ -765,13 +765,13 @@ func _on_npc_interact(npc_id: String) -> void:
 		hud.open_merchant(npc_id)
 
 
-func _use_field_tonic(uid: int, max_hp: float) -> bool:
+func _use_field_tonic(uid: int, max_hp: float) -> String:
 	if save_store == null or world_state == null or character_state == null or player == null or inventory == null or not load_error.is_empty():
-		return false
+		return "failed"
 	var previous_inventory := inventory.to_dict()
 	var previous_hp := player.hp
 	if not PlayerInput.activate_inventory_item(inventory, item_db, uid, player, max_hp):
-		return false
+		return "failed"
 	_capture_character_position()
 	_sync_progression_to_character()
 	if character_state.zone.is_empty():
@@ -789,8 +789,10 @@ func _use_field_tonic(uid: int, max_hp: float) -> bool:
 				hud.show_travel_message("Item use is awaiting save recovery.")
 			else:
 				hud.show_travel_message("Could not save item use. Please try again.")
-		return false
-	return true
+		if result.get("committed", false):
+			return "recovery"
+		return "failed"
+	return "used"
 
 
 ## Taking from a merchant changes the world, so it is written to the save at once.
