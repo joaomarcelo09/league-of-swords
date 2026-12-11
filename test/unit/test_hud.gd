@@ -746,6 +746,73 @@ func test_equipment_comparison_tracks_selection_and_equipment() -> void:
 	assert_eq(_inventory.owner_of(foreign), "character:999")
 
 
+func test_effective_inventory_stats_refresh_with_equipment_levels_and_buffs() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	player.stats = Stats.new(100.0, 10.0, 2.0, 1.0, 1.0, 5.0)
+	player.hp = 73.0
+	var owner := "character:%d" % player.id
+	var sword := _inventory.create("iron_sword", owner)
+	var ruin := _inventory.create("ruin_sword", owner)
+	var vest := _inventory.create("reinforced_vest", owner)
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry)
+	hud.open_inventory()
+	assert_string_contains(hud.inventory_stats.text, "includes temporary buffs")
+	assert_string_contains(hud.inventory_stats.text, "Weapon damage: 5.0  Attack: 10.0")
+	assert_string_contains(hud.inventory_stats.text, "Defense: 2.0  Max HP: 100.0")
+	(hud.inventory_items_vbox.get_node("ItemBtn_%d" % sword) as Button).pressed.emit()
+	assert_string_contains(hud.inventory_stats.text, "Weapon damage: 8.0  Attack: 10.0")
+	(hud.inventory_items_vbox.get_node("ItemBtn_%d" % vest) as Button).pressed.emit()
+	assert_string_contains(hud.inventory_stats.text, "Defense: 4.0  Max HP: 115.0")
+	(hud.inventory_items_vbox.get_node("ItemBtn_%d" % ruin) as Button).pressed.emit()
+	assert_string_contains(hud.inventory_stats.text, "Weapon damage: 5.0  Attack: 15.0")
+	player.buffs.append({"stat": "atk", "mult": 2.0, "expires_tick": 10.0})
+	hud.update_view()
+	assert_string_contains(hud.inventory_stats.text, "Attack: 30.0")
+	player.buffs.clear()
+	player.xp = 90
+	var enemy := session.world.spawn_enemy("cinder_bat", Vector2i(4, 10))
+	session.world._award_defeat_xp(player.id, enemy)
+	assert_eq(player.level, 2)
+	var leveled_stats := player.stats.to_dict()
+	hud.update_view()
+	assert_string_contains(hud.inventory_stats.text, "Weapon damage: 5.0  Attack: 16.0")
+	assert_string_contains(hud.inventory_stats.text, "Defense: 4.5  Max HP: 125.0")
+	(hud.inventory_items_vbox.get_node("ItemBtn_%d" % ruin) as Button).pressed.emit()
+	(hud.inventory_items_vbox.get_node("ItemBtn_%d" % vest) as Button).pressed.emit()
+	assert_string_contains(hud.inventory_stats.text, "Weapon damage: 5.0  Attack: 11.0")
+	assert_string_contains(hud.inventory_stats.text, "Defense: 2.5  Max HP: 110.0")
+	assert_eq(player.hp, 73.0)
+	assert_eq(player.stats.to_dict(), leveled_stats)
+
+
+func test_effective_inventory_stats_after_reload() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	player.stats = Stats.new(120.0, 12.0, 3.0, 1.0, 1.0, 5.0)
+	player.hp = 80.0
+	var owner := "character:%d" % player.id
+	var sword := _inventory.create("ruin_sword", owner)
+	var vest := _inventory.create("reinforced_vest", owner)
+	assert_true(_inventory.equip(owner, sword))
+	assert_true(_inventory.equip(owner, vest))
+	var loaded_inventory := Inventory.from_dict(_inventory.to_dict(), _item_db)
+	var loaded_session := GameSession.new(_zone, _registry, loaded_inventory, _item_db)
+	var loaded_player := loaded_session.spawn_player()
+	loaded_player.stats = Stats.from_dict(player.stats.to_dict())
+	loaded_player.hp = player.hp
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(loaded_session, loaded_session.world, loaded_player, loaded_inventory, _item_db, _registry)
+	hud.open_inventory()
+	assert_string_contains(hud.inventory_stats.text, "Weapon damage: 5.0  Attack: 17.0")
+	assert_string_contains(hud.inventory_stats.text, "Defense: 5.0  Max HP: 135.0")
+	assert_eq(loaded_player.hp, 80.0)
+	assert_eq(loaded_player.stats.to_dict(), player.stats.to_dict())
+
+
 func test_activation_rejects_missing_and_foreign_items() -> void:
 	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
 	var player := session.spawn_player()

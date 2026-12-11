@@ -320,6 +320,7 @@ var inventory_panel: PanelContainer = null
 var inventory_items_vbox: VBoxContainer = null
 var inventory_empty_label: Label = null
 var inventory_comparison: Label = null
+var inventory_stats: Label = null
 var inventory_feedback: Label = null
 var selected_inventory_uid: int = 0
 
@@ -576,6 +577,12 @@ func _build_inventory_panel() -> void:
 	var sep := HSeparator.new()
 	vbox.add_child(sep)
 
+	inventory_stats = Label.new()
+	inventory_stats.name = "EffectiveStats"
+	inventory_stats.add_theme_font_size_override("font_size", 11)
+	inventory_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(inventory_stats)
+
 	# Scroll area for items
 	var scroll := ScrollContainer.new()
 	scroll.name = "ItemScroll"
@@ -811,6 +818,7 @@ func _advance_acquisition_message(delta: float) -> void:
 
 func update_view() -> void:
 	if is_inventory_open():
+		_update_inventory_stats()
 		_update_inventory_comparison()
 	_update_hp_bar()
 	_update_xp_bar()
@@ -1144,6 +1152,7 @@ func refresh_inventory() -> void:
 
 	var char_owner := "character:%d" % player.id
 	var item_uids := inventory.items_of(char_owner)
+	_update_inventory_stats()
 	_update_inventory_comparison()
 
 	if item_uids.is_empty():
@@ -1241,6 +1250,24 @@ func _inventory_action_error(uid: int) -> String:
 		if stats == null or stats.max_hp <= 0.0:
 			return "No valid player. Try again when alive."
 	return ""
+
+
+func _update_inventory_stats() -> void:
+	if inventory_stats == null:
+		return
+	inventory_stats.text = ""
+	if player == null:
+		return
+	var stats: Stats = null
+	var buff_label := "includes temporary buffs"
+	if world != null:
+		stats = world.effective_stats(player)
+	elif inventory != null and player.stats != null:
+		stats = inventory.equipped_stats(player.stats, "character:%d" % player.id)
+		buff_label = "excludes temporary buffs"
+	if stats == null:
+		return
+	inventory_stats.text = "Effective totals (%s)\nWeapon damage: %s  Attack: %s\nDefense: %s  Max HP: %s" % [buff_label, _comparison_number(stats.weapon_damage), _comparison_number(stats.atk), _comparison_number(stats.defense), _comparison_number(stats.max_hp)]
 
 
 func _select_inventory_item(uid: int) -> void:
