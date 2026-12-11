@@ -1,6 +1,8 @@
 class_name Inventory
 extends RefCounted
 
+signal changed
+
 var item_db: ItemDB:
 	get:
 		return _item_db
@@ -95,6 +97,7 @@ func transfer(uid: int, new_owner: String) -> bool:
 			eq.erase("armor")
 
 	_items[uid]["owner"] = new_owner
+	changed.emit()
 	return true
 
 
@@ -170,12 +173,14 @@ func equip(character_owner: String, uid: int) -> bool:
 		_equipment[character_owner] = {}
 
 	_equipment[character_owner][item_type] = uid
+	changed.emit()
 	return true
 
 
 func unequip(character_owner: String, slot: String) -> bool:
 	if _equipment.has(character_owner) and _equipment[character_owner].has(slot):
 		_equipment[character_owner].erase(slot)
+		changed.emit()
 		return true
 	return false
 
@@ -344,6 +349,7 @@ func restore(snapshot: Dictionary) -> void:
 	_next_uid = int(snapshot["next_uid"])
 	_items = snapshot["items"].duplicate(true)
 	_equipment = snapshot["equipment"].duplicate(true)
+	changed.emit()
 
 
 static func from_dict(dict: Dictionary, p_item_db: ItemDB = null) -> Inventory:

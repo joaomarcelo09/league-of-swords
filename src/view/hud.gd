@@ -355,7 +355,11 @@ func setup(
 	session = p_session
 	world = p_world if p_world != null else (p_session.world if p_session != null else null)
 	player = p_player if p_player != null else (p_session.player if p_session != null else null)
+	if inventory != null and inventory.changed.is_connected(refresh_inventory):
+		inventory.changed.disconnect(refresh_inventory)
 	inventory = p_inventory if p_inventory != null else (p_session.inventory if p_session != null else null)
+	if inventory != null:
+		inventory.changed.connect(refresh_inventory)
 	item_db = p_item_db if p_item_db != null else (p_session.item_db if p_session != null else null)
 	registry = p_registry if p_registry != null else (p_session.registry if p_session != null else null)
 	entities_root = p_entities_root
@@ -368,6 +372,7 @@ func setup(
 	boss_bar.apply_registry(registry)
 	refresh_skill_icons()
 	apply_cast_fail_config()
+	refresh_inventory()
 	update_view()
 
 
@@ -1182,7 +1187,7 @@ func refresh_inventory() -> void:
 
 		if def_id == "reinforced_vest":
 			item_name += " (+2 defense, +15 maximum HP)"
-		var row_text := format_inventory_row(item_name, is_equipped)
+		var row_text := format_inventory_row(item_name, is_equipped, item_type)
 
 		var btn := Button.new()
 		btn.name = "ItemBtn_%d" % uid
@@ -1390,8 +1395,10 @@ static func hp_fraction(hp: float, max_hp: float) -> float:
 	return clampf(hp / max_hp, 0.0, 1.0)
 
 
-static func format_inventory_row(item_name: String, is_equipped: bool) -> String:
+static func format_inventory_row(item_name: String, is_equipped: bool, slot: String = "") -> String:
 	if is_equipped:
+		if not slot.is_empty():
+			return "%s %s %s" % [EQUIPPED_MARKER, slot.capitalize(), item_name]
 		return "%s %s" % [item_name, EQUIPPED_MARKER]
 	return item_name
 
