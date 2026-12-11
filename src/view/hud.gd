@@ -320,6 +320,7 @@ var inventory_panel: PanelContainer = null
 var inventory_items_vbox: VBoxContainer = null
 var inventory_empty_label: Label = null
 var inventory_comparison: Label = null
+var inventory_feedback: Label = null
 var selected_inventory_uid: int = 0
 
 var boss_bar: BossBar = null
@@ -590,6 +591,13 @@ func _build_inventory_panel() -> void:
 	inventory_comparison.add_theme_font_size_override("font_size", 11)
 	inventory_comparison.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(inventory_comparison)
+
+	inventory_feedback = Label.new()
+	inventory_feedback.name = "ItemFeedback"
+	inventory_feedback.add_theme_font_size_override("font_size", 11)
+	inventory_feedback.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4, 1.0))
+	inventory_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(inventory_feedback)
 
 	inventory_empty_label = Label.new()
 	inventory_empty_label.name = "EmptyLabel"
@@ -1127,19 +1135,56 @@ func refresh_inventory() -> void:
 
 
 func _on_inventory_item_activated(uid: int) -> void:
-	if inventory == null or item_db == null or player == null:
+	if inventory_feedback == null:
+		return
+	inventory_feedback.text = _inventory_action_error(uid)
+	if not inventory_feedback.text.is_empty():
+		refresh_inventory()
 		return
 	_select_inventory_item(uid)
 	var item := item_db.get_item(inventory.def_id_of(uid))
 	var effective := world.effective_stats(player) if world != null else null
 	var max_hp := effective.max_hp if effective != null else 0.0
+	var changed := false
 	if str(item.get("id", "")) == "field_tonic":
 		if field_tonic_use.is_valid():
-			field_tonic_use.call(uid, max_hp)
+			changed = field_tonic_use.call(uid, max_hp)
 	else:
-		PlayerInput.activate_inventory_item(inventory, item_db, uid, player, max_hp)
+		changed = PlayerInput.activate_inventory_item(inventory, item_db, uid, player, max_hp)
+	if not changed:
+		inventory_feedback.text = "Could not use item. Please try again."
 	refresh_inventory()
 	update_view()
+
+
+func _inventory_action_error(uid: int) -> String:
+	if inventory == null or player == null:
+		return "No valid player. Try again when alive."
+	if inventory.is_consumed(uid):
+		return "Already consumed. Choose another item."
+	var owner := "character:%d" % player.id
+	if not inventory.items_of(owner).has(uid):
+		return "Item no longer owned. Choose another item."
+	var def_id := inventory.def_id_of(uid)
+	if item_db == null or not item_db.has_item(def_id):
+		return "Item action unavailable. Choose another item."
+	var item := item_db.get_item(def_id)
+	var item_type := str(item.get("type", ""))
+	if item_type not in ["weapon", "armor", "consumable"]:
+		return "This item cannot be used here."
+	if item_type == "consumable":
+		if player.kind != "player" or player.dead or player.hp <= 0.0:
+			return "Cannot use on this player. Try again when alive."
+		if not ItemDB.validate_item(item).is_empty():
+			return "Item action unavailable. Choose another item."
+		var stats: Stats = null
+		if world != null:
+			stats = world.effective_stats(player)
+		if (stats == null or stats.max_hp <= 0.0) and player.stats != null:
+			stats = inventory.equipped_stats(player.stats, owner)
+		if stats == null or stats.max_hp <= 0.0:
+			return "No valid player. Try again when alive."
+	return ""
 
 
 func _select_inventory_item(uid: int) -> void:
@@ -1156,12 +1201,19 @@ func _update_inventory_comparison() -> void:
 	var owner := "character:%d" % player.id
 	if not inventory.items_of(owner).has(selected_inventory_uid):
 		return
-	var item := item_db.get_item(inventory.def_id_of(selected_inventory_uid))
+	var selected_id := inventory.def_id_of(selected_inventory_uid)
+	if not item_db.has_item(selected_id):
+		return
+	var item := item_db.get_item(selected_id)
 	var slot := str(item.get("type", ""))
 	if slot not in ["weapon", "armor"]:
 		return
 	var equipped_uid := inventory.get_equipped(owner, slot)
-	var equipped := item_db.get_item(inventory.def_id_of(equipped_uid)) if equipped_uid > 0 else {}
+	var equipped := {}
+	if equipped_uid > 0 and inventory.items_of(owner).has(equipped_uid):
+		var equipped_id := inventory.def_id_of(equipped_uid)
+		if item_db.has_item(equipped_id):
+			equipped = item_db.get_item(equipped_id)
 	var selected_stats: Dictionary = item.get("stats", {})
 	var equipped_stats: Dictionary = equipped.get("stats", {})
 	var comparison := "Equipped: %s" % str(equipped.get("name", "empty slot"))

@@ -730,6 +730,64 @@ func test_activation_rejects_missing_and_foreign_items() -> void:
 		assert_eq(session.world.effective_stats(player).weapon_damage, weapon_damage)
 
 
+func test_inventory_action_feedback_and_recovery() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var owner := "character:%d" % player.id
+	var sword := _inventory.create("iron_sword", owner)
+	var foreign := _inventory.create("iron_plate", "character:999")
+	var potion := _inventory.create("healing_draught", owner)
+	var quest := _inventory.create("q03_marker", owner)
+	var unknown := _inventory.create("iron_plate", owner)
+	var snapshot := _inventory.to_dict()
+	snapshot["items"][unknown]["def_id"] = "missing_item"
+	_inventory.restore(snapshot)
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry)
+	hud.open_inventory()
+	player.hp = 50.0
+	var before := _inventory.to_dict()
+	for uid in [foreign, 999999]:
+		hud._on_inventory_item_activated(uid)
+		assert_string_contains(hud.inventory_feedback.text, "no longer owned")
+		assert_eq(_inventory.to_dict(), before)
+		assert_eq(player.hp, 50.0)
+	for uid in [quest, unknown]:
+		hud._on_inventory_item_activated(uid)
+		assert_false(hud.inventory_feedback.text.is_empty())
+		assert_eq(_inventory.to_dict(), before)
+		assert_eq(player.hp, 50.0)
+	assert_string_contains(hud.inventory_feedback.text, "unavailable")
+	player.dead = true
+	hud._on_inventory_item_activated(potion)
+	assert_string_contains(hud.inventory_feedback.text, "alive")
+	assert_eq(_inventory.to_dict(), before)
+	assert_eq(player.hp, 50.0)
+	player.dead = false
+	player.kind = "enemy"
+	hud._on_inventory_item_activated(potion)
+	assert_string_contains(hud.inventory_feedback.text, "player")
+	assert_eq(_inventory.to_dict(), before)
+	assert_eq(player.hp, 50.0)
+	player.kind = "player"
+	hud._on_inventory_item_activated(sword)
+	assert_eq(hud.inventory_feedback.text, "")
+	assert_eq(_inventory.get_equipped(owner, "weapon"), sword)
+	hud._on_inventory_item_activated(potion)
+	assert_eq(hud.inventory_feedback.text, "")
+	assert_true(_inventory.is_consumed(potion))
+	assert_gt(player.hp, 50.0)
+	before = _inventory.to_dict()
+	var healed_hp := player.hp
+	hud._on_inventory_item_activated(potion)
+	assert_string_contains(hud.inventory_feedback.text, "Already consumed")
+	assert_eq(_inventory.to_dict(), before)
+	assert_eq(player.hp, healed_hp)
+	hud._on_inventory_item_activated(quest)
+	assert_string_contains(hud.inventory_feedback.text, "cannot be used")
+
+
 func test_xp_bar_updates_after_enemy_defeats() -> void:
 	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
 	var player := session.spawn_player()
