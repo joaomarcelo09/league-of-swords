@@ -303,6 +303,11 @@ func test_loot_pickup_removes_marker_and_moves_item_to_owner() -> void:
 	# Perform pickup via HUD
 	var picked_up := hud.pickup_loot_item(uid)
 	assert_true(picked_up, "pickup_loot_item must succeed")
+	assert_eq(hud.acquisition_label.text, "Acquired: Healing Draught x1")
+	assert_true(hud.acquisition_label.visible)
+	assert_eq(hud.acquisition_label.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	hud._advance_acquisition_message(HUD.DEFAULT_TRAVEL_MESSAGE_DURATION_S + 0.1)
+	assert_false(hud.acquisition_label.visible)
 
 	# Item moved to player
 	assert_eq(_inventory.owner_of(uid), char_owner, "Item owner must now be player")
@@ -324,9 +329,11 @@ func test_loot_pickup_rejects_dead_player_and_unmarked_item() -> void:
 	hud.setup(session, session.world, player, _inventory, _item_db, _registry, null, _zone_view)
 	var uid := _inventory.create("healing_draught", "ground:floor1")
 	assert_false(hud.pickup_loot_item(uid))
+	assert_false(hud.acquisition_label.visible)
 	hud.spawn_loot_drop({"items": [uid], "tile": player.tile()})
 	player.dead = true
 	assert_false(hud.pickup_loot_item(uid))
+	assert_false(hud.acquisition_label.visible)
 	assert_eq(_inventory.owner_of(uid), "ground:floor1")
 	assert_true(hud.get_loot_markers().has(uid))
 	player.dead = false
@@ -397,6 +404,33 @@ func test_proximity_pickup_when_player_walks_within_radius() -> void:
 
 
 # --- 7. Inventory UI Toggle and Equip/Use Interaction ---
+
+func test_proximity_acquisition_groups_identical_items() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry, null, _zone_view)
+	var first := _inventory.create("healing_draught", "ground:floor1")
+	var second := _inventory.create("healing_draught", "ground:floor1")
+	hud.spawn_loot_drop({"items": [first, second], "tile": player.tile()})
+	hud.update_view()
+	assert_eq(hud.acquisition_label.text, "Acquired: Healing Draught x2")
+	assert_true(hud.acquisition_label.visible)
+
+
+func test_loading_and_refresh_do_not_show_acquisition() -> void:
+	var owner := "character:1"
+	_inventory.create("healing_draught", owner)
+	var loaded := Inventory.from_dict(_inventory.to_dict(), _item_db)
+	var session := GameSession.new(_zone, _registry, loaded, _item_db)
+	var player := session.spawn_player()
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, loaded, _item_db, _registry)
+	hud.refresh_inventory()
+	assert_false(hud.acquisition_label.visible)
+
 
 func test_inventory_toggle_and_item_equip() -> void:
 	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
