@@ -1362,12 +1362,14 @@ func test_field_tonic_bundle_claim_failure_retry_and_reload() -> void:
 	main.character_state.name = "Hero"
 	var panel := MerchantPanel.new()
 	autofree(panel)
+	watch_signals(panel)
 	panel.field_tonic_commit = main._claim_field_tonic
 	panel.open_for({"id": "floor1_apothecary"}, state.inventory, _item_db, owner, state.flags)
 	assert_true(panel.field_tonic_button.visible)
 	assert_true(panel.field_tonic_button.text.contains("2"))
 	store.fail_write = true
 	panel._on_field_tonic_pressed()
+	assert_signal_not_emitted(panel, "items_acquired")
 	assert_true(panel.field_tonic_label.text.contains("Could not save"))
 	assert_false(state.flags.has("i14_field_tonic.claimed"))
 	assert_eq(state.inventory.items_of(owner).size(), 0)
@@ -1376,6 +1378,8 @@ func test_field_tonic_bundle_claim_failure_retry_and_reload() -> void:
 	assert_eq(saved.inventory.items_of("character:char_1").size(), 0)
 	store.fail_write = false
 	panel._on_field_tonic_pressed()
+	assert_signal_emitted(panel, "items_acquired")
+	assert_eq(get_signal_parameters(panel, "items_acquired")[0], ["field_tonic", "field_tonic"])
 	assert_true(state.flags.get("i14_field_tonic.claimed", false))
 	assert_true(panel.field_tonic_label.text.contains("Completed"))
 	assert_false(panel.field_tonic_button.visible)

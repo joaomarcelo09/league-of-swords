@@ -329,6 +329,8 @@ var safety_notice_panel: SafetyNoticePanel = null
 var merchant_panel: MerchantPanel = null
 var travel_message_label: Label = null
 var travel_message_time_left: float = 0.0
+var acquisition_label: Label = null
+var acquisition_time_left: float = 0.0
 
 
 # --- Lifecycle & Setup ---
@@ -398,6 +400,7 @@ func _ensure_ui_tree() -> void:
 	safety_notice_panel.position = (_viewport_size() - safety_notice_panel.custom_minimum_size) / 2.0
 	root_control.add_child(safety_notice_panel)
 	_build_travel_message()
+	_build_acquisition_message()
 
 
 func _build_bottom_hud() -> void:
@@ -629,6 +632,7 @@ func _build_merchant_panel() -> void:
 	merchant_panel = MerchantPanel.new()
 	merchant_panel.place_center(_viewport_size())
 	merchant_panel.item_taken.connect(func(_uid: int) -> void: refresh_inventory())
+	merchant_panel.items_acquired.connect(show_items_acquired)
 	root_control.add_child(merchant_panel)
 
 
@@ -656,6 +660,39 @@ func show_travel_message(text: String) -> void:
 	travel_message_label.text = text
 	travel_message_label.visible = true
 	travel_message_time_left = DEFAULT_TRAVEL_MESSAGE_DURATION_S
+
+
+func _build_acquisition_message() -> void:
+	acquisition_label = Label.new()
+	acquisition_label.name = "AcquisitionMessage"
+	acquisition_label.visible = false
+	acquisition_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	acquisition_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	acquisition_label.add_theme_font_size_override("font_size", DEFAULT_TRAVEL_MESSAGE_FONT_SIZE)
+	acquisition_label.add_theme_color_override("font_color", DEFAULT_TRAVEL_MESSAGE_COLOR)
+	acquisition_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
+	acquisition_label.add_theme_constant_override("outline_size", 4)
+	var vp := _viewport_size()
+	acquisition_label.position = Vector2(0.0, vp.y * 0.5 - 85.0)
+	acquisition_label.size = Vector2(vp.x, 30.0)
+	root_control.add_child(acquisition_label)
+
+
+func show_items_acquired(def_ids: Array[String]) -> void:
+	if acquisition_label == null or def_ids.is_empty():
+		return
+	var counts: Dictionary = {}
+	for def_id: String in def_ids:
+		counts[def_id] = int(counts.get(def_id, 0)) + 1
+	var entries: Array[String] = []
+	for def_id: String in counts:
+		var item_name := def_id
+		if item_db != null and item_db.has_item(def_id):
+			item_name = str(item_db.get_item(def_id).get("name", def_id))
+		entries.append("%s x%d" % [item_name, counts[def_id]])
+	acquisition_label.text = "Acquired: " + ", ".join(entries)
+	acquisition_label.visible = true
+	acquisition_time_left = DEFAULT_TRAVEL_MESSAGE_DURATION_S
 
 
 func get_travel_message_label() -> Label:
@@ -744,6 +781,7 @@ func _try_pickup_at_world_pos(world_pos: Vector2) -> bool:
 
 func _process(delta: float) -> void:
 	_advance_travel_message(delta)
+	_advance_acquisition_message(delta)
 	update_view()
 
 
@@ -753,6 +791,14 @@ func _advance_travel_message(delta: float) -> void:
 	travel_message_time_left -= maxf(delta, 0.0)
 	if travel_message_time_left <= 0.0 and travel_message_label != null:
 		travel_message_label.visible = false
+
+
+func _advance_acquisition_message(delta: float) -> void:
+	if acquisition_time_left <= 0.0:
+		return
+	acquisition_time_left -= maxf(delta, 0.0)
+	if acquisition_time_left <= 0.0 and acquisition_label != null:
+		acquisition_label.visible = false
 
 
 func update_view() -> void:
@@ -879,8 +925,12 @@ func _check_loot_proximity() -> void:
 			if is_in_pickup_range(player_pos, marker.tile, loot_pickup_radius):
 				to_pickup.append(uid)
 
+	var acquired: Array[String] = []
 	for uid: int in to_pickup:
-		pickup_loot_item(uid)
+		var def_id := inventory.def_id_of(uid)
+		if pickup_loot_item(uid, false):
+			acquired.append(def_id)
+	show_items_acquired(acquired)
 
 
 # --- Event Handling & Loot Markers ---
@@ -1006,10 +1056,11 @@ func _update_loot_labels(tile: Vector2i) -> void:
 	first.label.visible = true
 
 
-func pickup_loot_item(uid: int) -> bool:
+func pickup_loot_item(uid: int, notify: bool = true) -> bool:
 	if inventory == null or player == null or player.dead or player.kind != "player" or not loot_markers.has(uid):
 		return false
 
+	var def_id := inventory.def_id_of(uid)
 	var success := PlayerInput.pickup_loot(inventory, uid, player.id)
 	if success:
 		if loot_markers.has(uid):
@@ -1020,6 +1071,8 @@ func pickup_loot_item(uid: int) -> bool:
 				_update_loot_labels(marker.tile)
 				marker.queue_free()
 		refresh_inventory()
+		if notify:
+			show_items_acquired([def_id])
 		return true
 
 	return false

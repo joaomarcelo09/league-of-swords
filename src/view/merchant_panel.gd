@@ -6,6 +6,7 @@ extends PanelContainer
 
 signal item_taken(uid: int)
 signal quest_changed
+signal items_acquired(def_ids: Array[String])
 signal closed
 
 const PANEL_WIDTH: float = 360.0
@@ -609,7 +610,7 @@ func _on_slime_pressed() -> void:
 	if state not in ["not_started", "active"]:
 		return
 	var action := "accept" if state == "not_started" else "hand_in"
-	if not slime_commit.is_valid() or not bool(slime_commit.call(action, character_owner)):
+	if not slime_commit.is_valid() or not _commit_reward(slime_commit, [action, character_owner], action == "hand_in"):
 		slime_error = "That did not work. Please try again."
 	else:
 		slime_error = ""
@@ -648,7 +649,7 @@ func _on_bat_pressed() -> void:
 	if state not in ["not_started", "active"]:
 		return
 	var action := "accept" if state == "not_started" else "hand_in"
-	if not bat_commit.is_valid() or not bool(bat_commit.call(action, character_owner)):
+	if not bat_commit.is_valid() or not _commit_reward(bat_commit, [action, character_owner], action == "hand_in"):
 		bat_error = "That did not work. Please try again."
 	else:
 		bat_error = ""
@@ -705,7 +706,7 @@ func _on_supply_pressed() -> void:
 		action = "hand_in"
 	else:
 		return
-	if not supply_commit.is_valid() or not bool(supply_commit.call(action, character_owner)):
+	if not supply_commit.is_valid() or not _commit_reward(supply_commit, [action, character_owner], action == "hand_in"):
 		supply_error = "That did not work. Please try again."
 	else:
 		supply_error = ""
@@ -762,7 +763,7 @@ func _on_note_pressed() -> void:
 		action = "hand_in"
 	else:
 		return
-	if not note_commit.is_valid() or not bool(note_commit.call(action, character_owner)):
+	if not note_commit.is_valid() or not _commit_reward(note_commit, [action, character_owner], action == "hand_in"):
 		note_error = "That did not work. Please try again."
 	else:
 		note_error = ""
@@ -809,7 +810,7 @@ func _on_ledger_pressed() -> void:
 	var action := "accept" if state == "not_started" else "hand_in"
 	if state not in ["not_started", "active"]:
 		return
-	if not ledger_commit.is_valid() or not bool(ledger_commit.call(action, character_owner)):
+	if not ledger_commit.is_valid() or not _commit_reward(ledger_commit, [action, character_owner], action == "hand_in"):
 		ledger_error = "That did not work. Please try again."
 	else:
 		ledger_error = ""
@@ -835,7 +836,7 @@ func _refresh_field_tonic() -> void:
 func _on_field_tonic_pressed() -> void:
 	if merchant_id != "floor1_apothecary" or quest_flags.get("i14_field_tonic.claimed", false) != false:
 		return
-	if not field_tonic_commit.is_valid() or not bool(field_tonic_commit.call(character_owner)):
+	if not field_tonic_commit.is_valid() or not _commit_reward(field_tonic_commit, [character_owner], true):
 		field_tonic_error = "Could not save the Field Tonic bundle. Please try again."
 	else:
 		field_tonic_error = ""
@@ -861,7 +862,7 @@ func _refresh_reinforced_vest() -> void:
 func _on_reinforced_vest_pressed() -> void:
 	if merchant_id != "floor1_city_merchant" or quest_flags.get("i12_reinforced_vest.claimed", false) != false:
 		return
-	if not reinforced_vest_commit.is_valid() or not bool(reinforced_vest_commit.call(character_owner)):
+	if not reinforced_vest_commit.is_valid() or not _commit_reward(reinforced_vest_commit, [character_owner], true):
 		reinforced_vest_error = "Could not save the Reinforced Vest reward. Please try again."
 	else:
 		reinforced_vest_error = ""
@@ -891,7 +892,7 @@ func _refresh_wardens_edge() -> void:
 func _on_wardens_edge_pressed() -> void:
 	if merchant_id != "floor1_watchkeeper" or not bosses_defeated.has("floor1_warden") or quest_flags.get("i11_wardens_edge.claimed", false) != false:
 		return
-	if not wardens_edge_commit.is_valid() or not bool(wardens_edge_commit.call(character_owner)):
+	if not wardens_edge_commit.is_valid() or not _commit_reward(wardens_edge_commit, [character_owner], true):
 		wardens_edge_error = "Could not save Warden's Edge. Please try again."
 	else:
 		wardens_edge_error = ""
@@ -917,7 +918,7 @@ func _refresh_training_sword() -> void:
 func _on_training_sword_pressed() -> void:
 	if merchant_id != "floor1_smith" or quest_flags.get("i09_training_sword.claimed", false) != false:
 		return
-	if not training_sword_commit.is_valid() or not bool(training_sword_commit.call(character_owner)):
+	if not training_sword_commit.is_valid() or not _commit_reward(training_sword_commit, [character_owner], true):
 		training_sword_error = "Could not save the Training Sword reward. Please try again."
 	else:
 		training_sword_error = ""
@@ -964,7 +965,7 @@ func _on_tool_pressed() -> void:
 	var action := "accept" if state == "not_started" else "hand_in"
 	if state not in ["not_started", "active"]:
 		return
-	if not tool_commit.is_valid() or not bool(tool_commit.call(action, character_owner)):
+	if not tool_commit.is_valid() or not _commit_reward(tool_commit, [action, character_owner], action == "hand_in"):
 		tool_error = "That did not work. Please try again."
 	else:
 		tool_error = ""
@@ -1011,7 +1012,7 @@ func _on_herb_pressed() -> void:
 	var action := "accept" if state == "not_started" else "hand_in"
 	if state not in ["not_started", "active"]:
 		return
-	if not herb_commit.is_valid() or not bool(herb_commit.call(action, character_owner)):
+	if not herb_commit.is_valid() or not _commit_reward(herb_commit, [action, character_owner], action == "hand_in"):
 		herb_error = "That did not work. Please try again."
 	else:
 		herb_error = ""
@@ -1058,7 +1059,7 @@ func _on_marker_pressed() -> void:
 	var action := "accept" if state == "not_started" else "hand_in"
 	if state not in ["not_started", "active"]:
 		return
-	if not marker_commit.is_valid() or not bool(marker_commit.call(action, character_owner)):
+	if not marker_commit.is_valid() or not _commit_reward(marker_commit, [action, character_owner], action == "hand_in"):
 		marker_error = "That did not work. Please try again."
 	else:
 		marker_error = ""
@@ -1108,8 +1109,28 @@ func _on_quest_pressed() -> void:
 		_quest_failed(snapshot, state, had_state)
 		return
 	quest_error = ""
+	if state == "seeking":
+		_emit_acquired(snapshot["items"])
 	refresh()
 	quest_changed.emit()
+
+
+func _commit_reward(commit: Callable, args: Array, notify: bool) -> bool:
+	var before: Dictionary = inventory.to_dict()["items"] if notify and inventory != null else {}
+	if not bool(commit.callv(args)):
+		return false
+	if notify and inventory != null:
+		_emit_acquired(before)
+	return true
+
+
+func _emit_acquired(before: Dictionary) -> void:
+	var acquired: Array[String] = []
+	for uid: int in inventory.items_of(character_owner):
+		if not before.has(uid) and not before.has(str(uid)):
+			acquired.append(inventory.def_id_of(uid))
+	if not acquired.is_empty():
+		items_acquired.emit(acquired)
 
 
 func _quest_failed(snapshot: Dictionary, state: String, had_state: bool) -> void:
