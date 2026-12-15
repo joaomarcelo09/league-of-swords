@@ -1,0 +1,215 @@
+{
+  "canvas": [
+    128,
+    128
+  ],
+  "ground_anchor": [
+    64,
+    120
+  ],
+  "world_scale": 0.625,
+  "sampling": "nearest",
+  "weapon_hand": "right",
+  "sheets": {
+    "shadow": "shadow.png",
+    "left_leg": "left_leg.png",
+    "right_leg": "right_leg.png",
+    "pants": "pants.png",
+    "left_arm": "left_arm.png",
+    "right_arm": "right_arm.png",
+    "tee": "tee.png",
+    "head": "head.png",
+    "sword": "sword.png",
+    "grip": "grip.png"
+  },
+  "directions": {
+    "south": {
+      "death": [
+        {
+          "hip": [
+            77,
+            104
+          ],
+          "grip": [
+            60,
+            105
+          ],
+          "sword_tip": [
+            23,
+            111
+          ],
+          "ground_contact": [
+            107,
+            120
+          ],
+          "order": [
+            "shadow",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            0,
+            0
+          ],
+          "sword_pivot": [
+            60,
+            105
+          ],
+          "sword_angle_degrees": 170.789,
+          "shadow_origin": [
+            64,
+            120
+          ]
+        }
+      ]
+    },
+    "north": {
+      "death": [
+        {
+          "hip": [
+            53,
+            104
+          ],
+          "grip": [
+            66,
+            92
+          ],
+          "sword_tip": [
+            34,
+            78
+          ],
+          "ground_contact": [
+            21,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            0,
+            1
+          ],
+          "sword_pivot": [
+            66,
+            92
+          ],
+          "sword_angle_degrees": -156.3706,
+          "shadow_origin": [
+            64,
+            120
+          ]
+        }
+      ]
+    },
+    "east": {
+      "death": [
+        {
+          "hip": [
+            53,
+            104
+          ],
+          "grip": [
+            91,
+            108
+          ],
+          "sword_tip": [
+            54,
+            111
+          ],
+          "ground_contact": [
+            21,
+            120
+          ],
+          "order": [
+            "shadow",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            0,
+            2
+          ],
+          "sword_pivot": [
+            91,
+            108
+          ],
+          "sword_angle_degrees": 175.3645,
+          "shadow_origin": [
+            64,
+            120
+          ]
+        }
+      ]
+    },
+    "west": {
+      "death": [
+        {
+          "hip": [
+            75,
+            104
+          ],
+          "grip": [
+            38,
+            95
+          ],
+          "sword_tip": [
+            7,
+            73
+          ],
+          "ground_contact": [
+            107,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            0,
+            3
+          ],
+          "sword_pivot": [
+            38,
+            95
+          ],
+          "sword_angle_degrees": -144.6375,
+          "shadow_origin": [
+            64,
+            120
+          ]
+        }
+      ]
+    }
+  }
+}

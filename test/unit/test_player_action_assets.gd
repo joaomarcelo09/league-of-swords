@@ -219,3 +219,225 @@ func test_reaction_review_uses_current_runtime_metadata() -> void:
 		return
 	assert_eq(review["action"], CharacterAppearance.load_json(METADATA_PATH))
 	assert_eq(review["locomotion"], CharacterAppearance.load_json("res://assets/characters/player_design/locomotion/frames.json"))
+
+
+func test_jgt5_directional_action_grips_and_padding() -> void:
+	var root := "res://assets/characters/player_design/staged_action/jgt5/"
+	var metadata := CharacterAppearance.load_json(root + "frames.json")
+	assert_eq(metadata.get("canvas"), [128.0, 128.0])
+	assert_eq(metadata.get("ground_anchor"), [64.0, 120.0])
+	assert_eq(metadata.get("world_scale"), 0.625)
+	assert_eq(metadata.get("weapon_hand"), "right")
+	assert_eq(metadata.get("sampling"), "nearest")
+	assert_eq(int(metadata.get("contact_frame", -1)), 2)
+	var sheets := _jgt5_sheets(root, metadata, 11)
+	var counts := {"attack": 6, "recovery": 3, "hurt": 1, "skill": 1}
+	for direction: String in ["south", "north", "east", "west"]:
+		var actions: Dictionary = metadata["directions"][direction]
+		for action: String in counts:
+			var frames: Array = actions[action]
+			assert_eq(frames.size(), int(counts[action]), direction + "/" + action)
+			for pose: Dictionary in frames:
+				_assert_jgt5_pose(pose, sheets, direction)
+				if action == "attack" and sheets.size() == metadata["sheets"].size():
+					var label := "%s/attack/%d" % [direction, int(pose["cell"][0])]
+					assert_gte(_jgt5_visible_blade_pixels(pose, sheets), 100, label + "/blade")
+					assert_gte(_jgt5_visible_pixels(pose, sheets, "grip").size(), 16, label + "/grip")
+				var order: Array = pose["order"]
+				assert_eq(order.has("accent"), action == "skill")
+				if action == "skill" and sheets.has("accent"):
+					var accent: Image = sheets["accent"]
+					assert_false(accent.get_region(_jgt5_region(pose)).is_invisible(), direction)
+	var slash := CharacterAppearance.load_image(root + str(metadata["slash"]["sheet"]))
+	assert_not_null(slash)
+	if slash != null:
+		assert_eq(slash.get_size(), Vector2i(128, 512))
+		for row in range(4):
+			var bounds := slash.get_region(Rect2i(0, row * 128, 128, 128)).get_used_rect()
+			assert_true(bounds.has_area())
+			_assert_jgt5_padding(bounds, 125, "slash row %d" % row)
+
+
+func test_jgt5_last_recovery_matches_every_idle_layer() -> void:
+	var action_root := "res://assets/characters/player_design/staged_action/jgt5/"
+	var idle_root := "res://assets/characters/player_design/staged_locomotion/jgt2/"
+	var action := CharacterAppearance.load_json(action_root + "frames.json")
+	var idle := CharacterAppearance.load_json(idle_root + "frames.json")
+	var recovery_sheets := _jgt5_sheets(action_root, action, 11)
+	var idle_sheets := _jgt5_sheets(idle_root, idle, 13)
+	for direction: String in ["south", "north", "east", "west"]:
+		var source: Dictionary = idle["directions"][direction]["idle"][0]
+		var end: Dictionary = action["directions"][direction]["recovery"][2]
+		for key in ["grip", "hip", "feet", "shadow_origin", "order"]:
+			assert_eq_deep(end[key], source[key])
+		for layer: String in source["order"]:
+			if not recovery_sheets.has(layer) or not idle_sheets.has(layer):
+				continue
+			var recovery_image: Image = recovery_sheets[layer]
+			var idle_image: Image = idle_sheets[layer]
+			assert_eq(recovery_image.get_region(_jgt5_region(end)).get_data(),
+				idle_image.get_region(_jgt5_region(source)).get_data(), direction + "/" + layer)
+
+
+func test_jgt5_held_death_has_grounded_boot_and_attached_sword() -> void:
+	var root := "res://assets/characters/player_design/staged_death/jgt5/"
+	var metadata := CharacterAppearance.load_json(root + "frames.json")
+	assert_eq(metadata.get("ground_anchor"), [64.0, 120.0])
+	assert_eq(metadata.get("world_scale"), 0.625)
+	assert_eq(metadata.get("weapon_hand"), "right")
+	assert_false(metadata.has("slash"))
+	var sheets := _jgt5_sheets(root, metadata, 1)
+	for direction: String in ["south", "north", "east", "west"]:
+		var actions: Dictionary = metadata["directions"][direction]
+		var held: Array = actions["death"]
+		assert_eq(held.size(), 1)
+		var pose: Dictionary = held[0]
+		_assert_jgt5_pose(pose, sheets, direction)
+		assert_false(pose["order"].has("accent"))
+		if sheets.size() == metadata["sheets"].size():
+			var anatomy := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+			var region := _jgt5_region(pose)
+			for layer: String in ["head", "tee", "pants", "left_arm", "right_arm", "left_leg", "right_leg"]:
+				var sheet: Image = sheets[layer]
+				anatomy.blend_rect(sheet, region, Vector2i.ZERO)
+			_assert_jgt5_anatomy_connected(anatomy, 1.0, direction)
+			_assert_jgt5_anatomy_connected(anatomy, float(metadata["world_scale"]), direction)
+		if sheets.has("right_leg"):
+			var boot: Image = sheets["right_leg"]
+			var contact := _jgt5_point(pose["ground_contact"])
+			assert_eq(contact.y, 120, direction)
+			assert_eq(boot.get_pixelv(_jgt5_region(pose).position + contact).a, 1.0, direction)
+
+
+func _assert_jgt5_anatomy_connected(anatomy: Image, world_scale: float, direction: String) -> void:
+	var remaining := {}
+	var size := Vector2i(Vector2(anatomy.get_size()) * world_scale)
+	for y in range(size.y):
+		for x in range(size.x):
+			var source := Vector2i(Vector2(x + 0.5, y + 0.5) / world_scale)
+			if anatomy.get_pixelv(source).a > 0.0:
+				remaining[Vector2i(x, y)] = true
+	var label := "%s/death anatomy at %s" % [direction, world_scale]
+	assert_false(remaining.is_empty(), label)
+	if remaining.is_empty():
+		return
+	var frontier: Array[Vector2i] = [remaining.keys()[0]]
+	remaining.erase(frontier[0])
+	while not frontier.is_empty():
+		var pixel: Vector2i = frontier.pop_back()
+		for offset: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var neighbor := pixel + offset
+			if remaining.erase(neighbor):
+				frontier.append(neighbor)
+	assert_eq(remaining.size(), 0, label + "/disconnected pixels")
+
+
+func test_jgt5_held_death_keeps_blade_visible_after_occlusion() -> void:
+	var root := "res://assets/characters/player_design/staged_death/jgt5/"
+	var metadata := CharacterAppearance.load_json(root + "frames.json")
+	var sheets := _jgt5_sheets(root, metadata, 1)
+	if sheets.size() != metadata["sheets"].size():
+		return
+	for direction: String in ["south", "north", "east", "west"]:
+		var pose: Dictionary = metadata["directions"][direction]["death"][0]
+		var order: Array = pose["order"]
+		if direction in ["north", "west"]:
+			assert_lt(order.find("sword"), order.find("grip"), direction)
+			assert_lt(order.find("grip"), order.find("tee"), direction)
+		var blade_pixels := _jgt5_visible_blade_pixels(pose, sheets)
+		var grip_pixels := _jgt5_visible_pixels(pose, sheets, "grip").size()
+		gut.p("%s held death: %d visible blade pixels, %d visible grip pixels" % [direction, blade_pixels, grip_pixels])
+		assert_gte(blade_pixels, 150, direction + "/blade")
+		assert_gte(grip_pixels, 16, direction + "/grip")
+
+
+func _jgt5_visible_blade_pixels(pose: Dictionary, sheets: Dictionary) -> int:
+	var grip := Vector2(_jgt5_point(pose["grip"]))
+	var tip := Vector2(_jgt5_point(pose["sword_tip"]))
+	var blade_direction := grip.direction_to(tip)
+	var blade_start := 8.0
+	var blade_pixels := 0
+	for pixel: Vector2 in _jgt5_visible_pixels(pose, sheets, "sword"):
+		if (pixel - grip).dot(blade_direction) >= blade_start:
+			blade_pixels += 1
+	return blade_pixels
+
+
+func _jgt5_visible_pixels(pose: Dictionary, sheets: Dictionary, layer: String) -> PackedVector2Array:
+	var visible := PackedVector2Array()
+	var order: Array = pose["order"]
+	var index := order.find(layer)
+	if index == -1:
+		return visible
+	var region := _jgt5_region(pose)
+	var sheet: Image = sheets[layer]
+	var source := sheet.get_region(region)
+	var occluders: Array[Image] = []
+	for foreground: String in order.slice(index + 1):
+		var foreground_sheet: Image = sheets[foreground]
+		occluders.append(foreground_sheet.get_region(region))
+	var bounds := source.get_used_rect()
+	for y in range(bounds.position.y, bounds.end.y):
+		for x in range(bounds.position.x, bounds.end.x):
+			if source.get_pixel(x, y).a == 0.0:
+				continue
+			var covered := false
+			for occluder in occluders:
+				if occluder.get_pixel(x, y).a > 0.0:
+					covered = true
+					break
+			if not covered:
+				visible.append(Vector2(x, y))
+	return visible
+
+
+func _jgt5_sheets(root: String, metadata: Dictionary, columns: int) -> Dictionary:
+	var sheets := {}
+	for layer: String in metadata["sheets"]:
+		var image := CharacterAppearance.load_image(root + str(metadata["sheets"][layer]))
+		assert_not_null(image, layer)
+		if image != null:
+			assert_eq(image.get_size(), Vector2i(columns * 128, 512), layer)
+			sheets[layer] = image
+	return sheets
+
+
+func _jgt5_point(point: Array) -> Vector2i:
+	return Vector2i(int(point[0]), int(point[1]))
+
+
+func _jgt5_region(pose: Dictionary) -> Rect2i:
+	return Rect2i(_jgt5_point(pose["cell"]) * 128, Vector2i(128, 128))
+
+
+func _assert_jgt5_padding(bounds: Rect2i, end_y: int, label: String) -> void:
+	assert_gte(bounds.position.x, 1, label)
+	assert_gte(bounds.position.y, 1, label)
+	assert_lte(bounds.end.x, 127, label)
+	assert_lte(bounds.end.y, end_y, label)
+
+
+func _assert_jgt5_pose(pose: Dictionary, sheets: Dictionary, direction: String) -> void:
+	assert_eq(pose["sword_pivot"], pose["grip"], direction)
+	assert_eq(pose["shadow_origin"], [64.0, 120.0], direction)
+	var order: Array = pose["order"]
+	assert_eq(order.front(), "shadow", direction)
+	assert_gt(order.find("grip"), order.find("sword"), direction)
+	assert_gt(order.find("grip"), order.find("right_arm"), direction)
+	if direction in ["north", "west"]:
+		for foreground: String in ["tee", "left_arm", "head"]:
+			assert_lt(order.find("right_arm"), order.find(foreground), direction + "/" + foreground)
+		assert_lt(order.find("grip"), order.find("tee"), direction)
+	elif direction in ["south", "east"]:
+		assert_gt(order.find("right_arm"), order.find("tee"), direction)
+		assert_gt(order.find("sword"), order.find("tee"), direction)
+	var region := _jgt5_region(pose)
+	var grip := region.position + _jgt5_point(pose["grip"])
+	for layer: String in sheets:
+		var image: Image = sheets[layer]
+		var bounds := image.get_region(region).get_used_rect()
+		assert_eq(bounds.has_area(), order.has(layer), direction + "/" + layer)
+		if bounds.has_area():
+			_assert_jgt5_padding(bounds, 125 if layer == "shadow" else 121, direction + "/" + layer)
+		if layer in ["right_arm", "grip", "sword"]:
+			assert_eq(image.get_pixelv(grip).a, 1.0, direction + "/" + layer)
