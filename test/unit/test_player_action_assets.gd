@@ -239,6 +239,10 @@ func test_jgt5_directional_action_grips_and_padding() -> void:
 			assert_eq(frames.size(), int(counts[action]), direction + "/" + action)
 			for pose: Dictionary in frames:
 				_assert_jgt5_pose(pose, sheets, direction)
+				if action == "attack" and sheets.size() == metadata["sheets"].size():
+					var label := "%s/attack/%d" % [direction, int(pose["cell"][0])]
+					assert_gte(_jgt5_visible_blade_pixels(pose, sheets), 100, label + "/blade")
+					assert_gte(_jgt5_visible_pixels(pose, sheets, "grip").size(), 16, label + "/grip")
 				var order: Array = pose["order"]
 				assert_eq(order.has("accent"), action == "skill")
 				if action == "skill" and sheets.has("accent"):
@@ -290,11 +294,42 @@ func test_jgt5_held_death_has_grounded_boot_and_attached_sword() -> void:
 		var pose: Dictionary = held[0]
 		_assert_jgt5_pose(pose, sheets, direction)
 		assert_false(pose["order"].has("accent"))
+		if sheets.size() == metadata["sheets"].size():
+			var anatomy := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+			var region := _jgt5_region(pose)
+			for layer: String in ["head", "tee", "pants", "left_arm", "right_arm", "left_leg", "right_leg"]:
+				var sheet: Image = sheets[layer]
+				anatomy.blend_rect(sheet, region, Vector2i.ZERO)
+			_assert_jgt5_anatomy_connected(anatomy, 1.0, direction)
+			_assert_jgt5_anatomy_connected(anatomy, float(metadata["world_scale"]), direction)
 		if sheets.has("right_leg"):
 			var boot: Image = sheets["right_leg"]
 			var contact := _jgt5_point(pose["ground_contact"])
 			assert_eq(contact.y, 120, direction)
 			assert_eq(boot.get_pixelv(_jgt5_region(pose).position + contact).a, 1.0, direction)
+
+
+func _assert_jgt5_anatomy_connected(anatomy: Image, world_scale: float, direction: String) -> void:
+	var remaining := {}
+	var size := Vector2i(Vector2(anatomy.get_size()) * world_scale)
+	for y in range(size.y):
+		for x in range(size.x):
+			var source := Vector2i(Vector2(x + 0.5, y + 0.5) / world_scale)
+			if anatomy.get_pixelv(source).a > 0.0:
+				remaining[Vector2i(x, y)] = true
+	var label := "%s/death anatomy at %s" % [direction, world_scale]
+	assert_false(remaining.is_empty(), label)
+	if remaining.is_empty():
+		return
+	var frontier: Array[Vector2i] = [remaining.keys()[0]]
+	remaining.erase(frontier[0])
+	while not frontier.is_empty():
+		var pixel: Vector2i = frontier.pop_back()
+		for offset: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var neighbor := pixel + offset
+			if remaining.erase(neighbor):
+				frontier.append(neighbor)
+	assert_eq(remaining.size(), 0, label + "/disconnected pixels")
 
 
 func test_jgt5_held_death_keeps_blade_visible_after_occlusion() -> void:
@@ -309,18 +344,23 @@ func test_jgt5_held_death_keeps_blade_visible_after_occlusion() -> void:
 		if direction in ["north", "west"]:
 			assert_lt(order.find("sword"), order.find("grip"), direction)
 			assert_lt(order.find("grip"), order.find("tee"), direction)
-		var grip := Vector2(_jgt5_point(pose["grip"]))
-		var tip := Vector2(_jgt5_point(pose["sword_tip"]))
-		var blade_direction := grip.direction_to(tip)
-		var blade_start := 8.0
-		var blade_pixels := 0
-		for pixel: Vector2 in _jgt5_visible_pixels(pose, sheets, "sword"):
-			if (pixel - grip).dot(blade_direction) >= blade_start:
-				blade_pixels += 1
+		var blade_pixels := _jgt5_visible_blade_pixels(pose, sheets)
 		var grip_pixels := _jgt5_visible_pixels(pose, sheets, "grip").size()
 		gut.p("%s held death: %d visible blade pixels, %d visible grip pixels" % [direction, blade_pixels, grip_pixels])
 		assert_gte(blade_pixels, 150, direction + "/blade")
 		assert_gte(grip_pixels, 16, direction + "/grip")
+
+
+func _jgt5_visible_blade_pixels(pose: Dictionary, sheets: Dictionary) -> int:
+	var grip := Vector2(_jgt5_point(pose["grip"]))
+	var tip := Vector2(_jgt5_point(pose["sword_tip"]))
+	var blade_direction := grip.direction_to(tip)
+	var blade_start := 8.0
+	var blade_pixels := 0
+	for pixel: Vector2 in _jgt5_visible_pixels(pose, sheets, "sword"):
+		if (pixel - grip).dot(blade_direction) >= blade_start:
+			blade_pixels += 1
+	return blade_pixels
 
 
 func _jgt5_visible_pixels(pose: Dictionary, sheets: Dictionary, layer: String) -> PackedVector2Array:
@@ -384,9 +424,12 @@ func _assert_jgt5_pose(pose: Dictionary, sheets: Dictionary, direction: String) 
 	assert_eq(order.front(), "shadow", direction)
 	assert_gt(order.find("grip"), order.find("sword"), direction)
 	assert_gt(order.find("grip"), order.find("right_arm"), direction)
-	if direction == "north" or (direction == "west" and float(pose["grip"][0]) >= 43.0):
+	if direction in ["north", "west"]:
+		for foreground: String in ["tee", "left_arm", "head"]:
+			assert_lt(order.find("right_arm"), order.find(foreground), direction + "/" + foreground)
 		assert_lt(order.find("grip"), order.find("tee"), direction)
 	elif direction in ["south", "east"]:
+		assert_gt(order.find("right_arm"), order.find("tee"), direction)
 		assert_gt(order.find("sword"), order.find("tee"), direction)
 	var region := _jgt5_region(pose)
 	var grip := region.position + _jgt5_point(pose["grip"])

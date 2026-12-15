@@ -988,12 +988,12 @@
             86
           ],
           "grip": [
-            66,
+            43,
             67
           ],
           "sword_tip": [
-            17,
-            33
+            7,
+            28
           ],
           "feet": {
             "right": {
@@ -1036,10 +1036,10 @@
             1
           ],
           "sword_pivot": [
-            66,
+            43,
             67
           ],
-          "sword_angle_degrees": -145.2441,
+          "sword_angle_degrees": -132.7094,
           "shadow_origin": [
             64,
             120
@@ -1051,12 +1051,12 @@
             88
           ],
           "grip": [
-            57,
+            43,
             77
           ],
           "sword_tip": [
-            12,
-            64
+            5,
+            55
           ],
           "feet": {
             "right": {
@@ -1099,10 +1099,10 @@
             1
           ],
           "sword_pivot": [
-            57,
+            43,
             77
           ],
-          "sword_angle_degrees": -163.8866,
+          "sword_angle_degrees": -149.9314,
           "shadow_origin": [
             64,
             120
@@ -2207,12 +2207,12 @@
             86
           ],
           "grip": [
-            68,
-            69
+            83,
+            68
           ],
           "sword_tip": [
-            113,
-            41
+            120,
+            35
           ],
           "feet": {
             "right": {
@@ -2255,10 +2255,10 @@
             3
           ],
           "sword_pivot": [
-            68,
-            69
+            83,
+            68
           ],
-          "sword_angle_degrees": -31.8908,
+          "sword_angle_degrees": -41.7295,
           "shadow_origin": [
             64,
             120
@@ -2307,11 +2307,11 @@
             "right_leg",
             "left_leg",
             "pants",
+            "right_arm",
+            "grip",
             "tee",
             "left_arm",
-            "head",
-            "right_arm",
-            "grip"
+            "head"
           ],
           "cell": [
             2,
@@ -2370,11 +2370,11 @@
             "right_leg",
             "left_leg",
             "pants",
+            "right_arm",
+            "grip",
             "tee",
             "left_arm",
-            "head",
-            "right_arm",
-            "grip"
+            "head"
           ],
           "cell": [
             3,
@@ -2433,11 +2433,11 @@
             "right_leg",
             "left_leg",
             "pants",
+            "right_arm",
+            "grip",
             "tee",
             "left_arm",
-            "head",
-            "right_arm",
-            "grip"
+            "head"
           ],
           "cell": [
             4,

@@ -139,7 +139,11 @@ def compare_sources(generated):
 
 def expected_pose(scenario, tick):
     if scenario == "walk_death":
-        return "death" if tick >= 4 else "walk" if tick > 0 else "idle"
+        if tick >= 4:
+            return "death"
+        if tick > 0:
+            return "walk"
+        return "idle"
     if scenario == "swing_death" and tick >= 7:
         return "death"
     if 1 <= tick <= 14:
