@@ -282,7 +282,7 @@ func test_player_design_clears_effects_for_travel_and_respawn() -> void:
 class InvalidCandidateView extends MainView:
 	func _player_outfit_entry(outfit: String) -> Dictionary:
 		var entry := super._player_outfit_entry(outfit)
-		entry["candidate_128"] = {"locomotion": false}
+		entry["candidate_128"]["slots"]["tee"].erase("death")
 		return entry
 
 
@@ -290,7 +290,7 @@ func test_invalid_configured_candidate_uses_complete_legacy_appearance() -> void
 	var view: MainView = autofree(InvalidCandidateView.new())
 	view.character_128_candidate = true
 	view.character_state = CharacterState.new()
-	view.character_state.selected_outfit = "wayfarer"
+	view.character_state.selected_outfit = "surveyor"
 	var sprite = autofree(view._build_player_sprite())
 	assert_eq(view.player_sprite_source, "player_design")
 	assert_eq(sprite.outfit_textures.size(), 20)

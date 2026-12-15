@@ -625,3 +625,75 @@ func _assert_workshop_pose(design: Candidate, base: Candidate, wayfarer: Candida
 			if composite.get_pixel(x, y) in leather:
 				leather_pixels += 1
 	assert_gte(leather_pixels, 30, label + " visible leather")
+
+
+func test_surveyor_clothing_covers_all_candidate_poses() -> void:
+	var base: Candidate = autofree(Candidate.new())
+	var design: Candidate = autofree(Candidate.new())
+	var defaults := _manifests()
+	var appearances := CharacterAppearance.load_json(CharacterAppearance.DEFAULT_APPEARANCES_PATH)
+	var manifests: Dictionary = appearances["player_surveyor"]["candidate_128"]
+	assert_true(base.setup_candidate(defaults))
+	assert_true(design.setup_candidate(manifests))
+	if base.data.is_empty() or design.data.is_empty():
+		return
+	assert_eq(design.ground_anchor, Vector2(64, 120))
+	assert_eq(design.scale, Vector2(0.625, 0.625))
+	assert_eq(design.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+	assert_eq(manifests["slots"].size(), Candidate.CLOTHING_SLOTS.size())
+	var poses := 0
+	for group: String in Candidate.GROUPS:
+		assert_eq(manifests[group], defaults[group])
+		var sheets := {}
+		for slot: String in Candidate.CLOTHING_SLOTS:
+			assert_eq(manifests["slots"][slot].size(), Candidate.GROUPS.size())
+			var path: String = manifests["slots"][slot][group]
+			assert_eq(path, ROOT.path_join("surveyor/candidate/%s/%s.png" % [group, slot]))
+			sheets[slot] = _raw_png(path)
+			if sheets[slot] == null:
+				return
+		for direction: String in Candidate.DIRECTIONS:
+			for action: String in Candidate.GROUPS[group]:
+				for index: int in range(Candidate.FRAME_COUNTS[action]):
+					design._draw_pose(action, direction, index)
+					base._draw_pose(action, direction, index)
+					_assert_surveyor_pose(design, base, sheets, "%s %s %d" % [action, direction, index])
+					poses += 1
+	assert_eq(poses, 100)
+	design._draw_pose("attack", "left", 3)
+	var tee: Sprite2D = design.pose_layers["tee"]
+	var texture := tee.texture
+	var bad := manifests.duplicate(true)
+	bad["slots"]["tee"].erase("death")
+	assert_false(design.setup_candidate(bad))
+	bad = manifests.duplicate(true)
+	bad["slots"]["tee"]["death"] = 42
+	assert_false(design.setup_candidate(bad))
+	assert_eq(design.pose_action, "attack")
+	assert_eq(design.current_dir, "left")
+	assert_eq(design.current_frame, 3)
+	assert_eq(tee.texture, texture)
+
+
+func _assert_surveyor_pose(design: Candidate, base: Candidate, sheets: Dictionary, label: String) -> void:
+	for layer: String in design.pose_layers:
+		var sprite: Sprite2D = design.pose_layers[layer]
+		var original: Sprite2D = base.pose_layers[layer]
+		var context := "%s %s" % [label, layer]
+		assert_eq(sprite.visible, original.visible, context)
+		assert_eq(sprite.get_index(), original.get_index(), context)
+		assert_eq(sprite.region_rect, original.region_rect, context)
+		assert_eq(sprite.position, original.position, context)
+		if sheets.has(layer):
+			var authored: Image = sheets[layer].get_region(Rect2i(sprite.region_rect))
+			var imported := _sprite_frame(sprite)
+			imported.convert(Image.FORMAT_RGBA8)
+			assert_true(_same_visible_ink(authored, imported), context)
+			assert_true(_same_clothing_coverage(authored, _sprite_frame(original)), context)
+			assert_false(_same_visible_ink(imported, _sprite_frame(original)), context)
+		else:
+			assert_eq(sprite.texture, original.texture, context)
+	var art := _composite(design, false)
+	var original_art := _composite(base, false)
+	assert_true(_same_clothing_coverage(art, original_art), label + " composite alpha")
+	assert_false(_same_visible_ink(art, original_art), label + " composite ink")
