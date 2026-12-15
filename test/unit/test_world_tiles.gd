@@ -83,6 +83,13 @@ func test_both_base_atlases_use_the_same_opaque_meadow_cells() -> void:
 			continue
 		assert_eq(_opaque_pixel_count(image, coord, source_px), source_px * source_px)
 		distinct[coord] = image.get_region(cell).get_data()
+		var edge_delta := 0.0
+		var base := image.get_pixel(0, 0).get_luminance()
+		for i in range(source_px):
+			for edge: Vector2i in [Vector2i(i, 0), Vector2i(i, source_px - 1),
+					Vector2i(0, i), Vector2i(source_px - 1, i)]:
+				edge_delta = maxf(edge_delta, absf(image.get_pixelv(cell.position + edge).get_luminance() - base))
+		assert_lt(edge_delta, 0.04, "meadow boundaries use a shared value range")
 	assert_eq(distinct.size(), 5)
 	for first: Vector2i in distinct:
 		for second: Vector2i in distinct:
@@ -153,17 +160,34 @@ func test_foliage_art_is_bounded_and_keeps_a_dark_trunk() -> void:
 	if texture == null:
 		return
 	var img := texture.get_image()
-	assert_eq(img.get_size(), Vector2i(64, 32))
-	for cell in range(2):
-		assert_gt(_opaque_pixel_count(img, Vector2i(cell, 0), TILE_PX), 20)
+	const SOURCE_PX := 64
+	assert_eq(texture.resource_path, "res://assets/tiles/foliage.png")
+	assert_eq(img.get_size(), Vector2i(192, 64))
+	var legacy := _atlas_image()
+	var legacy_cells := [Vector2i(6, 1), Vector2i(0, 2), Vector2i(7, 1)]
+	for cell in range(3):
+		assert_gt(_opaque_pixel_count(img, Vector2i(cell, 0), SOURCE_PX), 80)
+		var left := cell * SOURCE_PX
+		for y in range(SOURCE_PX):
+			assert_eq(img.get_pixel(left, y).a, 0.0)
+			assert_eq(img.get_pixel(left + SOURCE_PX - 1, y).a, 0.0)
+		for x in range(SOURCE_PX):
+			assert_eq(img.get_pixel(left + x, 0).a, 0.0)
+			assert_eq(img.get_pixel(left + x, SOURCE_PX - 1).a, 0.0)
+		var legacy_origin: Vector2i = legacy_cells[cell] * TILE_PX
 		for y in range(TILE_PX):
-			assert_eq(img.get_pixel(cell * TILE_PX, y).a, 0.0)
-			assert_eq(img.get_pixel(cell * TILE_PX + 31, y).a, 0.0)
-		for x in range(TILE_PX):
-			assert_eq(img.get_pixel(cell * TILE_PX + x, 0).a, 0.0)
-			assert_eq(img.get_pixel(cell * TILE_PX + x, 31).a, 0.0)
-	assert_lt(img.get_pixel(14, 25).get_luminance(), img.get_pixel(14, 10).get_luminance())
-	assert_eq(img.get_pixel(48, 10).a, 0.0)
+			for x in range(TILE_PX):
+				var native := img.get_pixel(left + x * 2 + 1, y * 2 + 1)
+				var sampled := legacy.get_pixelv(legacy_origin + Vector2i(x, y))
+				if native.a != sampled.a or (native.a > 0.0 and native != sampled):
+					fail_test("Native and legacy foliage differ at cell %d pixel %s" % [cell, Vector2i(x, y)])
+					return
+	var trunk := img.get_pixel(29, 51)
+	var canopy := img.get_pixel(29, 21)
+	assert_eq(trunk.a, 1.0)
+	assert_eq(canopy.a, 1.0)
+	assert_lt(trunk.get_luminance(), canopy.get_luminance())
+	assert_eq(img.get_pixel(97, 21).a, 0.0)
 
 
 func test_house_parts_are_defined() -> void:

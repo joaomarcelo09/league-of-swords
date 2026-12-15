@@ -176,7 +176,6 @@ WALL_MORTAR = rgba(40, 40, 48)
 WALL_BRICK = rgba(96, 96, 108)
 FLOOR_GROUT = rgba(84, 84, 92)
 FLOOR_SLAB = rgba(126, 126, 134)
-GRASS_BASE = rgba(72, 136, 58)
 COBBLE_GROUT = rgba(104, 94, 80)
 DIRT_BASE = rgba(138, 106, 72)
 
@@ -286,72 +285,61 @@ def draw_floor_stained(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None
     cv.set(ox + 27, oy + 15, rgba(70, 78, 70))
 
 
+MEADOW_PX = 64
+MEADOW_BASE = rgba(112, 159, 77)
+MEADOW_SHADE = rgba(104, 151, 74)
+MEADOW_LIGHT = rgba(121, 166, 81)
+MEADOW_TIPS = rgba(130, 173, 85)
+MEADOW_FLOWERS = (
+    (rgba(191, 135, 71), rgba(247, 206, 106), rgba(255, 232, 151)),
+    (rgba(176, 109, 111), rgba(231, 155, 158), rgba(250, 194, 183)),
+)
+
+
 def _grass_field(
-    cv: Canvas,
-    ox: int,
-    oy: int,
-    rng: random.Random,
-    base: Color,
-    blades: int,
-    flowers: int = 0,
+    cv: Canvas, ox: int, oy: int, rng: random.Random, variant: int,
 ) -> None:
-    cv.rect(ox, oy, TILE_PX, TILE_PX, base)
-    for _ in range(90):
-        cv.set(
-            ox + rng.randrange(TILE_PX),
-            oy + rng.randrange(TILE_PX),
-            shade(base, rng.randint(-14, 14)),
-        )
-    for _ in range(5):
-        cv.ellipse(
-            ox + 4 + rng.randrange(24),
-            oy + 4 + rng.randrange(24),
-            rng.randint(2, 4),
-            rng.randint(1, 2),
-            shade(base, -12),
-        )
-    for _ in range(blades):
-        x = ox + 2 + rng.randrange(28)
-        y = oy + 6 + rng.randrange(24)
-        length = rng.randint(2, 4)
-        lean = rng.choice([-1, 0, 0, 1])
-        blade = shade(base, rng.choice([-28, -20, 16, 24, 32]))
-        cv.line(x, y, x + lean, y - length, blade)
-        cv.set(x + lean, y - length, shade(base, 42))
-    for _ in range(flowers):
-        fx = ox + 4 + rng.randrange(24)
-        fy = oy + 5 + rng.randrange(22)
-        cv.line(fx, fy + 3, fx, fy, rgba(42, 94, 42))
-        petal = rng.choice(
-            [rgba(242, 238, 228), rgba(246, 222, 96), rgba(226, 150, 196)]
-        )
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            cv.set(fx + dx, fy + dy, petal)
-        cv.set(fx, fy, rgba(232, 170, 52))
+    cv.rect(ox, oy, MEADOW_PX, MEADOW_PX, MEADOW_BASE)
+    for _ in range(150):
+        x, y = rng.randrange(MEADOW_PX), rng.randrange(MEADOW_PX)
+        cv.set(ox + x, oy + y, shade(MEADOW_BASE, rng.choice((-4, -3, 3, 4))))
+    for _ in range(14 + variant % 3 * 3):
+        x, y = ox + rng.randrange(5, 59), oy + rng.randrange(8, 61)
+        lean = rng.choice((-1, 1))
+        length = rng.randrange(3, 7)
+        cv.line(x - 3, y, x + 3, y, MEADOW_SHADE)
+        cv.line(x, y, x + lean * 2, y - length, MEADOW_LIGHT, 2)
+        cv.line(x - lean, y - 1, x - lean * 3, y - length + 2, MEADOW_LIGHT)
+        cv.set(x + lean * 2, y - length, MEADOW_TIPS)
+    if variant < 3:
+        return
+    x, y = rng.randrange(17, 42), rng.randrange(24, 47)
+    for dx, dy, stem in ((-7, 2, 5), (-2, -5, 7), (4, -2, 4), (7, 4, 5)):
+        _meadow_flower(cv, ox + x + dx, oy + y + dy, stem, variant - 3)
 
 
-def draw_grass(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    _grass_field(cv, ox, oy, rng, GRASS_BASE, 42)
+def _meadow_flower(cv: Canvas, x: int, y: int, stem: int, palette: int) -> None:
+    shade_petal, petal, light = MEADOW_FLOWERS[palette]
+    cv.line(x + 1, y + stem, x, y, rgba(72, 122, 65))
+    cv.line(x + 1, y + stem - 1, x + 4, y + stem - 3, MEADOW_TIPS)
+    cv.rect(x - 2, y - 1, 4, 3, shade_petal)
+    cv.rect(x - 1, y - 2, 3, 3, petal)
+    cv.rect(x - 1, y + 1, 2, 2, petal)
+    cv.set(x, y, light)
+    cv.set(x - 2, y - 1, light)
 
 
-def draw_grass_dark(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    base = rgba(54, 110, 48)
-    _grass_field(cv, ox, oy, rng, base, 52)
-    for _ in range(3):
-        px = ox + 4 + rng.randrange(24)
-        py = oy + 4 + rng.randrange(24)
-        cv.ellipse(px, py, 2, 1, rgba(112, 110, 104))
-        cv.set(px - 1, py - 1, rgba(148, 146, 138))
-    for _ in range(4):
-        cv.set(
-            ox + rng.randrange(TILE_PX),
-            oy + rng.randrange(TILE_PX),
-            rgba(96, 76, 48),
-        )
+def _legacy_cell(cv: Canvas, ox: int, oy: int, art: Canvas) -> None:
+    for y in range(TILE_PX):
+        for x in range(TILE_PX):
+            index = ((y * 2 + 1) * art.width + x * 2 + 1) * 4
+            cv.set(ox + x, oy + y, tuple(art.data[index:index + 4]))
 
 
-def draw_grass_flowers(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    _grass_field(cv, ox, oy, rng, GRASS_BASE, 38, flowers=7)
+def draw_legacy_grass(cv: Canvas, ox: int, oy: int, rng: random.Random, variant: int) -> None:
+    art = Canvas(MEADOW_PX, MEADOW_PX)
+    _grass_field(art, 0, 0, rng, variant)
+    _legacy_cell(cv, ox, oy, art)
 
 
 def draw_fallback(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
@@ -495,23 +483,6 @@ def draw_dirt_path(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
 # ---------------------------------------------------------------------------
 # Decor (transparent background; drawn on the ZoneView decor layer)
 # ---------------------------------------------------------------------------
-
-
-def draw_decor_grass_tuft(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    dark = rgba(44, 104, 44)
-    mid = rgba(70, 142, 62)
-    light = rgba(108, 178, 80)
-    for base_x, base_y in ((11, 30), (21, 29)):
-        for i in range(-4, 5):
-            start_x = ox + base_x + i
-            end_x = ox + base_x + i * 2
-            end_y = oy + base_y - 8 - (4 - abs(i)) * 2
-            cv.line(start_x, oy + base_y, end_x, end_y, dark if i % 2 else mid)
-            cv.set(end_x, end_y, light)
-            cv.set(end_x, end_y + 2, mid)
-    for i in range(5):
-        cv.set(ox + 14 + i, oy + 23 - i, mid)
-        cv.set(ox + 16 - i, oy + 25 - i, dark)
 
 
 def draw_decor_house(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
@@ -1062,77 +1033,82 @@ def draw_decor_rubble(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
         cv.set(ox + px, oy + py, rgba(138, 132, 122, 180))
 
 
-def draw_decor_tree(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    """Round canopy with a shaded trunk; reads as a tree from the top-down camera."""
-    trunk = rgba(96, 64, 38)
-    trunk_light = rgba(132, 92, 54)
-    trunk_dark = rgba(68, 44, 26)
-    leaf_dark = rgba(30, 76, 42)
-    leaf_mid = rgba(44, 104, 48)
-    leaf = rgba(58, 128, 58)
-    leaf_light = rgba(82, 156, 68)
-    leaf_hi = rgba(112, 182, 84)
-
-    cv.ellipse(ox + 17, oy + 25, 11, 4, rgba(28, 52, 30, 90), blended=True)
-    # Trunk and roots
-    cv.rect(ox + 14, oy + 17, 5, 12, trunk)
-    cv.rect(ox + 14, oy + 17, 1, 12, trunk_light)
-    cv.rect(ox + 18, oy + 17, 1, 12, trunk_dark)
-    cv.set(ox + 13, oy + 28, trunk_dark)
-    cv.set(ox + 19, oy + 28, trunk_dark)
-    cv.set(ox + 12, oy + 29, trunk)
-    cv.set(ox + 20, oy + 29, trunk)
-    # Canopy layers with leaf clumps breaking the silhouette
-    cv.circle(ox + 16, oy + 13, 12, leaf_dark)
-    for ang in range(0, 360, 60):
-        rad = math.radians(ang)
-        cv.circle(
-            ox + 16 + int(round(math.cos(rad) * 9)),
-            oy + 13 + int(round(math.sin(rad) * 9)),
-            3,
-            leaf_dark,
+def _facet(cv: Canvas, ox: int, oy: int, points: tuple, color: Color) -> None:
+    edges = tuple(zip(points, points[1:] + points[:1]))
+    for y in range(min(p[1] for p in points), max(p[1] for p in points)):
+        crossings = sorted(
+            x1 + (y - y1) * (x2 - x1) // (y2 - y1)
+            for ((x1, y1), (x2, y2)) in edges
+            if min(y1, y2) <= y < max(y1, y2)
         )
-    cv.circle(ox + 16, oy + 13, 10, leaf_mid)
-    cv.circle(ox + 15, oy + 12, 8, leaf)
-    cv.circle(ox + 13, oy + 10, 5, leaf_light)
-    for _ in range(14):
-        ang = rng.uniform(0, math.tau)
-        radius = rng.uniform(2, 9)
-        px = ox + 16 + int(round(math.cos(ang) * radius))
-        py = oy + 13 + int(round(math.sin(ang) * radius))
-        cv.set(px, py, rng.choice([leaf_light, leaf_hi, leaf_mid]))
-    for _ in range(6):
-        ang = rng.uniform(0, math.tau)
-        radius = rng.uniform(10, 12)
-        px = ox + 16 + int(round(math.cos(ang) * radius))
-        py = oy + 13 + int(round(math.sin(ang) * radius))
-        cv.set(px, py, leaf_dark)
-    cv.set(ox + 11, oy + 8, leaf_hi)
-    cv.set(ox + 12, oy + 7, leaf_hi)
-    cv.set(ox + 10, oy + 10, leaf_hi)
+        for left, right in zip(crossings[::2], crossings[1::2]):
+            cv.rect(ox + left, oy + y, right - left + 1, 1, color)
+
+
+def draw_decor_tree(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
+    outline = rgba(42, 80, 49)
+    deep = rgba(55, 102, 55)
+    leaf = rgba(70, 126, 62)
+    light = rgba(94, 149, 69)
+    tips = rgba(126, 169, 78)
+    cv.ellipse(ox + 35, oy + 55, 22, 5, rgba(39, 65, 44, 84))
+    _facet(cv, ox, oy, ((25, 36), (39, 35), (38, 51), (44, 56), (35, 59),
+                         (31, 56), (22, 58), (20, 55), (26, 49)), rgba(76, 56, 43))
+    _facet(cv, ox, oy, ((29, 38), (35, 39), (32, 52), (27, 56), (24, 56), (28, 50)),
+           rgba(143, 101, 62))
+    _facet(cv, ox, oy, ((10, 17), (16, 9), (24, 8), (30, 4), (40, 5), (45, 10),
+                         (52, 11), (56, 19), (55, 24), (59, 31), (57, 38),
+                         (51, 43), (44, 43), (39, 48), (31, 46), (24, 48),
+                         (19, 43), (12, 42), (6, 36), (5, 28), (9, 24)), outline)
+    for x, y, rx, ry in ((19, 29, 12, 11), (26, 17, 13, 10), (39, 16, 12, 9),
+                         (46, 27, 10, 12), (33, 33, 13, 11)):
+        cv.ellipse(ox + x, oy + y, rx, ry, deep)
+        cv.ellipse(ox + x - 2, oy + y - 3, rx - 2, ry - 2, leaf)
+    for x, y in ((14, 25), (18, 17), (25, 12), (33, 10), (39, 14), (28, 22),
+                 (22, 29), (36, 26), (46, 22), (41, 33), (28, 36), (13, 34)):
+        _facet(cv, ox + x, oy + y, ((-4, 0), (-1, -3), (3, -3), (6, 0),
+                                     (2, 1), (-1, 3), (-5, 2)), light)
+        if rng.randrange(4) != 0:
+            cv.rect(ox + x - 1, oy + y - 2, rng.randrange(2, 5), 2, tips)
+
+
+def draw_decor_grass_tuft(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
+    cv.ellipse(ox + 32, oy + 51, 21, 5, rgba(53, 95, 49, 96))
+    for root, y, tip, top in ((22, 51, 10, 38), (23, 51, 17, 29), (27, 52, 25, 27),
+                              (33, 53, 36, 22), (37, 52, 46, 30), (40, 52, 55, 38),
+                              (33, 54, 27, 36), (36, 53, 44, 37), (28, 54, 14, 44)):
+        _facet(cv, ox, oy, ((root - 3, y), (root - 5, y - 6), (tip, top),
+                            (tip + 4, top + 3), (root + 3, y - 5), (root + 2, y + 1)),
+               rgba(64, 114, 58))
+        cv.line(ox + tip, oy + top, ox + root, oy + y - 5,
+                rng.choice((MEADOW_LIGHT, MEADOW_TIPS, rgba(147, 181, 83))), 2)
 
 
 def draw_decor_rock(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    """Mossy boulder with a lit top-left facet and a small companion stone."""
-    cv.ellipse(ox + 16, oy + 27, 11, 3, rgba(52, 50, 46, 90), blended=True)
-    cv.circle(ox + 15, oy + 19, 12, rgba(58, 58, 64))
-    cv.circle(ox + 15, oy + 19, 11, rgba(112, 110, 106))
-    cv.circle(ox + 13, oy + 17, 8, rgba(134, 132, 126))
-    cv.circle(ox + 10, oy + 14, 4, rgba(156, 154, 146))
-    for _ in range(10):
-        cv.set(
-            ox + 7 + rng.randrange(16),
-            oy + 10 + rng.randrange(16),
-            shade(rgba(120, 118, 112), rng.randint(-18, 20)),
-        )
-    cv.line(ox + 19, oy + 12, ox + 17, oy + 20, rgba(78, 76, 74))
-    cv.line(ox + 17, oy + 20, ox + 20, oy + 25, rgba(78, 76, 74))
-    cv.circle(ox + 20, oy + 12, 2, rgba(66, 108, 54))
-    cv.set(ox + 21, oy + 11, rgba(88, 134, 62))
-    # Companion stone
-    cv.circle(ox + 26, oy + 25, 3, rgba(70, 68, 64))
-    cv.circle(ox + 26, oy + 25, 2, rgba(126, 122, 116))
-    cv.set(ox + 25, oy + 24, rgba(156, 152, 144))
+    cv.ellipse(ox + 34, oy + 52, 24, 6, rgba(45, 61, 52, 92))
+    _facet(cv, ox, oy, ((7, 38), (12, 22), (24, 13), (38, 12), (50, 21), (54, 34),
+                         (51, 48), (40, 55), (22, 54), (10, 49)), rgba(70, 82, 76))
+    _facet(cv, ox, oy, ((9, 38), (19, 35), (33, 37), (47, 33), (50, 43), (38, 51),
+                         (20, 49), (12, 46)), rgba(112, 120, 104))
+    _facet(cv, ox, oy, ((12, 26), (24, 15), (36, 14), (48, 22), (46, 31), (33, 37),
+                         (18, 34), (10, 37)), rgba(165, 166, 139))
+    _facet(cv, ox, oy, ((15, 26), (25, 17), (36, 16), (40, 19), (31, 20), (24, 25),
+                         (20, 30), (13, 32)), rgba(192, 188, 154))
+    _facet(cv, ox, oy, ((44, 45), (48, 40), (55, 41), (59, 47), (58, 52), (51, 55),
+                         (46, 53)), rgba(95, 107, 95))
+    _facet(cv, ox, oy, ((45, 46), (49, 41), (54, 42), (56, 45), (50, 49)),
+           rgba(162, 164, 136))
+    for x, y in ((15, 35), (19, 36), (35, 17), (40, 20), (43, 22)):
+        cv.rect(ox + x, oy + y, rng.randrange(3, 6), 2, rgba(107, 136, 77))
+        cv.rect(ox + x, oy + y - 1, 3, 1, rgba(137, 158, 89))
+    cv.line(ox + 31, oy + 37, ox + 34, oy + 43, rgba(86, 96, 85))
+    cv.line(ox + 34, oy + 43, ox + 39, oy + 45, rgba(86, 96, 85))
+
+
+def draw_legacy_prop(cv: Canvas, ox: int, oy: int, rng: random.Random, drawer) -> None:
+    art = Canvas(MEADOW_PX, MEADOW_PX)
+    drawer(art, 0, 0, rng)
+    _legacy_cell(cv, ox, oy, art)
 
 
 def draw_decor_tower(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
@@ -1196,21 +1172,21 @@ def draw_gate_post(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
 TILE_DRAWERS = {
     (0, 0): draw_wall,
     (1, 0): draw_floor,
-    (2, 0): draw_grass,
+    (2, 0): partial(draw_legacy_grass, variant=0),
     (3, 0): draw_fallback,
     (4, 0): draw_wall_cracked,
     (5, 0): draw_wall_mossy,
     (6, 0): draw_floor_cracked,
     (7, 0): draw_floor_stained,
-    (0, 1): draw_grass_dark,
-    (1, 1): draw_grass_flowers,
+    (0, 1): partial(draw_legacy_grass, variant=2),
+    (1, 1): partial(draw_legacy_grass, variant=3),
     (2, 1): draw_town_cobble,
     (3, 1): draw_town_cobble_b,
     (4, 1): draw_town_cobble_c,
     (5, 1): draw_dirt_path,
-    (6, 1): draw_decor_tree,
-    (7, 1): draw_decor_rock,
-    (0, 2): draw_decor_grass_tuft,
+    (6, 1): partial(draw_legacy_prop, drawer=draw_decor_tree),
+    (7, 1): partial(draw_legacy_prop, drawer=draw_decor_rock),
+    (0, 2): partial(draw_legacy_prop, drawer=draw_decor_grass_tuft),
     (1, 2): draw_decor_house,
     (2, 2): draw_decor_fountain,
     (3, 2): draw_decor_torch,
@@ -1255,16 +1231,59 @@ TILE_DRAWERS = {
 }
 
 
-def generate(out_path: str, seed: int = DEFAULT_SEED) -> None:
+def generate(out_path: str, seed: int = DEFAULT_SEED, floor1_base: str | None = None) -> None:
     canvas = Canvas(ATLAS_COLS * TILE_PX, ATLAS_ROWS * TILE_PX)
     for (col, row), drawer in TILE_DRAWERS.items():
         ox, oy = col * TILE_PX, row * TILE_PX
         canvas.clip = (ox, oy, ox + TILE_PX, oy + TILE_PX)
         rng = random.Random(seed + row * ATLAS_COLS + col)
         drawer(canvas, ox, oy, rng)
+    if floor1_base:
+        preserve_floor1_dungeon(canvas, floor1_base)
     canvas.clip = (0, 0, canvas.width, canvas.height)
     write_png(out_path, canvas.width, canvas.height, canvas.data)
     print(f"Generated {os.path.abspath(out_path)} ({canvas.width}x{canvas.height})")
+
+
+def preserve_floor1_dungeon(canvas: Canvas, path: str) -> None:
+    with open(path, "rb") as source:
+        png = source.read()
+    header = struct.pack(">IIBBBBB", canvas.width, canvas.height, 8, 6, 0, 0, 0)
+    if png[:29] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR" + header:
+        raise ValueError("Expected the original 256x224 RGBA Floor 1 atlas")
+    compressed = bytearray()
+    offset = 8
+    while offset < len(png):
+        size, kind = struct.unpack_from(">I4s", png, offset)
+        if kind == b"IDAT":
+            compressed.extend(png[offset + 8:offset + 8 + size])
+        offset += size + 12
+    pixels = zlib.decompress(compressed)
+    stride = canvas.width * 4 + 1
+    if len(pixels) != stride * canvas.height or any(pixels[::stride]):
+        raise ValueError("Expected unfiltered scanlines in the Floor 1 atlas")
+    for y in range(TILE_PX):
+        for col in (0, 1, 4, 5, 6, 7):
+            start = col * TILE_PX * 4
+            target = y * (stride - 1) + start
+            source = y * stride + 1 + start
+            canvas.data[target:target + TILE_PX * 4] = pixels[source:source + TILE_PX * 4]
+
+
+def generate_meadow(tiles_dir: str, seed: int) -> None:
+    ground = Canvas(MEADOW_PX * 5, MEADOW_PX)
+    for variant, salt in enumerate((2, 1, 8, 9, 4)):
+        _grass_field(ground, variant * MEADOW_PX, 0, random.Random(seed + salt), variant)
+    write_png(os.path.join(tiles_dir, "meadow.png"), ground.width, ground.height, ground.data)
+
+    props = Canvas(MEADOW_PX * 3, MEADOW_PX)
+    for index, (cell, drawer) in enumerate(NATURAL_PROPS.items()):
+        col, row = cell
+        drawer(props, index * MEADOW_PX, 0, random.Random(seed + row * ATLAS_COLS + col))
+    write_png(os.path.join(tiles_dir, "foliage.png"), props.width, props.height, props.data)
+
+
+NATURAL_PROPS = {(6, 1): draw_decor_tree, (0, 2): draw_decor_grass_tuft, (7, 1): draw_decor_rock}
 
 
 def main() -> None:
@@ -1282,8 +1301,12 @@ def main() -> None:
         default=DEFAULT_SEED,
         help=f"Seed for the deterministic tile noise (default: {DEFAULT_SEED}).",
     )
+    parser.add_argument("--meadow-dir", help="Also write the native meadow and foliage atlases.")
+    parser.add_argument("--floor1-base", help="Preserve the dungeon cells from this Floor 1 PNG.")
     args = parser.parse_args()
-    generate(args.out, args.seed)
+    generate(args.out, args.seed, args.floor1_base)
+    if args.meadow_dir:
+        generate_meadow(args.meadow_dir, args.seed)
 
 
 if __name__ == "__main__":

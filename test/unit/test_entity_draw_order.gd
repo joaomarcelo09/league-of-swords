@@ -131,10 +131,11 @@ func test_foliage_keeps_placement_walkability_and_actor_draw_order() -> void:
 			"t": {"type": "grass", "walkable": false, "decor": "tree"},
 			",": {"type": "grass", "walkable": true, "decor": "grass_tuft"},
 			".": {"type": "grass", "walkable": true},
+			"r": {"type": "grass", "walkable": false, "decor": "rock"},
 		},
 		"entry": [1, 0],
 	}
-	var zone := Zone.load_from_strings("t,.", data)
+	var zone := Zone.load_from_strings("t,.r", data)
 	assert_true(zone.is_valid())
 	var scene := Node2D.new()
 	add_child_autofree(scene)
@@ -145,12 +146,28 @@ func test_foliage_keeps_placement_walkability_and_actor_draw_order() -> void:
 	actors.y_sort_enabled = true
 	scene.add_child(actors)
 	assert_eq(view.decor_layer.get_parent(), view)
+	var foliage := view.get_node("DecorLayer/Foliage") as TileMapLayer
+	assert_eq(foliage.get_parent(), view.decor_layer)
 	assert_lt(view.get_index(), actors.get_index())
-	assert_eq(view.decor_layer.get_cell_source_id(Vector2i(0, 0)), ZoneView.FOLIAGE_SOURCE_ID)
-	assert_eq(view.decor_layer.get_cell_atlas_coords(Vector2i(0, 0)), Vector2i(0, 0))
-	assert_eq(view.decor_layer.get_cell_source_id(Vector2i(1, 0)), ZoneView.FOLIAGE_SOURCE_ID)
-	assert_eq(view.decor_layer.get_cell_atlas_coords(Vector2i(1, 0)), Vector2i(1, 0))
-	assert_eq(view.decor_layer.get_cell_source_id(Vector2i(2, 0)), -1)
+	assert_eq(foliage.get_cell_source_id(Vector2i(0, 0)), ZoneView.FOLIAGE_SOURCE_ID)
+	assert_eq(foliage.get_cell_atlas_coords(Vector2i(0, 0)), Vector2i(0, 0))
+	assert_eq(foliage.get_cell_source_id(Vector2i(1, 0)), ZoneView.FOLIAGE_SOURCE_ID)
+	assert_eq(foliage.get_cell_atlas_coords(Vector2i(1, 0)), Vector2i(1, 0))
+	assert_eq(foliage.get_cell_source_id(Vector2i(2, 0)), -1)
 	assert_false(zone.is_walkable(Vector2i(0, 0)))
 	assert_true(zone.is_walkable(Vector2i(1, 0)))
 	assert_true(zone.is_walkable(Vector2i(2, 0)))
+	assert_eq(foliage.get_cell_source_id(Vector2i(3, 0)), ZoneView.FOLIAGE_SOURCE_ID)
+	assert_eq(foliage.get_cell_atlas_coords(Vector2i(3, 0)), Vector2i(2, 0))
+	assert_false(zone.is_walkable(Vector2i(3, 0)))
+	var legacy := ZoneView.new()
+	scene.add_child(legacy)
+	legacy.tileset_path = "user://legacy_foliage_tileset.json"
+	legacy.tileset = TilesetData.make_default()
+	legacy.tileset.decor = view.tileset.decor.duplicate()
+	legacy.build(zone)
+	var atlas := legacy.tile_set.get_source(ZoneView.ATLAS_SOURCE_ID) as TileSetAtlasSource
+	assert_eq(atlas.texture.resource_path, TilesetData.DEFAULT_ATLAS)
+	for cell: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(3, 0)]:
+		assert_eq(legacy.decor_layer.get_cell_source_id(cell), ZoneView.ATLAS_SOURCE_ID)
+		assert_eq(legacy.decor_layer.get_cell_atlas_coords(cell), view.tileset.decor_coords(zone.decor_at(cell)))
