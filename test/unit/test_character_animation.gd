@@ -820,3 +820,31 @@ func test_cinder_bat_preserves_pose_rates_and_windup_duration() -> void:
 	assert_eq(sprite.current_frame, 5)
 	sprite.advance(0.002)
 	assert_false(sprite.is_playing)
+
+
+func test_legacy_animated_fallback_advances_visible_layers_together() -> void:
+	var sprite: LayeredSprite = autofree(LayeredSprite.new(LAYOUT_PATH))
+	var idle: Dictionary = sprite.layout["animations"]["idle"]
+	idle["fallback"].erase("frame")
+	var entry := CharacterAppearance.get_appearance(CharacterAppearance.load_json("res://data/appearances.json"), "player_default")
+	var textures: Dictionary = {}
+	for layer: String in entry["layers"]:
+		var imported: Texture2D = load(entry["layers"][layer])
+		assert_not_null(imported, layer)
+		if imported == null:
+			return
+		var art := imported.get_image()
+		var short_sheet := art.get_region(Rect2i(0, 0, art.get_width(), 21 * 64))
+		textures[layer] = ImageTexture.create_from_image(CharacterAppearance.extend_stacked(short_sheet, sprite.layout))
+	sprite.set_layer_textures(textures)
+	sprite.play("idle", "down")
+	sprite.advance(0.51)
+	assert_eq(sprite.current_frame, 1)
+	for layer: String in textures:
+		var layer_sprite := sprite.get_layer_sprite(layer)
+		var art: Image = textures[layer].get_image()
+		var frame := art.get_region(Rect2i(layer_sprite.region_rect))
+		var source := art.get_region(Rect2i(LayeredSprite.region_for(sprite.layout, "walk", "down", 1)))
+		assert_false(frame.is_invisible(), layer)
+		assert_eq(frame.get_data(), source.get_data(), layer)
+		assert_eq(layer_sprite.offset, Vector2(0, -30), layer)

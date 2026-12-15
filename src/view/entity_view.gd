@@ -35,6 +35,9 @@ var hp_ratio: float = 1.0
 var enemy_size: float = DEFAULT_ENEMY_SIZE
 var enemy_color: Color = DEFAULT_ENEMY_COLOR
 var enemy_outline_color: Color = DEFAULT_ENEMY_OUTLINE_COLOR
+var _marker_texture: Texture2D = null
+var _fallback_shadow: Polygon2D = null
+var _sprite_texture_filter := CanvasItem.TEXTURE_FILTER_PARENT_NODE
 var hp_bar_width: float = DEFAULT_HP_BAR_WIDTH
 var hp_bar_height: float = DEFAULT_HP_BAR_HEIGHT
 var hp_bar_y_offset: float = DEFAULT_HP_BAR_Y_OFFSET
@@ -88,13 +91,37 @@ func setup(p_entity: Entity, p_zone_view: ZoneView, p_registry: DataRegistry) ->
 	zone_view = p_zone_view
 	registry = p_registry
 
+	hp_bar_y_offset = DEFAULT_HP_BAR_Y_OFFSET
 	_load_balance_config()
 	_build_sprite()
+	_update_fallback_marker()
+	var flash_target: CanvasItem = sprite if sprite != null else self
 	if flash == null:
-		flash = HitFlash.attach(self, sprite if sprite != null else self, registry)
+		flash = HitFlash.attach(self, flash_target, registry)
 		flash.duration_s = maxf(HitFlash.balance_number(registry, "enemy_flash_duration_s"), 0.0)
 		flash.tint = HitFlash.balance_color(registry, "enemy_flash_tint", Color.WHITE)
+	else:
+		flash.retarget(flash_target)
+	queue_redraw()
 	sync(1.0)
+
+
+func _update_fallback_marker() -> void:
+	if sprite == null:
+		_marker_texture = _build_enemy_marker()
+		if _fallback_shadow == null:
+			_sprite_texture_filter = texture_filter
+			texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			_fallback_shadow = ground_shadow()
+			_fallback_shadow.show_behind_parent = true
+			add_child(_fallback_shadow)
+		return
+	_marker_texture = null
+	if _fallback_shadow != null:
+		remove_child(_fallback_shadow)
+		_fallback_shadow.queue_free()
+		_fallback_shadow = null
+		texture_filter = _sprite_texture_filter
 
 
 func _load_balance_config() -> void:
@@ -295,6 +322,16 @@ func notify_hurt(p_tick: int, p_tick_length: float) -> void:
 ## data/appearances.json). Leaves sprite null (hexagon fallback) when the type has no
 ## appearance or no art can be loaded.
 func _build_sprite() -> void:
+	if sprite != null:
+		remove_child(sprite)
+		sprite.queue_free()
+		sprite = null
+	sprite_source = CharacterAppearance.SOURCE_NONE
+	view_scale = DEFAULT_VIEW_SCALE
+	phase2 = {}
+	weapon_layer = DEFAULT_WEAPON_LAYER
+	_weapon_layer_textures = {}
+	_guardian_windup_ticks = 0
 	if entity == null or registry == null:
 		return
 	var type_id := entity.enemy_type_id if not entity.enemy_type_id.is_empty() else entity.kind
@@ -316,13 +353,12 @@ func _build_sprite() -> void:
 		return
 	var built := CharacterAppearance.build_textures(appearance, new_sprite.layout)
 	var textures: Dictionary = built.get("layers", {})
-	if textures.is_empty():
+	if not textures.has("body"):
 		new_sprite.free()
 		return
 	var phase2_block: Variant = enemy_entry.get("phase2", {})
 	phase2 = phase2_block as Dictionary if phase2_block is Dictionary else {}
 	_weapon_layer_textures = textures
-	weapon_layer = DEFAULT_WEAPON_LAYER
 	sprite_source = str(built.get("source", CharacterAppearance.SOURCE_NONE))
 	new_sprite.name = "EnemySprite"
 	# Drawn behind this node's own _draw so the HP bar stays on top of the sprite.
@@ -377,37 +413,64 @@ func _resolve_max_hp() -> float:
 
 
 func _draw() -> void:
-	if sprite != null:
-		# Sprite enemies: only the HP bar, hidden once dead (death animation plays).
-		if is_hp_bar_visible():
-			_draw_hp_bar()
-		return
+	if sprite == null and _marker_texture != null:
+		var marker_size := (_marker_texture.get_size() * (enemy_size / DEFAULT_ENEMY_SIZE)).round()
+		draw_texture_rect(_marker_texture, Rect2(Vector2(-floorf(marker_size.x * 0.5), -marker_size.y), marker_size), false)
+	if is_hp_bar_visible():
+		_draw_hp_bar()
 
-	# 1. Distinct enemy placeholder shape (hexagon)
-	var hex_points := PackedVector2Array()
-	var outline_points := PackedVector2Array()
-	var sides := 6
-	for i in range(sides):
-		var angle := i * (TAU / float(sides)) - PI / 6.0
-		var dir := Vector2(cos(angle), sin(angle))
-		hex_points.append(dir * enemy_size)
-		outline_points.append(dir * (enemy_size + 2.0))
-	outline_points.append(outline_points[0])
 
-	draw_polyline(outline_points, enemy_outline_color, 2.5)
-	draw_colored_polygon(hex_points, enemy_color)
+func _build_enemy_marker() -> Texture2D:
+	return marker_texture(PackedStringArray([
+		"...##..............##...",
+		"..#HH##..........##HH#..",
+		".#HHRRR##########RRRHH#.",
+		".#HRRRRRRRRRRRRRRRRRRH#.",
+		"#HRRRRRRRRRRRRRRRRRRRRH#",
+		"#HRR###RRRRRRRRRR###RRH#",
+		"#RRR#GG###RRRR###GG#RRR#",
+		"#RRRD##GG######GG##DRRR#",
+		".#RRDD##########DDRRRR#.",
+		"..#RDDDDRRDDRRDDDDDRR#..",
+		"...##DDDDDRRRRDDDDD##...",
+		".....###DDDDDDDD###.....",
+		".........######.........",
+	]), {
+		"#": enemy_outline_color, "R": enemy_color, "D": enemy_color.darkened(0.35),
+		"H": enemy_color.lightened(0.3), "G": Color("#ffd890"),
+	})
 
-	# Enemy hostile center mark
-	var center_pts := PackedVector2Array([
-		Vector2(0, -enemy_size * 0.4),
-		Vector2(enemy_size * 0.35, 0),
-		Vector2(0, enemy_size * 0.4),
-		Vector2(-enemy_size * 0.35, 0)
+
+static func marker_texture(rows: PackedStringArray, palette: Dictionary) -> Texture2D:
+	var image := Image.create_empty(rows[0].length(), rows.size(), false, Image.FORMAT_RGBA8)
+	for y in range(rows.size()):
+		var row := rows[y]
+		for x in range(row.length()):
+			if palette.has(row[x]):
+				image.set_pixel(x, y, palette[row[x]])
+	return ImageTexture.create_from_image(image)
+
+
+static func ground_shadow() -> Polygon2D:
+	var shadow := Polygon2D.new()
+	shadow.name = "Shadow"
+	shadow.color = Color("#15232b40")
+	shadow.polygon = PackedVector2Array([
+		Vector2(-7, -3), Vector2(7, -3), Vector2(7, -2), Vector2(11, -2),
+		Vector2(11, -1), Vector2(13, -1), Vector2(13, 2), Vector2(10, 2),
+		Vector2(10, 3), Vector2(6, 3), Vector2(6, 4), Vector2(-7, 4),
+		Vector2(-7, 3), Vector2(-11, 3), Vector2(-11, 2), Vector2(-13, 2),
+		Vector2(-13, -1), Vector2(-10, -1), Vector2(-10, -2), Vector2(-7, -2),
 	])
-	draw_colored_polygon(center_pts, enemy_outline_color)
-
-	# 2. HP Bar
-	_draw_hp_bar()
+	var contact := Polygon2D.new()
+	contact.color = Color("#141a224d")
+	contact.polygon = PackedVector2Array([
+		Vector2(-7, -1), Vector2(7, -1), Vector2(7, 0), Vector2(10, 0),
+		Vector2(10, 2), Vector2(6, 2), Vector2(6, 3), Vector2(-6, 3),
+		Vector2(-6, 2), Vector2(-10, 2), Vector2(-10, 0), Vector2(-7, 0),
+	])
+	shadow.add_child(contact)
+	return shadow
 
 
 func _draw_hp_bar() -> void:

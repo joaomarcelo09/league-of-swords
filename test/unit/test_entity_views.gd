@@ -939,3 +939,101 @@ func test_ash_stalker_holds_directional_death_until_original_expiry() -> void:
 	session.step(tick_dt)
 	layer.sync()
 	assert_false(layer.has_entity_view(stalker.id))
+
+
+func test_enemy_marker_keeps_health_flash_and_ground_contact_without_appearance() -> void:
+	_registry.get_entry("enemies", "bog_slime").erase("appearance")
+	var sim := WorldSim.new(_zone, _registry)
+	var enemy := sim.spawn_enemy("bog_slime", Vector2i(4, 10), 50.0)
+	var layer := EntityLayer.new()
+	add_child_autofree(layer)
+	layer.setup_world(sim, _zone_view, _registry)
+	var view := layer.get_entity_view(enemy.id)
+	assert_false(view.has_sprite())
+	assert_eq(view.position, _zone_view.entity_to_world(enemy.pos))
+	assert_eq(view.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+	assert_eq(view._marker_texture.get_image().get_used_rect(), Rect2i(0, 0, 24, 13))
+	var shadow := view.get_node("Shadow") as Polygon2D
+	assert_true(shadow.show_behind_parent)
+	assert_eq(shadow.position, Vector2.ZERO)
+	assert_true(view.is_hp_bar_visible())
+	var previous_hp := view.hp_ratio
+	sim.apply_damage(0, enemy, 1.0)
+	layer.sync()
+	assert_lt(view.hp_ratio, previous_hp)
+	assert_gt(view.hp_ratio, 0.0)
+	assert_eq(view.flash.target, view)
+	assert_true(view.flash.active)
+	view.flash.advance(view.flash.duration_s)
+	assert_eq(view.modulate, Color.WHITE)
+
+
+func _count_enemy_shadows(view: EntityView) -> int:
+	return view.get_children().filter(func(child: Node) -> bool: return child is Polygon2D).size()
+
+
+func test_enemy_repeated_setup_replaces_visuals_and_retargets_flash() -> void:
+	var sim := WorldSim.new(_zone, _registry)
+	var enemy := sim.spawn_enemy("ash_stalker", Vector2i(4, 10), 50.0)
+	var appearance := _registry.get_entry("enemies", "ash_stalker")
+	var appearance_id: String = appearance["appearance"]
+	appearance.erase("appearance")
+	var view := EntityView.new()
+	add_child_autofree(view)
+	view.setup(enemy, _zone_view, _registry)
+	var flash := view.flash
+	var duration := flash.duration_s
+	var shadow := view.get_node("Shadow") as Polygon2D
+	for _repeat in range(3):
+		flash.trigger()
+		assert_true(flash.active)
+		view.setup(enemy, _zone_view, _registry)
+		assert_eq(_count_enemy_shadows(view), 1)
+		assert_eq(view.get_node_or_null("Shadow"), shadow)
+		assert_true(shadow.show_behind_parent)
+		assert_eq(shadow.position, Vector2.ZERO)
+		assert_eq(view.flash, flash)
+		assert_eq(flash.target, view)
+		assert_false(flash.active)
+		assert_eq(view.modulate, Color.WHITE)
+
+	flash.trigger()
+	appearance["appearance"] = appearance_id
+	view.setup(enemy, _zone_view, _registry)
+	var sprite := view.sprite
+	assert_not_null(sprite)
+	if sprite == null:
+		return
+	assert_eq(sprite.name, &"EnemySprite")
+	assert_true(sprite.show_behind_parent)
+	assert_eq(_count_enemy_shadows(view), 0)
+	assert_null(view._marker_texture)
+	assert_eq(view.flash, flash)
+	assert_eq(flash.target, sprite)
+	assert_false(flash.active)
+	assert_eq(view.modulate, Color.WHITE)
+	flash.trigger()
+	assert_gt(sprite.modulate.r, 1.0)
+	flash.advance(duration)
+	assert_eq(sprite.modulate, Color.WHITE)
+	flash.trigger()
+
+	appearance.erase("appearance")
+	view.setup(enemy, _zone_view, _registry)
+	assert_null(sprite.get_parent())
+	assert_eq(sprite.modulate, Color.WHITE)
+	assert_false(view.has_sprite())
+	assert_null(view.get_node_or_null("EnemySprite"))
+	assert_eq(view.sprite_source, CharacterAppearance.SOURCE_NONE)
+	assert_eq(_count_enemy_shadows(view), 1)
+	assert_not_null(view.get_node_or_null("Shadow"))
+	assert_not_null(view._marker_texture)
+	assert_eq(view.position, _zone_view.entity_to_world(enemy.pos))
+	assert_eq(view.flash, flash)
+	assert_eq(flash.target, view)
+	assert_eq(flash.duration_s, duration)
+	assert_false(flash.active)
+	flash.trigger()
+	assert_gt(view.modulate.r, 1.0)
+	flash.advance(duration)
+	assert_eq(view.modulate, Color.WHITE)

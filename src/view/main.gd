@@ -874,6 +874,12 @@ func _apply_player_outfit() -> void:
 	elif next_design != null:
 		var events: Array[Dictionary] = []
 		next_design.sync_player(player, world, events, 0.0)
+	elif player_sprite != null and replacement != null:
+		replacement.play(player_sprite.current_anim, player_sprite.current_dir)
+		replacement.set_frame(player_sprite.current_frame)
+		replacement.frame_timer = player_sprite.frame_timer
+		replacement.speed_scale = player_sprite.speed_scale
+		replacement.is_playing = player_sprite.is_playing
 	_install_player_sprite(replacement)
 
 
@@ -1833,9 +1839,6 @@ func _create_entity_layer() -> void:
 	entity_layer.event_emitted.connect(func(ev: Dictionary) -> void: event_emitted.emit(ev))
 
 
-## Builds the "PlayerMarker" node (EntityLayer hangs the HP bar on it). The player is
-## drawn by a LayeredSprite from data/appearances.json (one stacked sheet per layer); the
-## diamond marker is only used if no sheet loads at all.
 func _create_player_marker() -> void:
 	if entities_root.has_node("PlayerMarker"):
 		player_marker = entities_root.get_node("PlayerMarker") as Node2D
@@ -1844,11 +1847,7 @@ func _create_player_marker() -> void:
 
 	var marker := Node2D.new()
 	marker.name = "PlayerMarker"
-	var shadow := Polygon2D.new()
-	shadow.name = "Shadow"
-	shadow.polygon = PackedVector2Array([Vector2(-12, 0), Vector2(-8, -3), Vector2(8, -3), Vector2(12, 0), Vector2(8, 3), Vector2(-8, 3)])
-	shadow.color = Color(0.0, 0.0, 0.0, 0.3)
-	marker.add_child(shadow)
+	marker.add_child(EntityView.ground_shadow())
 
 	player_marker = marker
 	_install_player_sprite(_build_player_sprite())
@@ -1868,22 +1867,20 @@ func _install_player_sprite(sprite: LayeredSprite) -> void:
 	player_sprite = sprite
 	var shadow := player_marker.get_node("Shadow") as Polygon2D
 	shadow.visible = not (sprite is PlayerDesignCandidate)
-	var hp_offset: Variant = null
+	var hp_offset := -29.0
 	if sprite != null:
 		player_marker.add_child(sprite)
 		player_marker.move_child(sprite, shadow.get_index() + 1)
-		hp_offset = sprite.layout.get("hp_bar_y_offset")
+		hp_offset = float(sprite.layout.get("hp_bar_y_offset", EntityView.DEFAULT_HP_BAR_Y_OFFSET))
 	else:
 		var marker := Node2D.new()
 		marker.name = "Diamond"
 		player_marker.add_child(marker)
 		_add_diamond_marker(marker)
-	if hp_offset != null:
-		player_marker.set_meta("hp_bar_y_offset", float(hp_offset))
-	elif player_marker.has_meta("hp_bar_y_offset"):
-		player_marker.remove_meta("hp_bar_y_offset")
-	if entity_layer != null and entity_layer.player_hp_bar != null and hp_offset != null:
-		entity_layer.player_hp_bar.y_offset = float(hp_offset)
+	player_marker.set_meta("hp_bar_y_offset", hp_offset)
+	if entity_layer != null and entity_layer.player_hp_bar != null:
+		entity_layer.player_hp_bar.y_offset = hp_offset
+		entity_layer.player_hp_bar.queue_redraw()
 	if player_flash != null:
 		player_flash.retarget(sprite if sprite != null else player_marker)
 
@@ -1902,6 +1899,7 @@ func _build_player_sprite() -> LayeredSprite:
 	var outfit := character_state.selected_outfit if character_state != null else "default"
 	var outfit_entry := _player_outfit_entry(outfit)
 	player_rendered_outfit = outfit
+	player_sprite_source = CharacterAppearance.SOURCE_NONE
 	var manifests: Variant = outfit_entry.get("candidate_128")
 	if _use_player_candidate() and manifests is Dictionary:
 		var candidate := PlayerDesignCandidate.new()
@@ -1921,22 +1919,27 @@ func _build_player_sprite() -> LayeredSprite:
 		return redesigned
 	redesigned.free()
 	push_warning("MainView: player design incomplete; using legacy player appearance")
-	var entry := _player_outfit_entry("default")
+	var entry := outfit_entry if outfit_entry.has("layers") else _player_outfit_entry("default")
 	if entry.is_empty():
 		push_warning("MainView: appearance '%s' missing; using marker" % PLAYER_APPEARANCE_ID)
 		return null
+	return _build_legacy_player_sprite(entry)
+
+
+func _build_legacy_player_sprite(entry: Dictionary) -> LayeredSprite:
 	var sprite := LayeredSprite.new()
 	if sprite.layout.is_empty():
 		sprite.free()
 		return null
 	var built := CharacterAppearance.build_textures(entry, sprite.layout)
-	player_sprite_source = str(built.get("source", CharacterAppearance.SOURCE_NONE))
 	var textures: Dictionary = built.get("layers", {})
-	if textures.is_empty() or textures.size() != entry.get("layers", {}).size():
+	if not textures.has("body"):
 		player_sprite_source = CharacterAppearance.SOURCE_NONE
 		sprite.free()
 		return null
+	player_sprite_source = str(built.get("source", CharacterAppearance.SOURCE_NONE))
 	sprite.name = "PlayerSprite"
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sprite.set_layer_textures(textures)
 	sprite.play(CharacterAnimator.ANIM_IDLE, "down")
 	return sprite
@@ -1944,38 +1947,40 @@ func _build_player_sprite() -> LayeredSprite:
 
 ## Fallback player marker (no sprite art available at all).
 func _add_diamond_marker(marker: Node2D) -> void:
-	# Outer diamond outline
-	var outline := Polygon2D.new()
-	outline.polygon = PackedVector2Array([
-		Vector2(0, -14),
-		Vector2(12, 0),
-		Vector2(0, 14),
-		Vector2(-12, 0)
-	])
-	outline.color = Color(0.08, 0.1, 0.14, 1.0)
-	marker.add_child(outline)
-
-	# Inner diamond (bright hero cyan/blue)
-	var inner := Polygon2D.new()
-	inner.polygon = PackedVector2Array([
-		Vector2(0, -11),
-		Vector2(9, 0),
-		Vector2(0, 11),
-		Vector2(-9, 0)
-	])
-	inner.color = Color(0.2, 0.65, 1.0, 1.0)
-	marker.add_child(inner)
-
-	# Center white glint
-	var center_dot := Polygon2D.new()
-	center_dot.polygon = PackedVector2Array([
-		Vector2(0, -3),
-		Vector2(3, 0),
-		Vector2(0, 3),
-		Vector2(-3, 0)
-	])
-	center_dot.color = Color(1.0, 1.0, 1.0, 1.0)
-	marker.add_child(center_dot)
+	var badge := Sprite2D.new()
+	badge.centered = false
+	badge.position = Vector2(-9, -23)
+	badge.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	badge.texture = EntityView.marker_texture(PackedStringArray([
+		".....########.....",
+		"..###HHHHHHHH###..",
+		".#HHHMMMMMMMMHHH#.",
+		"#HHMMMMMGGMMMMMHH#",
+		"#HMMMMMGWWGMMMMMH#",
+		"#HMMMMGWWWWGMMMMH#",
+		"#HMMMGWWWGWWGMMMH#",
+		"#HMMGWWWGDDWWGMMH#",
+		"#HMMMWWGDDDWWMMML#",
+		"#HMMMWGDDDGGWMMML#",
+		".#MMMGDDDGGGMMML#.",
+		".#MMMDGDDGLLMMML#.",
+		".#MMMMDGGLLMMMML#.",
+		"..#MMMMLLMMMMML#..",
+		"..#LMMMMMMMMMLL#..",
+		"...#LLMMMMMMLL#...",
+		"....#LLMMMMLL#....",
+		".....#LLLLLL#.....",
+		"......#LLLL#......",
+		".......#LL#.......",
+		"........##........",
+		"........##........",
+		"........##........",
+	]), {
+		"#": Color("#152432"), "H": Color("#9ee1ce"), "M": Color("#367d8c"),
+		"L": Color("#235168"), "G": Color("#ebbc72"), "W": Color("#fff0c2"),
+		"D": Color("#bc854d"),
+	})
+	marker.add_child(badge)
 
 
 ## Reads this frame's sim events and returns a Vector2 toward the player's attack target
