@@ -363,3 +363,48 @@ func test_bog_slime_contact_scale_and_hp_bar_clearance() -> void:
 				if anim != AnimState.ANIM_DEATH:
 					var top := (bounds.position.y - pose.get_height() * 0.5 + body.offset.y) * body.scale.y
 					assert_gt(top, view.hp_bar_y_offset + view.hp_bar_height + 1.0, label)
+
+
+func _shadow_pixels_match(actual: PackedByteArray, expected: PackedByteArray) -> bool:
+	if actual.size() != expected.size():
+		return false
+	for i: int in range(0, expected.size(), 4):
+		if actual[i + 3] == 0 and expected[i + 3] == 0:
+			continue
+		if actual.decode_u32(i) != expected.decode_u32(i):
+			return false
+	return true
+
+
+func test_cinder_bat_preserves_ground_anchor_and_hp_bar_clearance() -> void:
+	var session := GameSession.new(_zone, _registry)
+	var enemy := session.world.spawn_enemy("cinder_bat", Vector2i(4, 10))
+	var view := _new_view(session, enemy)
+	assert_true(view.has_sprite())
+	if not view.has_sprite():
+		return
+	var body := view.sprite.get_layer_sprite("body")
+	assert_eq(view.position, _zone_view.entity_to_world(enemy.pos))
+	assert_eq(body.offset + Vector2(0, 120 - 64), Vector2.ZERO)
+	assert_eq(view.sprite.scale * body.scale, Vector2(0.5, 0.5))
+	assert_eq(view.sprite.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+	var sheet := body.texture.get_image()
+	var expected_shadow := sheet.get_region(Rect2i(0, 112, 128, 16)).get_data()
+	var animations: Dictionary = view.sprite.layout["animations"]
+	for anim: String in animations:
+		var rows: Dictionary = animations[anim]["rows"]
+		for direction: String in rows:
+			view.sprite.play(anim, direction)
+			for index: int in range(int(animations[anim]["frame_count"])):
+				view.sprite.set_frame(index)
+				var pose := sheet.get_region(Rect2i(body.region_rect))
+				var label := "%s %s %d" % [anim, direction, index]
+				var top := (pose.get_used_rect().position.y - 64 + body.offset.y) * body.scale.y
+				assert_eq(view.position, _zone_view.entity_to_world(enemy.pos), label)
+				assert_eq(view.sprite.position + body.position, Vector2.ZERO, label)
+				assert_almost_eq(pose.get_pixel(44, 120).a, 110.0 / 255.0, 0.01, label)
+				assert_almost_eq(pose.get_pixel(84, 120).a, 110.0 / 255.0, 0.01, label)
+				if anim != AnimState.ANIM_DEATH:
+					var shadow := pose.get_region(Rect2i(0, 112, 128, 16)).get_data()
+					assert_true(_shadow_pixels_match(shadow, expected_shadow), "Shadow band for " + label)
+					assert_gt(top, view.hp_bar_y_offset + view.hp_bar_height + 1.0, label)
