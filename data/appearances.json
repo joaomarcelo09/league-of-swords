@@ -41,6 +41,23 @@
     }
   },
   "player_wayfarer": {
+    "candidate_128": {
+      "locomotion": "res://assets/characters/player_design/staged_locomotion/jgt2/frames.json",
+      "action": "res://assets/characters/player_design/staged_action/jgt5/frames.json",
+      "death": "res://assets/characters/player_design/staged_death/jgt5/frames.json",
+      "slots": {
+        "tee": {
+          "locomotion": "res://assets/characters/player_design/wayfarer/candidate/locomotion/tee.png",
+          "action": "res://assets/characters/player_design/wayfarer/candidate/action/tee.png",
+          "death": "res://assets/characters/player_design/wayfarer/candidate/death/tee.png"
+        },
+        "pants": {
+          "locomotion": "res://assets/characters/player_design/wayfarer/candidate/locomotion/pants.png",
+          "action": "res://assets/characters/player_design/wayfarer/candidate/action/pants.png",
+          "death": "res://assets/characters/player_design/wayfarer/candidate/death/pants.png"
+        }
+      }
+    },
     "sheet_root": "assets/characters/player_design/wayfarer"
   },
   "player_workshop": {

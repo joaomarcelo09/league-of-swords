@@ -422,3 +422,123 @@ func test_candidate_keeps_arrival_direction_after_batched_stationary_tick() -> v
 	design.sync_player(player, world, events, 0.1)
 	assert_eq(design.current_anim, "idle")
 	assert_eq(design.current_dir, "down")
+
+
+func test_wayfarer_clothing_covers_all_candidate_poses() -> void:
+	var design = autofree(Candidate.new())
+	var base = autofree(Candidate.new())
+	var defaults := _manifests()
+	var appearances := CharacterAppearance.load_json(CharacterAppearance.DEFAULT_APPEARANCES_PATH)
+	var manifests: Dictionary = appearances["player_wayfarer"]["candidate_128"]
+	assert_true(base.setup_candidate(defaults))
+	var loaded: bool = design.setup_candidate(manifests)
+	assert_true(loaded)
+	if not loaded or base.data.is_empty():
+		return
+	assert_eq(design.scale, Vector2(0.625, 0.625))
+	assert_eq(design.ground_anchor, Vector2(64, 120))
+	assert_eq(design.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+	var poses := 0
+	for group: String in Candidate.GROUPS:
+		assert_eq(manifests[group], defaults[group])
+		var metadata := CharacterAppearance.load_json(manifests[group])
+		var raw := {}
+		for slot: String in Candidate.CLOTHING_SLOTS:
+			var path: String = manifests["slots"][slot][group]
+			assert_eq(path, ROOT.path_join("wayfarer/candidate/%s/%s.png" % [group, slot]))
+			raw[slot] = _raw_png(path)
+			if raw[slot] == null:
+				return
+		for direction: String in Candidate.DIRECTIONS:
+			var facing: String = Candidate.DIRECTIONS[direction]
+			for action: String in Candidate.GROUPS[group]:
+				var frames: Array = metadata["directions"][facing][action]
+				assert_eq(frames.size(), Candidate.FRAME_COUNTS[action])
+				for index: int in range(frames.size()):
+					var label := "%s %s %d" % [action, facing, index]
+					var cell: Array = frames[index]["cell"]
+					var region := Rect2i(int(cell[0]) * 128, int(cell[1]) * 128, 128, 128)
+					design._draw_pose(action, direction, index)
+					base._draw_pose(action, direction, index)
+					for layer: String in frames[index]["order"]:
+						var sprite: Sprite2D = design.pose_layers[layer]
+						var original: Sprite2D = base.pose_layers[layer]
+						assert_eq(sprite.get_index(), original.get_index(), label + " " + layer)
+						assert_eq(Rect2i(sprite.region_rect), region, label + " " + layer)
+						assert_eq(sprite.position, Vector2(-64, -120), label + " " + layer)
+						if raw.has(layer):
+							var imported := _sprite_frame(sprite)
+							imported.convert(Image.FORMAT_RGBA8)
+							var authored: Image = raw[layer].get_region(region)
+							assert_true(_same_visible_ink(authored, imported), label + " " + layer)
+							assert_false(_same_visible_ink(authored, _sprite_frame(original)), label + " " + layer)
+							assert_true(_same_clothing_coverage(authored, _sprite_frame(original)), label + " " + layer)
+						else:
+							assert_eq(sprite.texture, original.texture, label + " " + layer)
+					assert_eq(design.pose_layers["accent"].visible, action == "skill", label)
+					assert_true(_has_travel_kit(_composite(design, false)), label)
+					poses += 1
+	assert_eq(poses, 100)
+
+
+func _same_visible_ink(first: Image, second: Image) -> bool:
+	var bounds := first.get_used_rect()
+	if bounds != second.get_used_rect():
+		return false
+	for y: int in range(bounds.position.y, bounds.end.y):
+		for x: int in range(bounds.position.x, bounds.end.x):
+			var pixel := first.get_pixel(x, y)
+			var other := second.get_pixel(x, y)
+			if pixel.a != other.a or (pixel.a > 0.0 and pixel != other):
+				return false
+	return true
+
+
+func _same_clothing_coverage(authored: Image, base: Image) -> bool:
+	var bounds := authored.get_used_rect()
+	if not bounds.has_area() or bounds != base.get_used_rect():
+		return false
+	for y: int in range(bounds.position.y, bounds.end.y):
+		for x: int in range(bounds.position.x, bounds.end.x):
+			if authored.get_pixel(x, y).a != base.get_pixel(x, y).a:
+				return false
+	return true
+
+
+func _has_travel_kit(composite: Image) -> bool:
+	var travel_colors := [Color("#874a30"), Color("#bb6f3d"), Color("#df9655"), Color("#ad9a72"), Color("#82775b")]
+	var pixels := 0
+	var bounds := composite.get_used_rect()
+	for y: int in range(bounds.position.y, bounds.end.y):
+		for x: int in range(bounds.position.x, bounds.end.x):
+			if composite.get_pixel(x, y) in travel_colors:
+				pixels += 1
+				if pixels >= 12:
+					return true
+	return false
+
+
+func test_wayfarer_invalid_slot_keeps_current_pose_and_can_recover() -> void:
+	var design = autofree(Candidate.new())
+	var appearances := CharacterAppearance.load_json(CharacterAppearance.DEFAULT_APPEARANCES_PATH)
+	var manifests: Dictionary = appearances["player_wayfarer"]["candidate_128"]
+	assert_true(design.setup_candidate(_manifests()))
+	if design.data.is_empty():
+		return
+	design._draw_pose("death", "up", 0)
+	var original: Texture2D = design.pose_layers["tee"].texture
+	var region: Rect2 = design.pose_layers["tee"].region_rect
+	var bad := manifests.duplicate(true)
+	bad["slots"]["tee"]["death"] = ROOT.path_join("wayfarer/candidate/death/missing.png")
+	assert_false(design.setup_candidate(bad))
+	assert_eq(design.pose_layers["tee"].texture, original)
+	assert_eq(design.pose_layers["tee"].region_rect, region)
+	var loaded: bool = design.setup_candidate(manifests)
+	assert_true(loaded)
+	if not loaded:
+		return
+	assert_eq(design.pose_action, "death")
+	assert_eq(design.current_dir, "up")
+	assert_eq(design.current_frame, 0)
+	assert_eq(design.pose_layers["tee"].region_rect, region)
+	assert_eq(design.pose_layers["tee"].texture, design.textures[manifests["slots"]["tee"]["death"]])

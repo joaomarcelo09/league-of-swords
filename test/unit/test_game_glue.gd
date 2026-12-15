@@ -421,6 +421,7 @@ func test_flagged_startup_loads_saved_outfit_then_commits_default() -> void:
 	character.name = "Hero"
 	character.zone = "floor1"
 	character.stats = Stats.new(100.0, 10.0, 2.0, 1.0, 1.0, 5.0)
+	character.hp = 70.0
 	character.unlocked_outfits.append("wayfarer")
 	character.selected_outfit = "wayfarer"
 	assert_true(store.save_character("outfit_slot", character).get("ok", false))
@@ -430,12 +431,17 @@ func test_flagged_startup_loads_saved_outfit_then_commits_default() -> void:
 	view.save_slot = "outfit_slot"
 	view._ready()
 	assert_eq(view.character_state.selected_outfit, "wayfarer")
-	assert_eq(view.player_sprite_source, "player_design")
-	var legacy = view.player_sprite
-	var sheet := "assets/characters/player_design/wayfarer/locomotion/idle/south.png"
-	assert_eq(legacy.body.texture, legacy.textures[sheet])
+	assert_eq(view.player_sprite_source, "player_design_128")
+	var design = view.player_sprite
+	var sheet := "res://assets/characters/player_design/wayfarer/candidate/locomotion/tee.png"
+	assert_eq(design.pose_layers["tee"].texture, load(sheet))
+	assert_eq(view.player.hp, 70.0)
 	assert_true(view._commit_outfit("default", "character:%d" % view.player.id))
 	assert_eq(view.player_sprite_source, "player_design_128")
+	assert_ne(view.player_sprite, design)
+	var default_design = view.player_sprite
+	assert_eq(default_design.pose_layers["tee"].texture,
+		load("res://assets/characters/player_design/staged_locomotion/jgt2/tee.png"))
 	var saved: CharacterState = store.load_character(view.save_slot, character.id).get("value")
 	assert_eq(saved.selected_outfit, "default")
 	assert_eq(saved.unlocked_outfits, ["wayfarer"])
