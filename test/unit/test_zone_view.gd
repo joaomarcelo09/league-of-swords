@@ -219,6 +219,7 @@ func test_decor_layer_gets_cells_for_decor_legend_tiles() -> void:
 	assert_eq(foliage.scale, Vector2(0.5, 0.5))
 	assert_eq(foliage.map_to_local(Vector2i.ONE) * foliage.scale, zv.tile_to_world(Vector2i.ONE))
 	assert_true(foliage.show_behind_parent)
+	var architecture := zv.get_node("DecorLayer/Architecture") as TileMapLayer
 	var decor_tiles := 0
 	var ids: Dictionary = {}
 	for y: int in range(zone.height):
@@ -235,10 +236,13 @@ func test_decor_layer_gets_cells_for_decor_legend_tiles() -> void:
 				assert_eq(foliage.get_cell_source_id(t), ZoneView.FOLIAGE_SOURCE_ID)
 				var expected: Vector2i = ZoneView.FOLIAGE_COORDS[decor_id]
 				assert_eq(foliage.get_cell_atlas_coords(t), expected)
+			elif ZoneView.is_architecture_decor(decor_id):
+				assert_eq(architecture.get_cell_source_id(t), ZoneView.ATLAS_SOURCE_ID)
+				assert_eq(architecture.get_cell_atlas_coords(t), zv.tileset.decor_coords(decor_id))
 			else:
 				assert_eq(zv.decor_layer.get_cell_source_id(t), ZoneView.ATLAS_SOURCE_ID)
 				assert_eq(zv.decor_layer.get_cell_atlas_coords(t), zv.tileset.decor_coords(decor_id), "decor %s at %s" % [decor_id, str(t)])
-	assert_eq(zv.decor_layer.get_used_cells().size() + foliage.get_used_cells().size(), decor_tiles)
+	assert_eq(zv.decor_layer.get_used_cells().size() + foliage.get_used_cells().size() + architecture.get_used_cells().size(), decor_tiles)
 	for want: String in ["grass_tuft", "house", "fountain", "torch", "bones", "crate", "barrel", "rubble"]:
 		assert_true(ids.has(want), "floor1 should place decor '%s'" % want)
 
@@ -298,29 +302,53 @@ func test_rebuild_clears_old_decor() -> void:
 	var meadow := zv.get_node("Terrain_grass") as TileMapLayer
 	var decor := zv.decor_layer
 	var foliage := decor.get_node("Foliage") as TileMapLayer
-	assert_gt(decor.get_used_cells().size(), 0)
+	var architecture := decor.get_node("Architecture") as TileMapLayer
+	var generic := decor.get_node("GenericShopCues") as TileMapLayer
+	var professions := zv.shop_cue_layer
+	assert_eq(decor.get_used_cells().size(), 37)
+	assert_eq(architecture.get_used_cells().size(), 44)
 	assert_gt(foliage.get_used_cells().size(), 0)
-	_assert_rebuild_decor(large, zv.tileset, decor, foliage)
+	_assert_rebuild_decor(large, zv, decor, architecture, foliage)
 	var small: Zone = Zone.load_files(MAP_PATH, JSON_PATH)
 	var base_only := Zone.load_from_strings("b", {
 		"legend": {"b": {"type": "grass", "walkable": true, "decor": "bones"}},
 		"entry": [0, 0],
 	})
+	var storefront := Zone.load_from_strings("pas.", {
+		"legend": {
+			"p": {"type": "grass", "walkable": false, "decor": "shop_parapet_l"},
+			"a": {"type": "grass", "walkable": false, "decor": "shop_awning_m"},
+			"s": {"type": "grass", "walkable": false, "decor": "shop_wall_smith"},
+			".": {"type": "grass", "walkable": true},
+		},
+		"entry": [3, 0],
+	})
 	for zone: Zone in [small, base_only]:
 		assert_true(zone.is_valid())
+		if zone == base_only:
+			zv.build(storefront)
+			_assert_rebuild_decor_cells(generic, {
+				Vector2i.ZERO: Vector2i.ZERO, Vector2i.RIGHT: Vector2i.RIGHT,
+			}, ZoneView.SHOP_CUE_SOURCE_ID)
+			_assert_rebuild_decor_cells(professions, {Vector2i(2, 0): Vector2i.ZERO}, ZoneView.SMITH_CUE_SOURCE_ID)
 		zv.build(zone)
 		assert_eq(zv.decor_layer, decor)
-		assert_eq(zv.get_node("DecorLayer/Foliage"), foliage)
+		assert_eq(decor.get_node("Foliage"), foliage)
+		assert_eq(decor.get_node("Architecture"), architecture)
+		assert_eq(decor.get_node("GenericShopCues"), generic)
+		assert_eq(zv.shop_cue_layer, professions)
+		assert_true(architecture.get_used_cells().is_empty())
 		var expected_children := 4 if zone == small else 2
 		assert_eq(zv.get_child_count(), expected_children, "only current ground layers and decor remain")
 		assert_eq(zv.get_node("Terrain_grass"), meadow)
 		assert_eq(meadow.get_used_cells().size(), 1)
-		_assert_rebuild_decor(zone, zv.tileset, decor, foliage)
+		_assert_rebuild_decor(zone, zv, decor, architecture, foliage)
 
 
-func _assert_rebuild_decor(zone: Zone, tileset: TilesetData, decor: TileMapLayer, foliage: TileMapLayer) -> void:
+func _assert_rebuild_decor(zone: Zone, view: ZoneView, decor: TileMapLayer, architecture: TileMapLayer, foliage: TileMapLayer) -> void:
 	var foliage_coords := {"tree": Vector2i(0, 0), "grass_tuft": Vector2i(1, 0), "rock": Vector2i(2, 0)}
 	var expected_decor: Dictionary = {}
+	var expected_architecture: Dictionary = {}
 	var expected_foliage: Dictionary = {}
 	var expected_total := 0
 	for y in range(zone.height):
@@ -332,11 +360,16 @@ func _assert_rebuild_decor(zone: Zone, tileset: TilesetData, decor: TileMapLayer
 			expected_total += 1
 			if foliage_coords.has(id):
 				expected_foliage[cell] = foliage_coords[id]
+			elif id == "house" or id.begins_with("house_") or id.begins_with("shop_"):
+				expected_architecture[cell] = view.tileset.decor_coords(id)
 			else:
-				expected_decor[cell] = tileset.decor_coords(id)
+				expected_decor[cell] = view.tileset.decor_coords(id)
 	_assert_rebuild_decor_cells(decor, expected_decor, ZoneView.ATLAS_SOURCE_ID)
+	_assert_rebuild_decor_cells(architecture, expected_architecture, ZoneView.ATLAS_SOURCE_ID)
 	_assert_rebuild_decor_cells(foliage, expected_foliage, ZoneView.FOLIAGE_SOURCE_ID)
-	assert_eq(decor.get_used_cells().size() + foliage.get_used_cells().size(), expected_total)
+	assert_eq(decor.get_used_cells().size() + architecture.get_used_cells().size() + foliage.get_used_cells().size(), expected_total)
+	assert_true((decor.get_node("GenericShopCues") as TileMapLayer).get_used_cells().is_empty())
+	assert_true(view.shop_cue_layer.get_used_cells().is_empty())
 
 
 func _assert_rebuild_decor_cells(layer: TileMapLayer, expected: Dictionary, source_id: int) -> void:

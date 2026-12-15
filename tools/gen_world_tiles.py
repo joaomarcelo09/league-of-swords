@@ -477,385 +477,281 @@ def generate_routes(tiles_dir: str, seed: int) -> None:
 # ---------------------------------------------------------------------------
 
 
-def draw_decor_house(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    """A complete little house: roof, chimney, plaster wall, door and lit window."""
-    roof_dark = rgba(104, 44, 36)
-    roof_mid = rgba(150, 66, 52)
-    roof_light = rgba(186, 92, 70)
-    plaster = rgba(226, 208, 170)
-    plaster_shadow = rgba(198, 178, 142)
-    timber = rgba(100, 66, 38)
-    timber_dark = rgba(72, 46, 26)
-
-    # Chimney (drawn first so the roof covers its base)
-    cv.rect(ox + 21, oy + 2, 5, 7, rgba(150, 84, 64))
-    cv.rect(ox + 21, oy + 2, 1, 7, rgba(178, 108, 82))
-    cv.rect(ox + 20, oy + 1, 7, 2, rgba(90, 88, 90))
-    cv.set(ox + 22, oy + 4, rgba(110, 60, 44))
-    cv.set(ox + 24, oy + 6, rgba(110, 60, 44))
-
-    # Roof: widening trapezoid with shingle rows
-    roof_rows = [
-        (5, 11, 20),
-        (6, 10, 21),
-        (7, 9, 22),
-        (8, 8, 23),
-        (9, 7, 24),
-        (10, 6, 25),
-        (11, 5, 26),
-        (12, 4, 27),
-        (13, 3, 28),
-        (14, 2, 29),
-    ]
-    for i, (y, x0, x1) in enumerate(roof_rows):
-        col = roof_mid if i % 2 == 0 else shade(roof_mid, -6)
-        cv.rect(ox + x0, oy + y, x1 - x0 + 1, 1, col)
-        cv.set(ox + x0, oy + y, roof_light)
-        cv.set(ox + x1, oy + y, roof_dark)
-        if i in (3, 6, 9):
-            for x in range(x0 + 1, x1, 4):
-                cv.set(ox + x, oy + y, roof_dark)
-    cv.rect(ox + 11, oy + 5, 10, 1, roof_light)
-    cv.rect(ox + 2, oy + 14, 28, 1, roof_dark)
-    cv.rect(ox + 3, oy + 15, 26, 1, rgba(72, 38, 28))
-
-    # Wall with timber frame
-    cv.rect(ox + 5, oy + 16, 23, 15, plaster)
-    cv.rect(ox + 5, oy + 28, 23, 3, plaster_shadow)
-    cv.rect(ox + 5, oy + 16, 2, 15, timber)
-    cv.rect(ox + 26, oy + 16, 2, 15, timber)
-    cv.rect(ox + 5, oy + 16, 23, 2, timber)
-    cv.rect(ox + 5, oy + 29, 23, 2, timber_dark)
-    cv.set(ox + 7, oy + 20, shade(plaster, -10))
-    cv.set(ox + 25, oy + 22, shade(plaster, -10))
-    cv.set(ox + 9, oy + 27, shade(plaster, -10))
-
-    # Window with warm light and cross frame
-    cv.rect(ox + 7, oy + 18, 7, 7, timber_dark)
-    cv.rect(ox + 8, oy + 19, 5, 5, rgba(250, 214, 120))
-    cv.set(ox + 9, oy + 20, rgba(255, 244, 190))
-    cv.rect(ox + 10, oy + 19, 1, 5, timber_dark)
-    cv.rect(ox + 8, oy + 21, 5, 1, timber_dark)
-    cv.rect(ox + 7, oy + 25, 7, 1, timber)
-
-    # Door with frame, planks, knob and a stone step
-    cv.rect(ox + 13, oy + 20, 8, 11, timber_dark)
-    cv.rect(ox + 14, oy + 21, 6, 10, rgba(112, 70, 38))
-    cv.rect(ox + 16, oy + 22, 1, 8, rgba(88, 54, 30))
-    cv.rect(ox + 18, oy + 22, 1, 8, rgba(88, 54, 30))
-    cv.set(ox + 19, oy + 25, rgba(226, 186, 80))
-    cv.rect(ox + 12, oy + 30, 11, 1, rgba(146, 140, 128))
-
-
-# ---------------------------------------------------------------------------
-# House parts (JGT-123): 32 px cells assembled into 8x6 / 7x5 houses.
-# Two palettes: "a" warm red roof with cream plaster, "b" slate roof with sage
-# plaster. Every cell keeps its four corner pixels transparent (atlas contract).
-# ---------------------------------------------------------------------------
+ARCHITECTURE_PX = 64
 
 HOUSE_PALETTES = {
     "a": {
-        "roof_dark": rgba(92, 38, 32),
-        "roof_mid": rgba(142, 62, 48),
-        "roof_light": rgba(184, 92, 70),
-        "ridge": rgba(206, 120, 84),
-        "wall": rgba(228, 210, 172),
-        "wall_shadow": rgba(198, 178, 142),
-        "timber": rgba(106, 70, 40),
-        "timber_dark": rgba(72, 46, 26),
+        "roof_dark": rgba(76, 38, 43),
+        "roof_mid": rgba(156, 73, 61),
+        "roof_light": rgba(205, 115, 81),
+        "ridge": rgba(233, 151, 103),
+        "wall": rgba(222, 198, 158),
+        "wall_shadow": rgba(181, 151, 116),
+        "timber": rgba(117, 75, 52),
+        "timber_dark": rgba(64, 44, 40),
+        "glass": rgba(203, 145, 75),
     },
     "b": {
-        "roof_dark": rgba(38, 50, 72),
-        "roof_mid": rgba(62, 82, 112),
-        "roof_light": rgba(98, 124, 158),
-        "ridge": rgba(128, 150, 182),
-        "wall": rgba(212, 212, 196),
-        "wall_shadow": rgba(180, 180, 164),
-        "timber": rgba(94, 76, 54),
-        "timber_dark": rgba(62, 48, 34),
+        "roof_dark": rgba(44, 49, 67),
+        "roof_mid": rgba(82, 101, 124),
+        "roof_light": rgba(119, 143, 155),
+        "ridge": rgba(164, 180, 175),
+        "wall": rgba(173, 182, 149),
+        "wall_shadow": rgba(130, 146, 126),
+        "timber": rgba(86, 99, 86),
+        "timber_dark": rgba(48, 58, 57),
+        "glass": rgba(147, 180, 166),
     },
 }
 
-HOUSE_GLASS = rgba(250, 216, 128)
-HOUSE_GLASS_LIGHT = rgba(255, 240, 186)
-HOUSE_GLOW = rgba(238, 180, 94)
+SHOP_PALETTES = {
+    "m": {
+        "parapet": rgba(142, 110, 83),
+        "parapet_light": rgba(199, 163, 116),
+        "wall": rgba(190, 148, 102),
+        "wall_shadow": rgba(142, 103, 75),
+        "timber": rgba(86, 66, 55),
+        "timber_dark": rgba(52, 42, 39),
+        "awning_a": rgba(46, 122, 114),
+        "awning_b": rgba(223, 187, 121),
+        "sign_board": rgba(81, 61, 49),
+        "sign_ink": rgba(231, 190, 117),
+    },
+}
+
+HOUSE_GLASS_LIGHT = rgba(255, 224, 154)
+HOUSE_GLOW = rgba(199, 131, 70)
+ARCHITECTURE_CLEAR = rgba(0, 0, 0, 0)
 
 
 def _house_clear_corners(cv: Canvas, ox: int, oy: int) -> None:
-    """Decor cells must keep their four corner pixels transparent."""
-    for cx, cy in ((0, 0), (TILE_PX - 1, 0), (0, TILE_PX - 1), (TILE_PX - 1, TILE_PX - 1)):
-        cv.set(ox + cx, oy + cy, rgba(0, 0, 0, 0))
+    for x in (0, TILE_PX - 1):
+        for y in (0, TILE_PX - 1):
+            cv.set(ox + x, oy + y, ARCHITECTURE_CLEAR)
 
 
-def _house_bargeboard(cv: Canvas, ox: int, oy: int, pal: dict, edge: str, top: int, height: int) -> None:
-    """Timber board along the left/right end of a roof row."""
+def draw_decor_house(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
+    pal = HOUSE_PALETTES["a"]
+    cv.ellipse(ox + 32, oy + 57, 28, 5, rgba(46, 39, 39, 115))
+    cv.rect(ox + 43, oy + 5, 10, 21, pal["timber"])
+    cv.rect(ox + 41, oy + 4, 14, 4, pal["timber_dark"])
+    cv.rect(ox + 43, oy + 8, 4, 12, pal["roof_light"])
+    cv.rect(ox + 10, oy + 31, 44, 27, pal["timber_dark"])
+    cv.rect(ox + 14, oy + 34, 36, 20, pal["wall"])
+    cv.rect(ox + 14, oy + 36, 36, 4, pal["wall_shadow"])
+    for y in range(11, 36):
+        inset = max(4, 20 - (y - 11))
+        cv.rect(ox + inset, oy + y, 64 - inset * 2, 1, pal["roof_dark"])
+        if y < 32:
+            cv.rect(ox + inset + 2, oy + y, 60 - inset * 2, 1, pal["roof_mid"])
+            if y % 6 == 0:
+                cv.rect(ox + inset + 2, oy + y, 60 - inset * 2, 1, pal["roof_light"])
+                for x in range(8 + (y // 6 % 2) * 5, 60, 10):
+                    if inset + 3 < x < 61 - inset:
+                        cv.rect(ox + x, oy + y - 2, 2, 3, pal["roof_dark"])
+    cv.rect(ox + 5, oy + 33, 54, 2, pal["ridge"])
+    cv.rect(ox + 17, oy + 42, 12, 10, pal["timber_dark"])
+    cv.rect(ox + 19, oy + 44, 8, 5, HOUSE_GLASS_LIGHT)
+    cv.rect(ox + 22, oy + 44, 2, 5, pal["timber"])
+    cv.rect(ox + 34, oy + 39, 13, 19, pal["timber_dark"])
+    cv.rect(ox + 37, oy + 42, 8, 16, pal["timber"])
+    cv.rect(ox + 42, oy + 49, 2, 2, HOUSE_GLASS_LIGHT)
+    cv.rect(ox + 32, oy + 57, 17, 3, pal["wall_shadow"])
+
+
+def _architecture_end(cv: Canvas, ox: int, oy: int, pal: dict, edge: str, top: int, height: int) -> None:
     if edge == "l":
-        cv.rect(ox, oy + top, 3, height, pal["timber"])
-        cv.rect(ox, oy + top, 1, height, shade(pal["timber"], 26))
-        cv.rect(ox + 3, oy + top, 1, height, pal["timber_dark"])
+        cv.rect(ox, oy + top, 4, height, pal["timber_dark"])
+        cv.rect(ox + 4, oy + top, 4, height, pal["timber"])
     elif edge == "r":
-        cv.rect(ox + 29, oy + top, 3, height, pal["timber"])
-        cv.rect(ox + 29, oy + top, 1, height, shade(pal["timber"], 18))
-        cv.rect(ox + 31, oy + top, 1, height, pal["timber_dark"])
+        cv.rect(ox + 57, oy + top, 3, height, pal["timber"])
+        cv.rect(ox + 60, oy + top, 4, height, pal["timber_dark"])
 
 
-def _house_wall_base(cv: Canvas, ox: int, oy: int, pal: dict, rng: random.Random) -> None:
-    """Plaster wall with a timber frame; used by the wall, window and door cells."""
-    wall = pal["wall"]
-    cv.rect(ox, oy, TILE_PX, TILE_PX, wall)
-    cv.rect(ox, oy + 28, TILE_PX, 4, pal["wall_shadow"])
-    for _ in range(6):
-        cv.set(
-            ox + 3 + rng.randrange(26),
-            oy + 6 + rng.randrange(19),
-            shade(wall, rng.choice([-10, -6, 8, 12])),
-        )
-    cv.rect(ox, oy, 2, TILE_PX, pal["timber"])
-    cv.rect(ox, oy, 1, TILE_PX, shade(pal["timber"], 22))
-    cv.rect(ox + 30, oy, 2, TILE_PX, pal["timber_dark"])
-    cv.rect(ox, oy, TILE_PX, 2, pal["timber"])
-    cv.rect(ox, oy + 2, TILE_PX, 1, pal["timber_dark"])
-    cv.rect(ox, oy + 29, TILE_PX, 3, pal["timber_dark"])
-    cv.rect(ox, oy + 29, TILE_PX, 1, shade(pal["timber"], -8))
+def _roof_courses(cv: Canvas, ox: int, oy: int, pal: dict, rng: random.Random, courses: tuple) -> None:
+    for row, y in enumerate(courses):
+        cv.rect(ox, oy + y, 64, 8, pal["roof_mid"])
+        cv.rect(ox, oy + y, 64, 2, shade(pal["roof_mid"], -19))
+        cv.rect(ox, oy + y + 6, 64, 2, pal["roof_light"])
+        for x in range(7 + row % 2 * 8, 61, 16):
+            cv.rect(ox + x, oy + y + 2, 2, 6, pal["roof_dark"])
+            width = min(rng.randrange(5, 11), 60 - x)
+            cv.rect(ox + x + 2, oy + y + 4, width, 2, shade(pal["roof_mid"], 10))
 
 
 def draw_house_ridge(cv: Canvas, ox: int, oy: int, rng: random.Random, palette: dict, edge: str) -> None:
-    """Top roof row: ridge cap, staggered shingles and a bargeboard at the ends."""
     pal = palette
-    roof = pal["roof_mid"]
-    cv.rect(ox, oy + 8, TILE_PX, 24, roof)
-    cv.rect(ox, oy + 8, TILE_PX, 3, pal["ridge"])
-    cv.rect(ox, oy + 8, TILE_PX, 1, shade(pal["ridge"], 30))
-    cv.rect(ox, oy + 11, TILE_PX, 1, shade(pal["ridge"], -28))
-    for row in range(4):
-        y = oy + 13 + row * 4
-        col = roof if row % 2 == 0 else shade(roof, -8)
-        cv.rect(ox, y, TILE_PX, 4, col)
-        cv.rect(ox, y, TILE_PX, 1, shade(col, 10))
-        offset = 4 if row % 2 else 0
-        for x in range(offset, TILE_PX, 8):
-            cv.rect(ox + x, y + 1, 1, 3, pal["roof_dark"])
-    cv.rect(ox, oy + 29, TILE_PX, 1, pal["roof_dark"])
-    _house_bargeboard(cv, ox, oy, pal, edge, 8, 24)
-    _house_clear_corners(cv, ox, oy)
+    cv.rect(ox, oy + 14, 64, 50, pal["roof_mid"])
+    _roof_courses(cv, ox, oy, pal, rng, (24, 32, 40, 48, 56))
+    cv.rect(ox, oy + 13, 64, 3, pal["roof_dark"])
+    cv.rect(ox, oy + 16, 64, 5, pal["ridge"])
+    cv.rect(ox, oy + 21, 64, 3, pal["roof_light"])
+    for x in (13, 29, 45):
+        cv.rect(ox + x, oy + 18, 2, 5, pal["roof_mid"])
+    _architecture_end(cv, ox, oy, pal, edge, 16, 48)
+    if edge != "m":
+        x = ox if edge == "l" else ox + 60
+        cv.rect(x, oy + 13, 4, 3, ARCHITECTURE_CLEAR)
 
 
 def draw_house_roof(cv: Canvas, ox: int, oy: int, rng: random.Random, palette: dict, edge: str) -> None:
-    """Lower roof row: shingles running into the eave board and its wall shadow."""
     pal = palette
-    roof = pal["roof_mid"]
-    cv.rect(ox, oy, TILE_PX, 22, roof)
-    for row in range(6):
-        y = oy + row * 4
-        col = roof if row % 2 == 0 else shade(roof, -8)
-        cv.rect(ox, y, TILE_PX, 4, col)
-        cv.rect(ox, y, TILE_PX, 1, shade(col, 10))
-        offset = 4 if row % 2 else 0
-        for x in range(offset, TILE_PX, 8):
-            cv.rect(ox + x, y + 1, 1, 3, pal["roof_dark"])
-    cv.rect(ox, oy + 20, TILE_PX, 3, pal["roof_light"])
-    cv.rect(ox, oy + 20, TILE_PX, 1, shade(pal["roof_light"], 26))
-    cv.rect(ox, oy + 23, TILE_PX, 2, pal["roof_dark"])
-    cv.rect(ox, oy + 25, TILE_PX, 7, rgba(52, 38, 30, 120))
-    _house_bargeboard(cv, ox, oy, pal, edge, 0, 25)
-    _house_clear_corners(cv, ox, oy)
+    _roof_courses(cv, ox, oy, pal, rng, (0, 8, 16, 24, 32, 40))
+    cv.rect(ox, oy + 48, 64, 4, pal["ridge"])
+    cv.rect(ox, oy + 52, 64, 5, pal["timber"])
+    cv.rect(ox, oy + 57, 64, 7, pal["timber_dark"])
+    _architecture_end(cv, ox, oy, pal, edge, 0, 48)
+
+
+def _house_wall_base(cv: Canvas, ox: int, oy: int, pal: dict, rng: random.Random) -> None:
+    cv.rect(ox, oy, 64, 64, pal["wall"])
+    cv.rect(ox, oy + 4, 64, 5, pal["wall_shadow"])
+    for i in range(7):
+        x = rng.randrange(9, 49)
+        y = rng.randrange(11, 54)
+        cv.rect(ox + x, oy + y, rng.randrange(3, 8), 2, shade(pal["wall"], -9))
+    cv.rect(ox, oy, 64, 4, pal["timber_dark"])
+    cv.rect(ox + 1, oy + 4, 5, 53, pal["timber"])
+    cv.rect(ox + 58, oy + 4, 5, 53, pal["timber_dark"])
+    cv.rect(ox, oy + 4, 2, 52, pal["timber_dark"])
+    cv.rect(ox + 62, oy + 4, 2, 52, pal["timber_dark"])
+    cv.rect(ox, oy + 56, 64, 8, pal["wall_shadow"])
+    cv.rect(ox, oy + 62, 64, 2, pal["timber_dark"])
 
 
 def draw_house_wall(cv: Canvas, ox: int, oy: int, rng: random.Random, palette: dict) -> None:
     _house_wall_base(cv, ox, oy, palette, rng)
-    _house_clear_corners(cv, ox, oy)
+    cv.line(ox + 5, oy + 48, ox + 27, oy + 26, palette["wall_shadow"])
+    cv.line(ox + 6, oy + 49, ox + 28, oy + 27, palette["wall_shadow"])
 
 
 def draw_house_window(cv: Canvas, ox: int, oy: int, rng: random.Random, palette: dict) -> None:
-    """Lit window with a cross frame and a flower box under the sill."""
     pal = palette
     _house_wall_base(cv, ox, oy, pal, rng)
-    frame = pal["timber_dark"]
-    cv.rect(ox + 8, oy + 7, 17, 17, frame)
-    cv.rect(ox + 9, oy + 8, 15, 15, HOUSE_GLASS)
-    cv.rect(ox + 9, oy + 8, 15, 5, HOUSE_GLASS_LIGHT)
-    cv.rect(ox + 15, oy + 8, 2, 15, frame)
-    cv.rect(ox + 9, oy + 15, 15, 2, frame)
-    cv.rect(ox + 7, oy + 23, 19, 2, pal["timber"])
-    cv.rect(ox + 7, oy + 25, 19, 1, pal["timber_dark"])
-    cv.rect(ox + 8, oy + 25, 17, 2, rgba(112, 70, 40))
-    for i in range(5):
-        fx = ox + 10 + i * 3
-        cv.set(fx, oy + 24, rgba(84, 144, 66))
-        cv.set(fx, oy + 23, rng.choice([rgba(230, 92, 92), rgba(244, 204, 88), rgba(232, 150, 196)]))
-    _house_clear_corners(cv, ox, oy)
+    cv.rect(ox + 13, oy + 12, 38, 34, pal["timber_dark"])
+    for x in (16, 34):
+        cv.rect(ox + x, oy + 16, 14, 25, pal["glass"])
+        cv.rect(ox + x + 2, oy + 17, 10, 5, shade(pal["glass"], 35))
+    cv.rect(ox + 16, oy + 28, 32, 3, pal["timber_dark"])
+    cv.rect(ox + 10, oy + 42, 44, 4, pal["timber"])
+    cv.rect(ox + 12, oy + 46, 40, 5, pal["timber_dark"])
+    for x in (17, 24, 36, 44):
+        cv.rect(ox + x, oy + 43, 4, 3, rgba(84, 115, 78))
+        cv.rect(ox + x + 1, oy + 41, 3, 3, pal["ridge"])
+
+
+def _door_leaf(cv: Canvas, ox: int, oy: int, w: int, h: int, pal: dict) -> None:
+    cv.rect(ox, oy, w, h, pal["timber"])
+    cv.rect(ox + 2, oy + 1, 2, h - 1, shade(pal["timber"], 20))
+    cv.rect(ox + w - 3, oy, 3, h, pal["timber_dark"])
+    cv.rect(ox, oy + h - 11, w, 3, pal["timber_dark"])
+    cv.rect(ox + w - 7, oy + h // 2, 4, 3, HOUSE_GLASS_LIGHT)
 
 
 def draw_house_door(cv: Canvas, ox: int, oy: int, rng: random.Random, palette: dict) -> None:
-    """Open doorway with a warm-lit interior and a stone threshold (walkable)."""
     pal = palette
     _house_wall_base(cv, ox, oy, pal, rng)
-    frame = pal["timber_dark"]
-    cv.rect(ox + 6, oy + 3, 20, 28, frame)
-    cv.rect(ox + 7, oy + 4, 18, 27, HOUSE_GLOW)
-    cv.rect(ox + 7, oy + 4, 18, 5, HOUSE_GLASS_LIGHT)
-    # Door leaf swung to the left, planks and knob.
-    cv.rect(ox + 7, oy + 4, 4, 27, rgba(120, 76, 40))
-    cv.rect(ox + 10, oy + 4, 1, 27, rgba(88, 54, 30))
-    cv.rect(ox + 14, oy + 4, 1, 27, rgba(88, 54, 30))
-    cv.set(ox + 19, oy + 18, rgba(232, 190, 82))
-    cv.rect(ox + 7, oy + 29, 19, 3, rgba(148, 142, 130))
-    cv.rect(ox + 7, oy + 29, 19, 1, rgba(180, 174, 160))
-    _house_clear_corners(cv, ox, oy)
-
-
-# ---------------------------------------------------------------------------
-# Shop parts (JGT-136): 32 px cells assembled into 8x5 / 7x5 shops. The style
-# is a flat parapet with a hanging sign band, a striped market awning, a wide
-# display window with a counter and a warm honey-timber wall, deliberately
-# unlike the red/cream and slate/sage houses. Every cell keeps its four corner
-# pixels transparent (atlas contract).
-# ---------------------------------------------------------------------------
-
-SHOP_PALETTES = {
-    "m": {
-        "parapet": rgba(148, 100, 58),
-        "parapet_light": rgba(190, 142, 86),
-        "wall": rgba(206, 164, 104),
-        "wall_shadow": rgba(172, 130, 78),
-        "timber": rgba(106, 66, 36),
-        "timber_dark": rgba(68, 42, 22),
-        "awning_a": rgba(208, 118, 46),
-        "awning_b": rgba(234, 208, 150),
-        "sign_board": rgba(76, 46, 28),
-        "sign_ink": rgba(244, 220, 150),
-    },
-}
-
-
-def _shop_clear_corners(cv: Canvas, ox: int, oy: int) -> None:
-    """Decor cells must keep their four corner pixels transparent."""
-    _house_clear_corners(cv, ox, oy)
+    cv.rect(ox + 12, oy + 6, 40, 55, pal["timber_dark"])
+    cv.rect(ox + 15, oy + 10, 35, 48, shade(HOUSE_GLOW, -49))
+    cv.rect(ox + 19, oy + 12, 28, 40, HOUSE_GLOW)
+    cv.rect(ox + 28, oy + 13, 15, 7, HOUSE_GLASS_LIGHT)
+    cv.rect(ox + 16, oy + 50, 32, 8, shade(HOUSE_GLOW, -22))
+    _door_leaf(cv, ox + 15, oy + 10, 14, 48, pal)
+    cv.rect(ox + 14, oy + 58, 36, 6, rgba(128, 124, 116))
+    cv.rect(ox + 14, oy + 58, 36, 2, rgba(180, 174, 160))
 
 
 def _shop_wall_base(cv: Canvas, ox: int, oy: int, pal: dict, rng: random.Random) -> None:
-    """Warm timber-and-daub wall with plank bands; used by wall, window and door."""
-    wall = pal["wall"]
-    cv.rect(ox, oy, TILE_PX, TILE_PX, wall)
-    for row in range(0, 28, 7):
-        cv.rect(ox, oy + row, TILE_PX, 1, shade(wall, -20))
-        cv.rect(ox, oy + row + 1, TILE_PX, 1, shade(wall, 12))
-    for _ in range(7):
-        cv.set(
-            ox + 4 + rng.randrange(24),
-            oy + 5 + rng.randrange(21),
-            shade(wall, rng.choice([-12, -6, 8, 14])),
-        )
-    cv.rect(ox, oy, 3, TILE_PX, pal["timber"])
-    cv.rect(ox, oy, 1, TILE_PX, shade(pal["timber"], 24))
-    cv.rect(ox + 29, oy, 3, TILE_PX, pal["timber_dark"])
-    cv.rect(ox, oy, TILE_PX, 3, pal["timber"])
-    cv.rect(ox, oy + 2, TILE_PX, 1, pal["timber_dark"])
-    cv.rect(ox, oy + 27, TILE_PX, 2, pal["wall_shadow"])
-    cv.rect(ox, oy + 29, TILE_PX, 3, pal["timber_dark"])
-    cv.rect(ox, oy + 29, TILE_PX, 1, shade(pal["timber"], -6))
+    cv.rect(ox, oy, 64, 64, pal["wall"])
+    for row, y in enumerate(range(8, 56, 12)):
+        cv.rect(ox, oy + y, 64, 2, pal["wall_shadow"])
+        cv.rect(ox, oy + y + 2, 64, 2, shade(pal["wall"], 12))
+        for x in range(10 + row % 2 * 10, 56, 20):
+            cv.rect(ox + x, oy + y + 3, 2, 9, pal["wall_shadow"])
+            cv.rect(ox + x + 3, oy + y + 6, rng.randrange(3, 8), 2, shade(pal["wall"], -8))
+    cv.rect(ox, oy, 64, 6, pal["timber_dark"])
+    cv.rect(ox + 1, oy + 6, 5, 50, pal["timber"])
+    cv.rect(ox + 58, oy + 6, 5, 50, pal["timber_dark"])
+    cv.rect(ox, oy + 6, 2, 50, pal["timber_dark"])
+    cv.rect(ox + 62, oy + 6, 2, 50, pal["timber_dark"])
+    cv.rect(ox, oy + 56, 64, 8, pal["timber"])
+    cv.rect(ox, oy + 62, 64, 2, pal["timber_dark"])
 
 
 def draw_shop_parapet(cv: Canvas, ox: int, oy: int, rng: random.Random, palette: dict, edge: str) -> None:
-    """Flat parapet row with a continuous hanging sign band across the shop top."""
     pal = palette
-    body = pal["parapet"]
-    cv.rect(ox, oy + 6, TILE_PX, 26, body)
-    for x in range(0, TILE_PX, 8):
-        cv.rect(ox + x, oy + 9, 1, 23, shade(body, -16))
-        cv.rect(ox + x + 1, oy + 9, 1, 23, shade(body, 8))
-    # Flat cap along the top of the shop.
-    cv.rect(ox, oy + 6, TILE_PX, 5, pal["parapet_light"])
-    cv.rect(ox, oy + 6, TILE_PX, 1, shade(pal["parapet_light"], 26))
-    cv.rect(ox, oy + 10, TILE_PX, 2, pal["timber_dark"])
-    # Hanging sign board with a lit middle plaque on the centre cell.
-    cv.rect(ox, oy + 13, TILE_PX, 12, pal["sign_board"])
-    cv.rect(ox, oy + 13, TILE_PX, 1, shade(pal["sign_board"], 28))
-    cv.rect(ox, oy + 24, TILE_PX, 1, shade(pal["sign_board"], -20))
+    cv.rect(ox, oy + 8, 64, 56, pal["parapet"])
+    cv.rect(ox, oy + 8, 64, 5, pal["parapet_light"])
+    cv.rect(ox, oy + 13, 64, 3, pal["timber"])
+    cv.rect(ox, oy + 19, 64, 4, shade(pal["parapet_light"], -13))
+    cv.rect(ox, oy + 25, 64, 24, pal["sign_board"])
+    cv.rect(ox, oy + 25, 64, 2, pal["parapet_light"])
+    cv.rect(ox, oy + 47, 64, 2, pal["timber_dark"])
+    cv.rect(ox, oy + 54, 64, 3, shade(pal["parapet"], -16))
+    cv.rect(ox, oy + 60, 64, 4, pal["timber_dark"])
+    for x in (8, 53):
+        cv.rect(ox + x, oy + 31, 3, 3, pal["parapet_light"])
+        cv.rect(ox + x, oy + 40, 3, 3, shade(pal["parapet_light"], -37))
     if edge == "m":
-        cv.rect(ox + 11, oy + 15, 10, 8, pal["sign_ink"])
-        cv.rect(ox + 13, oy + 17, 2, 4, pal["sign_board"])
-        cv.rect(ox + 17, oy + 17, 2, 4, pal["sign_board"])
-        cv.set(ox + 12, oy + 14, pal["timber_dark"])
-        cv.set(ox + 19, oy + 14, pal["timber_dark"])
-    elif edge == "l":
-        cv.rect(ox, oy + 13, 3, 12, pal["timber"])
-        cv.rect(ox, oy + 13, 1, 12, shade(pal["timber"], 20))
-        cv.set(ox + 5, oy + 15, shade(pal["sign_ink"], -20))
-    else:
-        cv.rect(ox + 29, oy + 13, 3, 12, pal["timber_dark"])
-        cv.rect(ox + 29, oy + 13, 1, 12, shade(pal["timber"], 8))
-        cv.set(ox + 26, oy + 15, shade(pal["sign_ink"], -20))
-    cv.rect(ox, oy + 27, TILE_PX, 5, rgba(44, 30, 20, 130))
-    _shop_clear_corners(cv, ox, oy)
+        cv.rect(ox + 16, oy + 29, 32, 17, pal["timber_dark"])
+        cv.rect(ox + 18, oy + 31, 28, 13, pal["sign_ink"])
+        cv.rect(ox + 22, oy + 35, 20, 5, pal["sign_board"])
+        cv.rect(ox + 29, oy + 33, 6, 9, pal["sign_board"])
+    _architecture_end(cv, ox, oy, pal, edge, 12, 48)
 
 
 def draw_shop_awning(cv: Canvas, ox: int, oy: int, rng: random.Random, palette: dict, edge: str) -> None:
-    """Striped market awning with a scalloped hem and timber end poles."""
     pal = palette
-    for x in range(TILE_PX):
-        depth = 24 - abs(4 - (x % 8))  # scalloped hem, alternating 21..25 px
-        stripe = pal["awning_a"] if (x // 4) % 2 == 0 else pal["awning_b"]
+    backing = shade(pal["wall_shadow"], -37)
+    outer_shadow = rgba(44, 38, 41, 130)
+    for x in range(64):
+        fold = (x + 8) % 16
+        depth = 51 - abs(8 - fold) // 2
+        stripe = pal["awning_a"] if ((x + 8) // 16) % 2 == 0 else pal["awning_b"]
         cv.rect(ox + x, oy, 1, depth, stripe)
-        cv.set(ox + x, oy + depth - 1, shade(stripe, -30))
-        cv.rect(ox + x, oy + depth, 1, TILE_PX - depth, rgba(42, 28, 18, 120))
-    cv.rect(ox, oy, TILE_PX, 3, pal["timber_dark"])
-    cv.rect(ox, oy + 1, TILE_PX, 1, pal["timber"])
-    if edge == "l":
-        cv.rect(ox, oy, 3, TILE_PX, pal["timber"])
-        cv.rect(ox, oy, 1, TILE_PX, shade(pal["timber"], 22))
-    elif edge == "r":
-        cv.rect(ox + 29, oy, 3, TILE_PX, pal["timber_dark"])
-        cv.rect(ox + 29, oy, 1, TILE_PX, shade(pal["timber"], 10))
-    _shop_clear_corners(cv, ox, oy)
+        cv.rect(ox + x, oy + 8, 1, 5, shade(stripe, 21))
+        cv.rect(ox + x, oy + 34, 1, depth - 34, shade(stripe, -19))
+        cv.rect(ox + x, oy + depth - 3, 1, 3, shade(stripe, -39))
+        outside = (edge == "l" and x < 2) or (edge == "r" and x >= 62)
+        cv.rect(ox + x, oy + depth, 1, 64 - depth, outer_shadow if outside else backing)
+    cv.rect(ox, oy, 64, 5, pal["timber_dark"])
+    cv.rect(ox, oy + 5, 64, 2, pal["timber"])
+    _architecture_end(cv, ox, oy, pal, edge, 0, 47)
 
 
 def draw_shop_wall(cv: Canvas, ox: int, oy: int, rng: random.Random, palette: dict) -> None:
     _shop_wall_base(cv, ox, oy, palette, rng)
-    _shop_clear_corners(cv, ox, oy)
+    cv.rect(ox + 12, oy + 16, 40, 6, palette["wall_shadow"])
+    cv.rect(ox + 13, oy + 16, 38, 2, palette["parapet_light"])
 
 
 def draw_shop_window(cv: Canvas, ox: int, oy: int, rng: random.Random, palette: dict) -> None:
-    """Wide display window over a timber counter with market goods."""
     pal = palette
     _shop_wall_base(cv, ox, oy, pal, rng)
-    frame = pal["timber_dark"]
-    cv.rect(ox + 4, oy + 5, 24, 18, frame)
-    cv.rect(ox + 5, oy + 6, 22, 16, HOUSE_GLASS)
-    cv.rect(ox + 5, oy + 6, 22, 5, HOUSE_GLASS_LIGHT)
-    cv.rect(ox + 12, oy + 6, 2, 16, frame)
-    cv.rect(ox + 20, oy + 6, 2, 16, frame)
-    cv.line(ox + 7, oy + 18, ox + 10, oy + 8, rgba(255, 250, 222, 150))
-    # Counter slab in front of the glass.
-    cv.rect(ox + 2, oy + 23, 28, 4, pal["timber"])
-    cv.rect(ox + 2, oy + 23, 28, 1, shade(pal["timber"], 26))
-    cv.rect(ox + 2, oy + 26, 28, 1, pal["timber_dark"])
-    goods = [rgba(224, 122, 48), rgba(126, 160, 68), rgba(206, 70, 64)]
-    for i, col in enumerate(goods):
-        cv.circle(ox + 8 + i * 7, oy + 21, 2, col)
-        cv.set(ox + 7 + i * 7, oy + 20, shade(col, 30))
-    _shop_clear_corners(cv, ox, oy)
+    cv.rect(ox + 6, oy + 10, 52, 37, pal["timber_dark"])
+    cv.rect(ox + 9, oy + 14, 46, 28, rgba(146, 115, 83))
+    cv.rect(ox + 9, oy + 14, 46, 6, rgba(217, 174, 109))
+    cv.rect(ox + 30, oy + 14, 4, 30, pal["timber"])
+    for x, color in ((15, pal["sign_ink"]), (25, rgba(163, 105, 72)), (41, rgba(106, 154, 118)), (49, pal["sign_ink"])):
+        cv.rect(ox + x - 3, oy + 33, 7, 10, color)
+        cv.rect(ox + x - 2, oy + 30, 5, 4, shade(color, 26))
+    cv.rect(ox + 4, oy + 43, 56, 4, pal["parapet_light"])
+    cv.rect(ox + 6, oy + 47, 52, 5, pal["timber_dark"])
 
 
 def draw_shop_door(cv: Canvas, ox: int, oy: int, rng: random.Random, palette: dict) -> None:
-    """Open shop doorway with a lit transom and a stone threshold (walkable)."""
     pal = palette
     _shop_wall_base(cv, ox, oy, pal, rng)
-    frame = pal["timber_dark"]
-    # Transom window above the door.
-    cv.rect(ox + 10, oy + 3, 14, 4, frame)
-    cv.rect(ox + 11, oy + 4, 12, 2, HOUSE_GLASS_LIGHT)
-    # Doorway with the leaf swung to the left.
-    cv.rect(ox + 10, oy + 7, 14, 23, frame)
-    cv.rect(ox + 11, oy + 8, 12, 22, HOUSE_GLOW)
-    cv.rect(ox + 11, oy + 8, 12, 4, HOUSE_GLASS_LIGHT)
-    cv.rect(ox + 11, oy + 8, 4, 22, rgba(126, 82, 44))
-    cv.rect(ox + 14, oy + 8, 1, 22, rgba(92, 56, 30))
-    cv.rect(ox + 17, oy + 8, 1, 22, rgba(92, 56, 30))
-    cv.set(ox + 20, oy + 19, rgba(236, 198, 92))
-    cv.rect(ox + 8, oy + 29, 18, 3, rgba(150, 144, 132))
-    cv.rect(ox + 8, oy + 29, 18, 1, rgba(182, 176, 162))
-    _shop_clear_corners(cv, ox, oy)
+    cv.rect(ox + 12, oy + 7, 40, 54, pal["timber_dark"])
+    cv.rect(ox + 16, oy + 10, 32, 9, pal["sign_ink"])
+    cv.rect(ox + 23, oy + 10, 2, 9, pal["timber"])
+    cv.rect(ox + 39, oy + 10, 2, 9, pal["timber"])
+    cv.rect(ox + 16, oy + 22, 32, 37, shade(HOUSE_GLOW, -46))
+    cv.rect(ox + 26, oy + 25, 19, 27, HOUSE_GLOW)
+    cv.rect(ox + 29, oy + 26, 14, 4, pal["sign_ink"])
+    _door_leaf(cv, ox + 16, oy + 22, 13, 37, pal)
+    cv.rect(ox + 12, oy + 58, 40, 6, pal["wall_shadow"])
+    cv.rect(ox + 12, oy + 58, 40, 2, pal["parapet_light"])
 
 
 def draw_decor_fountain(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
@@ -1185,7 +1081,6 @@ TILE_DRAWERS = {
     (6, 1): partial(draw_legacy_prop, drawer=draw_decor_tree),
     (7, 1): partial(draw_legacy_prop, drawer=draw_decor_rock),
     (0, 2): partial(draw_legacy_prop, drawer=draw_decor_grass_tuft),
-    (1, 2): draw_decor_house,
     (2, 2): draw_decor_fountain,
     (3, 2): draw_decor_torch,
     (4, 2): draw_decor_bones,
@@ -1195,7 +1090,15 @@ TILE_DRAWERS = {
     (0, 3): draw_gate_floor,
     (1, 3): draw_gate_post,
     (4, 3): draw_decor_tower,
-    # Shop parts (JGT-136), layout mirrored in data/tilesets/floor1.json.
+}
+
+TILE_DRAWERS.update({(col, row): partial(draw_legacy_route, drawer=drawer) for col, row, drawer in ROUTE_DRAWERS})
+
+TILE_DRAWERS.update({cell: partial(draw_legacy_stone, drawer=drawer) for cell, drawer in STONE_DRAWERS.items()})
+
+
+ARCHITECTURE_DRAWERS = {
+    (1, 2): draw_decor_house,
     (5, 3): partial(draw_shop_parapet, palette=SHOP_PALETTES["m"], edge="l"),
     (6, 3): partial(draw_shop_parapet, palette=SHOP_PALETTES["m"], edge="m"),
     (7, 3): partial(draw_shop_parapet, palette=SHOP_PALETTES["m"], edge="r"),
@@ -1205,7 +1108,6 @@ TILE_DRAWERS = {
     (5, 6): partial(draw_shop_wall, palette=SHOP_PALETTES["m"]),
     (6, 6): partial(draw_shop_window, palette=SHOP_PALETTES["m"]),
     (7, 6): partial(draw_shop_door, palette=SHOP_PALETTES["m"]),
-    # House parts (JGT-123), layout mirrored in data/tilesets/floor1.json.
     (0, 4): partial(draw_house_ridge, palette=HOUSE_PALETTES["a"], edge="l"),
     (1, 4): partial(draw_house_ridge, palette=HOUSE_PALETTES["a"], edge="m"),
     (2, 4): partial(draw_house_ridge, palette=HOUSE_PALETTES["a"], edge="r"),
@@ -1226,9 +1128,23 @@ TILE_DRAWERS = {
     (1, 6): partial(draw_house_door, palette=HOUSE_PALETTES["b"]),
 }
 
-TILE_DRAWERS.update({(col, row): partial(draw_legacy_route, drawer=drawer) for col, row, drawer in ROUTE_DRAWERS})
 
-TILE_DRAWERS.update({cell: partial(draw_legacy_stone, drawer=drawer) for cell, drawer in STONE_DRAWERS.items()})
+def _architecture_cell(col: int, row: int, seed: int) -> Canvas:
+    art = Canvas(ARCHITECTURE_PX, ARCHITECTURE_PX)
+    rng = random.Random(seed + row * ATLAS_COLS + col)
+    ARCHITECTURE_DRAWERS[col, row](art, 0, 0, rng)
+    return art
+
+
+def generate_architecture(tiles_dir: str, seed: int) -> None:
+    size = ARCHITECTURE_PX
+    atlas = Canvas(ATLAS_COLS * size, ATLAS_ROWS * size)
+    for col, row in ARCHITECTURE_DRAWERS:
+        art = _architecture_cell(col, row, seed)
+        for y in range(size):
+            start = ((row * size + y) * atlas.width + col * size) * 4
+            atlas.data[start:start + size * 4] = art.data[y * size * 4:(y + 1) * size * 4]
+    write_png(os.path.join(tiles_dir, "architecture.png"), atlas.width, atlas.height, atlas.data)
 
 
 def generate_stonework(tiles_dir: str, seed: int) -> None:
@@ -1247,6 +1163,11 @@ def generate(out_path: str, seed: int = DEFAULT_SEED, floor1_base: str | None = 
         canvas.clip = (ox, oy, ox + TILE_PX, oy + TILE_PX)
         rng = random.Random(seed + row * ATLAS_COLS + col)
         drawer(canvas, ox, oy, rng)
+    for col, row in ARCHITECTURE_DRAWERS:
+        ox, oy = col * TILE_PX, row * TILE_PX
+        canvas.clip = (ox, oy, ox + TILE_PX, oy + TILE_PX)
+        _legacy_cell(canvas, ox, oy, _architecture_cell(col, row, seed))
+        _house_clear_corners(canvas, ox, oy)
     if floor1_base:
         preserve_floor1_dungeon(canvas, floor1_base)
     canvas.clip = (0, 0, canvas.width, canvas.height)
@@ -1313,6 +1234,7 @@ def main() -> None:
     parser.add_argument("--meadow-dir", help="Also write the native meadow and foliage atlases.")
     parser.add_argument("--routes-dir", help="Also write the native road and path atlas.")
     parser.add_argument("--stonework-dir", help="Also write the native stonework atlas.")
+    parser.add_argument("--architecture-dir", help="Also write the native architecture atlas.")
     parser.add_argument("--floor1-base", help="Preserve the dungeon cells from this Floor 1 PNG.")
     args = parser.parse_args()
     generate(args.out, args.seed, args.floor1_base)
@@ -1320,6 +1242,8 @@ def main() -> None:
         generate_meadow(args.meadow_dir, args.seed)
     if args.stonework_dir:
         generate_stonework(args.stonework_dir, args.seed)
+    if args.architecture_dir:
+        generate_architecture(args.architecture_dir, args.seed)
     if args.routes_dir:
         generate_routes(args.routes_dir, args.seed)
 

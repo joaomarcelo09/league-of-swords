@@ -389,3 +389,97 @@ func test_other_atlas_cells_preserve_original_art() -> void:
 				if pixel.a != original_pixel.a or (pixel.a > 0.0 and pixel != original_pixel):
 					fail_test("original visible atlas changed at %s" % str(Vector2i(x, y)))
 					return
+
+
+func test_native_architecture_modules_and_legacy_samples() -> void:
+	var ts := _tileset()
+	var native := _architecture_png(ZoneView.ARCHITECTURE_TEXTURE_PATH)
+	var world_atlas := _architecture_png(TilesetData.DEFAULT_ATLAS)
+	var floor_atlas := _architecture_png(ATLAS_PATH)
+	if native.is_empty() or world_atlas.is_empty() or floor_atlas.is_empty():
+		return
+	assert_eq(native.get_size(), Vector2i(512, 448))
+	assert_eq(world_atlas.get_size(), Vector2i(256, 224))
+	assert_eq(floor_atlas.get_size(), world_atlas.get_size())
+	var cells := {}
+	var roles: Array[String] = []
+	for decor: String in ts.decor:
+		if ZoneView.is_architecture_decor(decor):
+			roles.append(decor)
+			cells[ts.decor_coords(decor)] = true
+	assert_eq(roles.size(), 32)
+	assert_eq(cells.size(), 28)
+	for path: String in [TilesetData.DEFAULT_ATLAS, ATLAS_PATH]:
+		_assert_architecture_layer(path, roles)
+	for pair: Array in [
+		["house_a_wall_cartographer", "house_a_wall"],
+		["house_b_wall_watchkeeper", "house_b_wall"],
+		["shop_wall_smith", "shop_wall"],
+		["shop_wall_apothecary", "shop_wall"],
+	]:
+		assert_eq(ts.decor_coords(pair[0]), ts.decor_coords(pair[1]))
+	var art := {}
+	var corners := [Vector2i.ZERO, Vector2i(31, 0), Vector2i(0, 31), Vector2i(31, 31)]
+	for cell: Vector2i in cells:
+		var region := native.get_region(Rect2i(cell * 64, Vector2i(64, 64)))
+		var samples_match := true
+		for y in range(32):
+			for x in range(32):
+				var pixel := Vector2i(x, y)
+				var expected := Color.TRANSPARENT if pixel in corners else region.get_pixelv(pixel * 2 + Vector2i.ONE)
+				var atlas_pixel := cell * 32 + pixel
+				for atlas: Image in [world_atlas, floor_atlas]:
+					var actual := atlas.get_pixelv(atlas_pixel)
+					if actual.a != expected.a or (actual.a > 0.0 and actual != expected):
+						samples_match = false
+		assert_true(samples_match, "Both legacy atlases sample the native artwork at %s" % cell)
+		assert_gt(_opaque_pixel_count(native, cell, 64), 500)
+		var bytes := region.get_data()
+		assert_false(bytes in art.values(), "Architecture module at %s is distinct" % cell)
+		art[cell] = bytes
+
+	var miniature := native.get_region(Rect2i(ts.decor_coords("house") * 64, Vector2i(64, 64)))
+	assert_eq(miniature.get_pixel(0, 30).a, 0.0)
+	assert_eq(miniature.get_pixel(63, 30).a, 0.0)
+	var cue_texture := load(ZoneView.SHOP_CUE_TEXTURE_PATH) as Texture2D
+	assert_not_null(cue_texture)
+	if cue_texture == null:
+		return
+	var cues := cue_texture.get_image()
+	assert_eq(cues.get_size(), Vector2i(128, 64))
+	for y in range(64):
+		assert_eq(cues.get_pixel(64, y).a, cues.get_pixel(127, y).a, "Awning cue joins at y=%d" % y)
+		if cues.get_pixel(64, y).a > 0.0:
+			assert_eq(cues.get_pixel(64, y), cues.get_pixel(127, y))
+	assert_eq(cues.get_pixel(0, 32).a, 0.0)
+	assert_eq(cues.get_pixel(63, 32).a, 0.0)
+	assert_eq(cues.get_pixel(31, 32).a, 1.0)
+
+
+func _assert_architecture_layer(path: String, roles: Array[String]) -> void:
+	var symbols := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef"
+	var legend := {}
+	for i in range(roles.size()):
+		legend[symbols.substr(i, 1)] = {"type": "town_floor", "walkable": true, "decor": roles[i]}
+	var zone := Zone.load_from_strings(symbols, {"entry": [0, 0], "legend": legend})
+	var view: ZoneView = autofree(ZoneView.new())
+	var ts := view.load_tileset()
+	ts.atlas_path = path
+	view.build(zone)
+	var layer := view.get_node_or_null("DecorLayer/Architecture") as TileMapLayer
+	assert_not_null(layer, path)
+	if layer == null:
+		return
+	assert_eq(layer.tile_set.tile_size, Vector2i(64, 64))
+	assert_eq(layer.scale, Vector2(0.5, 0.5))
+	for i in range(roles.size()):
+		var tile := Vector2i(i, 0)
+		assert_eq(layer.get_cell_atlas_coords(tile), view.tileset.decor_coords(roles[i]), roles[i])
+		assert_eq(layer.map_to_local(tile) * layer.scale, view.tile_to_world(tile))
+		assert_eq(view.decor_layer.get_cell_source_id(tile), -1)
+
+
+func _architecture_png(path: String) -> Image:
+	var image := Image.new()
+	assert_eq(image.load_png_from_buffer(FileAccess.get_file_as_bytes(path)), OK, path)
+	return image

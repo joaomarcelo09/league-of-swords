@@ -388,3 +388,187 @@ func test_entry_reaches_every_building_door() -> void:
 
 	for door: Vector2i in doors:
 		assert_true(seen.has(door), "entry reaches building door at %s" % str(door))
+
+
+func test_assembled_architecture_seams_across_chunks() -> void:
+	var cells := _building_cells()
+	var footprints := _components(cells)
+	assert_eq(footprints.size(), 79)
+	var roles := {}
+	var chunks := {}
+	for tile: Vector2i in cells:
+		roles[cells[tile]] = true
+		chunks[world.chunk_id_at_tile(tile)] = true
+	assert_eq(roles.size(), 31)
+	assert_eq(chunks.size(), 16)
+	for chunk_id: String in world.chunk_ids():
+		assert_true(zones[chunk_id].is_valid(), chunk_id)
+	assert_eq(cells.get(Vector2i(62, 56)), "shop_parapet_m")
+	assert_eq(cells.get(Vector2i(62, 57)), "house_b_door")
+	assert_true(_walkable(Vector2i(62, 58)))
+
+	var ts := TilesetData.load_file(TILESET_PATH)
+	for path: String in [ATLAS_PATH, ts.atlas_path]:
+		_assert_mixed_parapet_placement(path)
+	for path: String in [ATLAS_PATH, ts.atlas_path, ZoneView.ARCHITECTURE_TEXTURE_PATH]:
+		var image := Image.new()
+		var error := image.load_png_from_buffer(FileAccess.get_file_as_bytes(path))
+		assert_eq(error, OK, path)
+		if error != OK:
+			continue
+		var tile_px := 64 if path == ZoneView.ARCHITECTURE_TEXTURE_PATH else 32
+		var modules := {}
+		for role: String in roles:
+			var rect := Rect2i(ts.decor_coords(role) * tile_px, Vector2i.ONE * tile_px)
+			modules[role] = image.get_region(rect)
+		_assert_assembled_rows(path, footprints, cells, modules, tile_px)
+		var parapet: Image = modules["shop_parapet_m"]
+		var backing: Image = modules["house_b_wall"]
+		assert_true(_mixed_parapet_is_backed(parapet, backing, tile_px), path)
+
+
+func _assert_mixed_parapet_placement(path: String) -> void:
+	var view: ZoneView = autofree(ZoneView.new())
+	var ts := view.load_tileset()
+	ts.atlas_path = path
+	view.build(zones["floor1_x1_y1"])
+	var architecture := view.decor_layer.get_node("Architecture") as TileMapLayer
+	var backing := view.decor_layer.get_node_or_null("ParapetBacking") as TileMapLayer
+	assert_not_null(backing, path)
+	if backing == null:
+		return
+	var tile := Vector2i(30, 24)
+	assert_eq(backing.get_used_cells(), [tile], path)
+	assert_eq(backing.get_cell_source_id(tile), ZoneView.ATLAS_SOURCE_ID, path)
+	assert_eq(backing.get_cell_atlas_coords(tile), ts.decor_coords("house_b_wall"), path)
+	assert_eq(architecture.get_cell_source_id(tile), ZoneView.ATLAS_SOURCE_ID, path)
+	assert_eq(architecture.get_cell_atlas_coords(tile), ts.decor_coords("shop_parapet_m"), path)
+	assert_eq(backing.tile_set, architecture.tile_set, path)
+	assert_eq(backing.scale, architecture.scale, path)
+	assert_true(backing.show_behind_parent, path)
+	assert_lt(backing.get_index(), architecture.get_index(), path)
+	assert_eq(view.decor_layer.get_cell_source_id(tile), -1, path)
+	assert_eq(view.shop_cue_layer.get_cell_source_id(tile), -1, path)
+	var generic := view.decor_layer.get_node("GenericShopCues") as TileMapLayer
+	assert_eq(generic.get_cell_source_id(tile), -1, path)
+	view.build(null)
+	assert_true(backing.get_used_cells().is_empty(), path)
+
+
+func _mixed_parapet_is_backed(parapet: Image, backing: Image, tile_px: int) -> bool:
+	var inset := 1 if tile_px == 32 else 0
+	for y in range(floori(tile_px * 0.125)):
+		for x in range(inset, tile_px - inset):
+			if parapet.get_pixel(x, y).a != 0.0 or backing.get_pixel(x, y).a != 1.0:
+				return false
+	return true
+
+
+func _assert_assembled_rows(path: String, footprints: Array, cells: Dictionary, modules: Dictionary, tile_px: int) -> void:
+	var rows := 0
+	var horizontal_crossings := 0
+	var vertical_crossings := 0
+	var widths := {}
+	for footprint: Array in footprints:
+		var rect := _rect(footprint)
+		var last := rect.end - Vector2i.ONE
+		horizontal_crossings += int(world.chunk_id_at_tile(rect.position) != world.chunk_id_at_tile(Vector2i(last.x, rect.position.y)))
+		vertical_crossings += int(world.chunk_id_at_tile(rect.position) != world.chunk_id_at_tile(Vector2i(rect.position.x, last.y)))
+		widths[rect.size.x] = true
+
+		var first: String = cells[rect.position]
+		var top_prefix := first.trim_suffix("_l")
+		var second: String = cells[rect.position + Vector2i.DOWN]
+		var lower_prefix := second.trim_suffix("_l")
+		for row in range(2):
+			var prefix := top_prefix if row == 0 else lower_prefix
+			var previous: Image = null
+			for x in range(rect.size.x):
+				var tile := rect.position + Vector2i(x, row)
+				var role: String = cells[tile]
+				var suffix := "_m"
+				if x == 0:
+					suffix = "_l"
+				elif x == rect.size.x - 1:
+					suffix = "_r"
+				assert_eq(role, prefix + suffix, "%s row role at %s" % [path, tile])
+				var current: Image = modules[role]
+				if previous != null:
+					assert_true(_horizontal_seam_matches(previous, current, tile_px), "%s horizontal seam at %s" % [path, tile])
+				previous = current
+			rows += 1
+
+		for x in range(rect.size.x):
+			var top := rect.position + Vector2i(x, 0)
+			var upper: Image = modules[cells[top]]
+			var lower: Image = modules[cells[top + Vector2i.DOWN]]
+			var wall: Image = modules[cells[top + Vector2i.DOWN * 2]]
+			assert_true(_covered_join(upper, lower, tile_px), "%s roof joint at %s" % [path, top])
+			assert_true(_covered_join(lower, wall, tile_px), "%s eave or awning joint at %s" % [path, top])
+			if top_prefix == "shop_parapet":
+				var cap := upper.get_region(Rect2i(0, 0, tile_px, floori(tile_px * 0.125)))
+				assert_false(cap.get_used_rect().has_area(), "%s shop parapet silhouette at %s" % [path, top])
+				assert_true(_awning_backing_matches(lower, x, rect.size.x, tile_px), "%s awning backing at %s" % [path, top])
+		_assert_facade_seams(path, rect, cells, modules, tile_px)
+
+	assert_eq(rows, 158, path)
+	assert_eq(horizontal_crossings, 16, path)
+	assert_eq(vertical_crossings, 16, path)
+	assert_eq(widths.size(), 2, path)
+	assert_true(widths.has(7) and widths.has(8), path)
+
+
+func _awning_backing_matches(awning: Image, column: int, width: int, tile_px: int) -> bool:
+	var inset := 1 if tile_px == 32 else 2
+	var left := inset if column == 0 else 0
+	var right := tile_px - inset if column == width - 1 else tile_px
+	var bottom := tile_px - 1
+	if tile_px == 32:
+		bottom -= 1
+	for y in range(floori(tile_px * 0.75), bottom + 1):
+		for x in range(left, right):
+			if awning.get_pixel(x, y).a != 1.0:
+				return false
+	for x in range(tile_px):
+		if x < left or x >= right:
+			var alpha := awning.get_pixel(x, bottom).a
+			if alpha <= 0.0 or alpha >= 1.0:
+				return false
+	return true
+
+
+func _assert_facade_seams(path: String, rect: Rect2i, cells: Dictionary, modules: Dictionary, tile_px: int) -> void:
+	var plaque := Vector2i(62, 56)
+	for y in range(rect.position.y + 2, rect.end.y):
+		for x in range(rect.position.x, rect.end.x):
+			var tile := Vector2i(x, y)
+			var panel: Image = modules[cells[tile]]
+			var right := tile + Vector2i.RIGHT
+			var below := tile + Vector2i.DOWN
+			if tile == plaque:
+				var door: Image = modules[cells[below]]
+				assert_true(_covered_join(panel, door, tile_px), "%s mixed parapet meets Tavi's door" % path)
+				assert_eq(panel.get_pixel(floori(tile_px * 0.5), floori(tile_px * 0.625)).a, 1.0, path)
+				continue
+			if rect.has_point(right) and right != plaque:
+				assert_true(_horizontal_seam_matches(panel, modules[cells[right]], tile_px), "%s facade at %s" % [path, tile])
+			if rect.has_point(below) and below != plaque:
+				assert_true(_covered_join(panel, modules[cells[below]], tile_px), "%s facade rows at %s" % [path, tile])
+
+
+func _horizontal_seam_matches(left: Image, right: Image, tile_px: int) -> bool:
+	var inset := 1 if tile_px == 32 else 0
+	for y in range(inset, tile_px - inset):
+		var a := left.get_pixel(tile_px - 1, y)
+		var b := right.get_pixel(0, y)
+		if a.a != b.a or (a.a > 0.0 and a != b):
+			return false
+	return true
+
+
+func _covered_join(upper: Image, lower: Image, tile_px: int) -> bool:
+	var inset := 1 if tile_px == 32 else 0
+	for x in range(inset, tile_px - inset):
+		if upper.get_pixel(x, tile_px - 1).a == 0.0 or lower.get_pixel(x, 0).a != 1.0:
+			return false
+	return true
