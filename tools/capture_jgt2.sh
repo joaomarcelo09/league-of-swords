@@ -54,7 +54,12 @@ def verify_route(directory, route, frames, center, step):
     distance = 0.0
     site, mode = directory.parent.name, directory.name
     for tick, sample in enumerate(frames):
-        heading = ("east" if tick < 78 else "west") if turn else route
+        if not turn:
+            heading = route
+        elif tick < 78:
+            heading = "east"
+        else:
+            heading = "west"
         walking = 37 <= tick < walk_end
         action = "walk" if walking else "idle"
         if walking:
@@ -64,14 +69,25 @@ def verify_route(directory, route, frames, center, step):
             distance += step
         frame_count = 8 if walking else 5
         px, py = sample["player_world"]
-        if (sample["tick"] != tick or sample["direction"] != heading or sample["action"] != action
-                or not 0 <= sample["frame"] < frame_count
-                or not 0 <= sample["current_frame"] < frame_count
-                or not math.isclose(px, x, rel_tol=0, abs_tol=position_tolerance_px)
-                or not math.isclose(py, y, rel_tol=0, abs_tol=position_tolerance_px)
-                or not math.isclose(sample["distance_tiles"] * 32, distance, rel_tol=0, abs_tol=1e-6)
-                or (mode == "staged" and not sample.get("pose"))):
-            raise SystemExit(f"Invalid {site}/{mode}/{route} tick {tick}. Expected {heading} {action}.")
+        location = f"{site}/{mode}/{route} tick {tick}"
+        if sample["tick"] != tick:
+            raise SystemExit(f"Invalid sample tick for {location}: got {sample['tick']}")
+        if sample["direction"] != heading:
+            raise SystemExit(f"Invalid direction for {location}: expected {heading}")
+        if sample["action"] != action:
+            raise SystemExit(f"Invalid action for {location}: expected {action}")
+        if not 0 <= sample["frame"] < frame_count:
+            raise SystemExit(f"Invalid frame for {location}: expected 0 to {frame_count - 1}")
+        if not 0 <= sample["current_frame"] < frame_count:
+            raise SystemExit(f"Invalid current_frame for {location}: expected 0 to {frame_count - 1}")
+        if not math.isclose(px, x, rel_tol=0, abs_tol=position_tolerance_px):
+            raise SystemExit(f"Invalid player_world x for {location}: expected {x} px, got {px} px")
+        if not math.isclose(py, y, rel_tol=0, abs_tol=position_tolerance_px):
+            raise SystemExit(f"Invalid player_world y for {location}: expected {y} px, got {py} px")
+        if not math.isclose(sample["distance_tiles"] * 32, distance, rel_tol=0, abs_tol=1e-6):
+            raise SystemExit(f"Invalid distance_tiles for {location}: expected {distance / 32}")
+        if mode == "staged" and not sample.get("pose"):
+            raise SystemExit(f"Missing staged pose for {location}")
         path = directory / route / f"{tick:03d}.png"
         if not path.is_file():
             raise SystemExit(f"Missing native frame {path}")
@@ -85,11 +101,20 @@ for site in ("meadow", "town"):
     for mode in ("current", "prototype", "staged"):
         directory = root / site / mode
         manifest = json.loads((directory / "manifest.json").read_text())
-        if (manifest.pop("mode") != mode or manifest["site"] != site
-                or manifest["viewport"] != [1280, 720] or manifest["zoom"] != 1
-                or manifest["tile_px"] != 32 or manifest["tick_hz"] != 30
-                or set(manifest["routes"]) != routes):
-            raise SystemExit(f"Invalid capture manifest for {site}/{mode}")
+        if manifest.pop("mode") != mode:
+            raise SystemExit(f"Invalid manifest mode for {site}/{mode}: expected {mode}")
+        if manifest["site"] != site:
+            raise SystemExit(f"Invalid manifest site for {site}/{mode}: expected {site}")
+        if manifest["viewport"] != [1280, 720]:
+            raise SystemExit(f"Invalid manifest viewport for {site}/{mode}: expected 1280x720")
+        if manifest["zoom"] != 1:
+            raise SystemExit(f"Invalid manifest zoom for {site}/{mode}: expected 1")
+        if manifest["tile_px"] != 32:
+            raise SystemExit(f"Invalid manifest tile_px for {site}/{mode}: expected 32")
+        if manifest["tick_hz"] != 30:
+            raise SystemExit(f"Invalid manifest tick_hz for {site}/{mode}: expected 30")
+        if set(manifest["routes"]) != routes:
+            raise SystemExit(f"Invalid manifest routes for {site}/{mode}: expected {', '.join(sorted(routes))}")
         for route, frames in manifest["routes"].items():
             verify_route(directory, route, frames, manifest["camera_center"], 4 * 32 / 30)
         if reference is None:
