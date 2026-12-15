@@ -3,6 +3,13 @@ extends GutTest
 const MAP_PATH := "res://data/zones/floor1/test_arena.map"
 const JSON_PATH := "res://data/zones/floor1/test_arena.json"
 const DATA_DIR := "res://data"
+const CAPTURE_SIZE := Vector2(1280, 720)
+
+class MeadowCapture extends "res://src/view/debug/bog_slime_capture.gd":
+	var capture_tick: int = 0
+
+	func _capture_tick() -> int:
+		return capture_tick
 
 var _registry: DataRegistry = null
 var _zone: Zone = null
@@ -833,3 +840,59 @@ func test_bog_slime_final_defeat_pose_is_visible_until_last_tick() -> void:
 	session.step(tick_dt)
 	layer.sync()
 	assert_false(layer.has_entity_view(slime.id))
+
+
+func test_bog_slime_capture_starts_on_grass_and_fills_the_viewport() -> void:
+	var capture := MeadowCapture.new()
+	add_child_autofree(capture)
+	var layer := capture.get_node("Slimes") as EntityLayer
+	var terrain := layer.zone_view
+	var camera := capture.get_node("Camera") as Camera2D
+	assert_eq(camera.zoom, Vector2.ONE)
+	assert_eq(camera.position, Vector2(496, 512))
+	assert_eq(layer.get_views().size(), 2)
+	for view: EntityView in layer.get_views().values():
+		assert_eq(terrain.current_zone.tile_type(terrain.world_to_tile(view.position)), "grass")
+
+	var frame := Rect2(camera.position - CAPTURE_SIZE / 2.0, CAPTURE_SIZE)
+	var first_tile := terrain.world_to_tile(frame.position)
+	var last_tile := terrain.world_to_tile(frame.end - Vector2.ONE)
+	var drawn_tiles: Dictionary = {}
+	for child: Node in capture.get_children():
+		if child is ZoneView:
+			var offset := terrain.world_to_tile(child.position)
+			for tile: Vector2i in child.get_used_cells():
+				drawn_tiles[tile + offset] = true
+
+	var missing_tiles: Array[Vector2i] = []
+	for y in range(first_tile.y, last_tile.y + 1):
+		for x in range(first_tile.x, last_tile.x + 1):
+			var tile := Vector2i(x, y)
+			if not drawn_tiles.has(tile):
+				missing_tiles.append(tile)
+	assert_true(missing_tiles.is_empty(), "Missing terrain in capture: %s" % str(missing_tiles))
+
+
+func test_bog_slime_capture_defeats_the_moving_slime_at_the_path_edge() -> void:
+	var capture := MeadowCapture.new()
+	capture.capture_tick = 88
+	add_child_autofree(capture)
+	var layer := capture.get_node("Slimes") as EntityLayer
+	var terrain := layer.zone_view
+	var zone := terrain.current_zone
+	var camera := capture.get_node("Camera") as Camera2D
+	var frame := Rect2(camera.position - CAPTURE_SIZE / 2.0, CAPTURE_SIZE)
+	var defeated := 0
+	assert_eq(layer.get_views().size(), 2)
+	for view: EntityView in layer.get_views().values():
+		assert_true(frame.has_point(view.position), "Both slimes should be in frame at defeat")
+		var tile := terrain.world_to_tile(view.position)
+		assert_eq(zone.tile_type(tile), "grass")
+		if view.entity.dead:
+			defeated += 1
+			assert_eq(view.sprite.current_anim, AnimState.ANIM_DEATH)
+			assert_eq(tile, Vector2i(12, 16))
+			assert_eq(zone.tile_type(tile + Vector2i.LEFT), "path")
+			assert_eq(zone.tile_type(tile + Vector2i.LEFT * 2), "path")
+			assert_almost_eq(view.entity.pos.x, 12.125, 0.001)
+	assert_eq(defeated, 1)
