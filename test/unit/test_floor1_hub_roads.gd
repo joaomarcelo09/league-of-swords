@@ -222,3 +222,62 @@ func test_road_edges_follow_grass_across_chunk_boundaries() -> void:
 						seam_count += 1
 	assert_gt(edge_count, 0, "road borders are visible")
 	assert_gt(seam_count, 0, "road borders continue at chunk seams")
+
+
+func test_tower_modules_join_across_four_live_chunks_and_reload() -> void:
+	var main: MainView = autofree(MainView.new())
+	var map := WorldMap.load_file(WORLD_PATH)
+	map.load_radius = 0
+	var chunked := ChunkedWorld.new(map, ChunkedWorld.zone_file_loader(map, ZONES_DIR), START_CHUNK)
+	assert_true(chunked.is_valid(), str(chunked.errors))
+	main.chunked_world = chunked
+	main.zone_view = ZoneView.new()
+	main.add_child(main.zone_view)
+	main._ensure_chunks_root()
+	var approaches: Array[Vector2i] = [Vector2i(93, 58), Vector2i(98, 59), Vector2i(94, 70), Vector2i(99, 70)]
+	for step: Vector2i in approaches:
+		chunked.update(step)
+		main._sync_chunk_views()
+		assert_eq(main.chunk_views.keys(), [chunked.chunk_at(step)])
+		assert_eq(main.chunks_root.get_child_count(), 1)
+		assert_eq(_assert_live_tower_cells(main).size(), 6)
+	var last: ZoneView = main.chunk_views.values()[0]
+	chunked.update(Vector2i(220, 88))
+	main._sync_chunk_views()
+	assert_null(last.get_parent())
+	assert_true(_assert_live_tower_cells(main).is_empty())
+	map.load_radius = 1
+	chunked.update(approaches[3])
+	main._sync_chunk_views()
+	var forward := _assert_live_tower_cells(main)
+	assert_eq(forward.size(), 24)
+	map.load_radius = 0
+	chunked.update(Vector2i(221, 88))
+	main._sync_chunk_views()
+	assert_true(_assert_live_tower_cells(main).is_empty())
+	map.load_radius = 1
+	chunked.update(approaches[0])
+	main._sync_chunk_views()
+	assert_eq_deep(_assert_live_tower_cells(main), forward)
+
+
+func _assert_live_tower_cells(main: MainView) -> Dictionary:
+	var result := {}
+	for id: String in main.chunk_views:
+		var view: ZoneView = main.chunk_views[id]
+		var layer := view.get_node("DecorLayer/LandmarkProps") as TileMapLayer
+		var zone := view.current_zone
+		var offset := main.chunked_world.chunk_offset(id)
+		for y in range(zone.height):
+			for x in range(zone.width):
+				var tile := Vector2i(x, y)
+				if zone.decor_at(tile) != "tower":
+					continue
+				var world_tile := offset + tile
+				var coord := world_tile - Vector2i(93, 61) + Vector2i(0, 4)
+				assert_eq(layer.get_cell_atlas_coords(tile), coord, str(world_tile))
+				assert_eq(layer.get_cell_source_id(tile), ZoneView.ATLAS_SOURCE_ID, str(world_tile))
+				assert_eq(view.decor_layer.get_cell_source_id(tile), -1, str(world_tile))
+				assert_eq(view.transform * layer.transform * layer.map_to_local(tile), main.zone_view.tile_to_world(world_tile))
+				result[world_tile] = coord
+	return result

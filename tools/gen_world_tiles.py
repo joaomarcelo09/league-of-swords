@@ -26,6 +26,7 @@ import zlib
 from functools import partial
 
 TILE_PX = 32
+PROP_PX = 64
 ATLAS_COLS = 8
 ATLAS_ROWS = 7
 DEFAULT_SEED = 20261116
@@ -754,171 +755,136 @@ def draw_shop_door(cv: Canvas, ox: int, oy: int, rng: random.Random, palette: di
     cv.rect(ox + 12, oy + 58, 40, 2, pal["parapet_light"])
 
 
+def _prop_shadow(cv: Canvas, ox: int, oy: int, width: int, y: int = 53) -> None:
+    cv.ellipse(ox + 32, oy + y, width, 7, rgba(31, 30, 36, 52))
+    cv.ellipse(ox + 32, oy + y, width - 5, 4, rgba(27, 27, 32, 92))
+
+
+def _basin(cv: Canvas, ox: int, oy: int, size: int) -> None:
+    center = size // 2
+    def oval(y: int, rx: int, ry: int, color: Color) -> None:
+        cv.ellipse(ox + center, oy + y * size // 64, rx * size // 64, ry * size // 64, color)
+
+    oval(44, 28, 15, rgba(25, 35, 42, 68))
+    oval(40, 29, 17, rgba(36, 48, 55))
+    oval(38, 28, 16, rgba(88, 106, 109))
+    oval(34, 29, 17, rgba(46, 63, 67))
+    oval(33, 28, 16, rgba(159, 175, 169))
+    oval(35, 24, 12, rgba(62, 84, 87))
+    oval(35, 22, 10, rgba(18, 69, 89))
+    oval(34, 20, 8, rgba(30, 111, 129))
+    for x, y, length in ((14, 34, 7), (21, 29, 6), (36, 39, 10), (43, 32, 7), (17, 39, 4)):
+        cv.rect(ox + x * size // 64, oy + y * size // 64, length * size // 64, 2, rgba(87, 181, 180))
+    for x, y in ((11, 46), (20, 51), (32, 53), (44, 51), (53, 46)):
+        px, py = ox + x * size // 64, oy + y * size // 64
+        cv.line(px, py, px, py + size // 16, rgba(51, 69, 75), 2)
+    oval(34, 8, 4, rgba(16, 78, 93))
+    cv.rect(ox + center - size // 16, oy + size * 23 // 64, size // 8, size // 6, rgba(112, 136, 130))
+    oval(25, 7, 3, rgba(57, 87, 91))
+    oval(23, 7, 3, rgba(168, 202, 187))
+    cv.line(ox + center, oy + size * 13 // 64, ox + center, oy + size * 24 // 64, rgba(136, 227, 217), 2)
+    for side in (-1, 1):
+        cv.line(ox + center, oy + size * 13 // 64, ox + center + side * size // 10,
+                oy + size * 19 // 64, rgba(94, 195, 201), 2)
+        cv.rect(ox + center + side * size // 9, oy + size * 30 // 64, 2, size // 12, rgba(150, 224, 214))
+
+
 def draw_decor_fountain(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    cx, cy = ox + 16, oy + 16
-    cv.ellipse(cx + 1, cy + 2, 14, 13, rgba(60, 60, 68, 90), blended=True)
-    cv.circle(cx, cy, 13, rgba(96, 96, 104))
-    cv.circle(cx, cy, 12, rgba(150, 150, 158))
-    cv.circle(cx - 1, cy - 1, 11, rgba(178, 178, 186))
-    cv.circle(cx, cy, 10, rgba(48, 96, 168))
-    cv.circle(cx, cy, 7, rgba(62, 118, 192))
-    cv.circle(cx, cy, 6, rgba(48, 96, 168))
-    cv.circle(cx, cy, 4, rgba(72, 130, 202))
-    cv.circle(cx, cy, 3, rgba(166, 166, 174))
-    cv.circle(cx - 1, cy - 1, 2, rgba(206, 206, 212))
-    cv.circle(cx, cy, 1, rgba(210, 236, 255))
-    for ang in range(0, 360, 45):
-        rad = math.radians(ang)
-        px = cx + int(round(math.cos(rad) * 6))
-        py = cy + int(round(math.sin(rad) * 6))
-        cv.set(px, py, rgba(180, 220, 250))
-    for _ in range(6):
-        cv.set(
-            cx + rng.randint(-8, 8),
-            cy + rng.randint(-8, 8),
-            rgba(120, 176, 226),
-        )
-    cv.set(cx - 5, cy + 3, rgba(34, 74, 136))
-    cv.set(cx + 4, cy - 4, rgba(34, 74, 136))
+    _basin(cv, ox, oy, PROP_PX)
 
 
 def draw_decor_torch(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    # Warm halo
-    cv.circle(ox + 16, oy + 10, 8, rgba(255, 172, 72, 52), blended=True)
-    # Iron bracket and rivets
-    cv.rect(ox + 11, oy + 24, 11, 4, rgba(52, 50, 52))
-    cv.rect(ox + 11, oy + 24, 11, 1, rgba(92, 90, 92))
-    cv.set(ox + 12, oy + 25, rgba(160, 158, 152))
-    cv.set(ox + 20, oy + 25, rgba(160, 158, 152))
-    # Wooden handle with iron bands
-    cv.rect(ox + 15, oy + 13, 3, 15, rgba(112, 74, 40))
-    cv.rect(ox + 15, oy + 13, 1, 15, rgba(148, 102, 56))
-    cv.rect(ox + 17, oy + 13, 1, 15, rgba(84, 54, 30))
-    cv.rect(ox + 14, oy + 17, 5, 2, rgba(58, 54, 52))
-    cv.rect(ox + 14, oy + 23, 5, 2, rgba(58, 54, 52))
-    # Flame: outer, middle, core and a flickering tip
-    cv.circle(ox + 16, oy + 10, 5, rgba(216, 84, 32, 235))
-    cv.circle(ox + 16, oy + 10, 4, rgba(240, 132, 42))
-    cv.circle(ox + 16, oy + 11, 3, rgba(252, 200, 84))
-    cv.circle(ox + 16, oy + 12, 1, rgba(255, 244, 190))
-    cv.set(ox + 16, oy + 5, rgba(232, 112, 36))
-    cv.set(ox + 16, oy + 4, rgba(240, 150, 50, 210))
-    cv.set(ox + 13, oy + 9, rgba(232, 112, 36))
-    cv.set(ox + 19, oy + 8, rgba(232, 112, 36))
-    for px, py in ((12, 6), (20, 7), (17, 2)):
-        cv.set(ox + px, oy + py, rgba(250, 190, 90, 200))
+    _prop_shadow(cv, ox, oy, 13)
+    cv.ellipse(ox + 32, oy + 20, 22, 19, rgba(250, 119, 54, 28))
+    cv.ellipse(ox + 32, oy + 20, 16, 14, rgba(253, 161, 58, 46), blended=True)
+    _facet(cv, ox, oy, ((20, 55), (24, 49), (40, 49), (44, 55), (40, 58), (24, 58)), rgba(47, 44, 53))
+    cv.rect(ox + 29, oy + 29, 6, 24, rgba(66, 52, 49))
+    cv.rect(ox + 30, oy + 33, 2, 18, rgba(143, 105, 67))
+    cv.rect(ox + 25, oy + 48, 14, 3, rgba(118, 103, 95))
+    _facet(cv, ox, oy, ((20, 25), (44, 25), (39, 34), (25, 34)), rgba(48, 44, 49))
+    cv.rect(ox + 22, oy + 26, 20, 3, rgba(149, 102, 67))
+    _facet(cv, ox, oy, ((23, 24), (21, 18), (27, 9), (28, 15), (34, 5), (35, 12),
+                         (41, 15), (43, 22), (38, 27), (27, 27)), rgba(216, 74, 38))
+    _facet(cv, ox, oy, ((26, 24), (25, 20), (32, 13), (32, 18), (37, 15),
+                         (40, 22), (35, 26), (29, 26)), rgba(252, 150, 49))
+    _facet(cv, ox, oy, ((29, 24), (32, 18), (33, 21), (36, 19), (37, 23), (34, 26)), rgba(255, 230, 148))
+    cv.rect(ox + 23, oy + 8, 2, 3, rgba(242, 139, 55, 216))
+    cv.rect(ox + 42, oy + 11, 2, 2, rgba(255, 176, 62, 196))
 
 
 def draw_decor_bones(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    bone = rgba(230, 224, 202)
-    bone_shadow = rgba(158, 152, 136)
-    dark = rgba(58, 52, 46)
-    cv.ellipse(ox + 16, oy + 25, 12, 4, rgba(52, 48, 42, 70), blended=True)
-
-    for x0, y0, x1, y1 in ((7, 24, 23, 14), (8, 14, 22, 25)):
-        cv.line(ox + x0, oy + y0, ox + x1, oy + y1, bone_shadow, thickness=4)
-        cv.line(ox + x0, oy + y0, ox + x1, oy + y1, bone, thickness=2)
-        for px, py in ((x0, y0), (x1, y1)):
-            cv.circle(ox + px, oy + py, 2, bone_shadow, blended=False)
-            cv.circle(ox + px, oy + py, 1, bone)
-
-    # Skull
-    cv.circle(ox + 23, oy + 8, 5, bone_shadow)
-    cv.circle(ox + 23, oy + 8, 4, bone)
-    cv.rect(ox + 21, oy + 11, 5, 3, bone_shadow)
-    cv.rect(ox + 21, oy + 11, 5, 2, bone)
-    cv.circle(ox + 21, oy + 7, 1, dark)
-    cv.circle(ox + 25, oy + 7, 1, dark)
-    cv.set(ox + 23, oy + 9, dark)
-    for x in (21, 23, 25):
-        cv.set(ox + x, oy + 12, bone_shadow)
-    cv.set(ox + 20, oy + 4, rgba(255, 250, 236))
+    bone = rgba(211, 199, 166)
+    rim = rgba(142, 131, 113)
+    dark = rgba(61, 54, 56)
+    _prop_shadow(cv, ox, oy, 24, 48)
+    for a, b in (((13, 47), (29, 36)), ((27, 51), (46, 44)), ((44, 38), (51, 29))):
+        cv.line(ox + a[0], oy + a[1], ox + b[0], oy + b[1], rim, 5)
+        cv.line(ox + a[0], oy + a[1] - 1, ox + b[0], oy + b[1] - 1, bone, 3)
+        for x, y in (a, b):
+            cv.ellipse(ox + x, oy + y, 3, 2, bone)
+    _facet(cv, ox, oy, ((15, 25), (20, 19), (30, 17), (38, 21), (41, 29), (38, 36),
+                         (32, 37), (30, 42), (23, 41), (22, 36), (17, 34)), rim)
+    _facet(cv, ox, oy, ((16, 25), (22, 20), (31, 19), (37, 23), (38, 29), (34, 34),
+                         (28, 35), (27, 39), (24, 39), (23, 34), (18, 32)), bone)
+    cv.ellipse(ox + 28, oy + 23, 6, 2, rgba(236, 222, 184))
+    cv.ellipse(ox + 22, oy + 30, 3, 2, dark)
+    cv.ellipse(ox + 32, oy + 29, 4, 2, dark)
+    cv.rect(ox + 26, oy + 33, 3, 2, dark)
 
 
 def draw_decor_crate(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    wood = rgba(146, 100, 54)
-    wood_light = rgba(178, 128, 72)
-    frame = rgba(94, 60, 30)
-    nail = rgba(196, 192, 180)
-    cv.ellipse(ox + 16, oy + 27, 12, 4, rgba(52, 48, 42, 70), blended=True)
-
-    # Top face (seen slightly from above)
-    for i, y in enumerate(range(4, 9)):
-        half = 7 + i
-        cv.rect(ox + 16 - half, oy + y, half * 2 + 1, 1, shade(wood_light, 6 - i * 3))
-    for x in (12, 17, 22):
-        cv.set(ox + x, oy + 5, frame)
-        cv.set(ox + x, oy + 6, frame)
-
-    # Front face
-    cv.rect(ox + 6, oy + 8, 21, 21, wood)
-    for x in range(8, 27, 6):
-        cv.rect(ox + x, oy + 9, 1, 19, shade(wood, -14))
-    cv.rect(ox + 6, oy + 8, 21, 2, frame)
-    cv.rect(ox + 6, oy + 27, 21, 2, frame)
-    cv.rect(ox + 6, oy + 8, 2, 21, frame)
-    cv.rect(ox + 25, oy + 8, 2, 21, frame)
-    cv.line(ox + 8, oy + 26, ox + 24, oy + 10, shade(wood, -18), thickness=3)
-    cv.line(ox + 8, oy + 26, ox + 24, oy + 10, shade(wood_light, 12))
-    for px, py in ((8, 10), (24, 10), (8, 26), (24, 26)):
-        cv.set(ox + px, oy + py, nail)
-    for _ in range(7):
-        cv.set(
-            ox + 9 + rng.randrange(15),
-            oy + 11 + rng.randrange(15),
-            shade(wood, rng.choice([-10, 8])),
-        )
+    _prop_shadow(cv, ox, oy, 26)
+    _facet(cv, ox, oy, ((7, 19), (18, 11), (55, 12), (59, 20), (59, 48),
+                         (47, 56), (7, 54)), rgba(49, 35, 35))
+    _facet(cv, ox, oy, ((8, 20), (19, 13), (53, 14), (48, 21)), rgba(170, 120, 73))
+    _facet(cv, ox, oy, ((48, 22), (57, 16), (57, 47), (48, 53)), rgba(96, 61, 45))
+    cv.rect(ox + 9, oy + 22, 38, 31, rgba(127, 78, 49))
+    for y in (28, 35, 42, 49):
+        cv.rect(ox + 10, oy + y, 37, 2, rgba(89, 53, 42))
+        cv.rect(ox + rng.randrange(14, 24), oy + y + 3, 12, 1, rgba(160, 104, 61))
+    for x in (10, 41):
+        cv.rect(ox + x, oy + 22, 6, 31, rgba(156, 102, 58))
+        cv.rect(ox + x, oy + 23, 2, 28, rgba(193, 135, 79))
+    _facet(cv, ox, oy, ((13, 46), (39, 24), (45, 29), (17, 52)), rgba(70, 45, 38))
+    _facet(cv, ox, oy, ((13, 45), (40, 24), (43, 28), (16, 49)), rgba(178, 119, 66))
+    for x, y in ((12, 24), (42, 25), (13, 49), (43, 49)):
+        cv.rect(ox + x, oy + y, 2, 2, rgba(213, 181, 128))
 
 
 def draw_decor_barrel(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    body = rgba(140, 94, 52)
-    body_light = rgba(172, 122, 72)
-    body_dark = rgba(100, 64, 36)
-    iron = rgba(58, 54, 52)
-    iron_light = rgba(96, 92, 88)
-    cv.ellipse(ox + 17, oy + 28, 10, 3, rgba(52, 48, 42, 80), blended=True)
-
-    for y in range(8, 29):
-        t = (y - 18) / 10.0
-        half = max(7, int(round(10 * math.sqrt(max(0.0, 1.0 - t * t)))))
-        cv.rect(ox + 16 - half, oy + y, half * 2 + 1, 1, body)
-        cv.rect(ox + 16 - half, oy + y, max(1, half // 2), 1, body_light)
-        cv.rect(ox + 14 + half // 2, oy + y, half - half // 2 + 1, 1, body_dark)
-    for x in (12, 16, 20):
-        cv.line(ox + x, oy + 9, ox + x, oy + 27, shade(body_dark, -4))
-    for y in (13, 23):
-        half = max(7, int(round(10 * math.sqrt(max(0.0, 1.0 - ((y - 18) / 10.0) ** 2)))))
-        cv.rect(ox + 16 - half, oy + y, half * 2 + 1, 2, iron)
-        cv.rect(ox + 16 - half, oy + y, half * 2 + 1, 1, iron_light)
-    # Lid
-    cv.ellipse(ox + 16, oy + 8, 8, 3, rgba(66, 44, 24))
-    cv.ellipse(ox + 16, oy + 8, 7, 2, rgba(164, 116, 66))
-    cv.ellipse(ox + 16, oy + 8, 4, 1, rgba(140, 96, 52))
-    cv.set(ox + 16, oy + 8, rgba(80, 50, 28))
-    cv.set(ox + 13, oy + 7, rgba(196, 148, 92))
+    _prop_shadow(cv, ox, oy, 24)
+    _facet(cv, ox, oy, ((15, 15), (49, 15), (55, 27), (55, 41), (49, 52),
+                         (38, 56), (25, 56), (14, 51), (9, 40), (9, 27)), rgba(48, 35, 35))
+    _facet(cv, ox, oy, ((17, 16), (47, 16), (53, 28), (53, 40), (47, 51),
+                         (34, 55), (18, 52), (11, 40), (11, 28)), rgba(141, 87, 48))
+    for x, bend, color in ((17, -4, rgba(182, 124, 67)), (24, -3, rgba(86, 55, 41)),
+                           (35, 1, rgba(93, 58, 38)), (44, 5, rgba(106, 63, 39))):
+        cv.line(ox + x, oy + 17, ox + x + bend, oy + 34, color, 2)
+        cv.line(ox + x + bend, oy + 34, ox + x, oy + 52, color, 2)
+    for y in (22, 43):
+        _facet(cv, ox, oy, ((12, y), (23, y + 3), (41, y + 3), (52, y),
+                             (52, y + 5), (41, y + 9), (23, y + 9), (12, y + 5)), rgba(55, 60, 65))
+        cv.rect(ox + 23, oy + y + 4, 16, 2, rgba(116, 126, 122))
+        cv.rect(ox + 43, oy + y + 4, 2, 2, rgba(166, 153, 117))
+    cv.ellipse(ox + 32, oy + 15, 18, 8, rgba(57, 40, 35))
+    cv.ellipse(ox + 32, oy + 14, 16, 6, rgba(181, 128, 71))
+    cv.ellipse(ox + 32, oy + 14, 12, 4, rgba(139, 87, 48))
+    cv.rect(ox + 23, oy + 13, 18, 2, rgba(109, 67, 43))
+    cv.rect(ox + 30, oy + 13, 4, 3, rgba(66, 48, 39))
 
 
 def draw_decor_rubble(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    cv.ellipse(ox + 16, oy + 26, 12, 4, rgba(52, 48, 42, 70), blended=True)
-    chunks = [
-        (10, 24, 4, rgba(110, 106, 100)),
-        (16, 26, 5, rgba(124, 120, 112)),
-        (23, 24, 3, rgba(96, 92, 88)),
-        (13, 19, 3, rgba(132, 128, 120)),
-        (20, 18, 4, rgba(116, 112, 104)),
-        (7, 20, 2, rgba(90, 86, 82)),
-        (25, 20, 2, rgba(136, 132, 124)),
-        (17, 14, 3, rgba(120, 116, 108)),
-    ]
-    for cx, cy, radius, col in chunks:
-        cv.circle(ox + cx, oy + cy, radius + 1, rgba(56, 54, 52))
-        cv.circle(ox + cx, oy + cy, radius, shade(col, rng.randint(-6, 6)))
-        cv.circle(ox + cx - 1, oy + cy - 1, max(1, radius - 2), shade(col, 22))
-        cv.set(ox + cx + radius - 1, oy + cy + radius - 1, shade(col, -26))
-    cv.line(ox + 15, oy + 24, ox + 18, oy + 21, rgba(66, 62, 60))
-    cv.set(ox + 21, oy + 16, rgba(88, 84, 80))
-    for px, py in ((5, 27), (28, 27), (14, 10), (26, 15)):
-        cv.set(ox + px, oy + py, rgba(138, 132, 122, 180))
+    _prop_shadow(cv, ox, oy, 26, 50)
+    for x, y, w, h in ((9, 28, 13, 17), (33, 21, 15, 19), (16, 22, 21, 27),
+                       (42, 37, 15, 14), (6, 41, 14, 11), (25, 39, 24, 16)):
+        stone = shade(rgba(109, 113, 119), rng.randrange(-13, 9))
+        _facet(cv, ox + x, oy + y, ((0, h // 2), (w // 4, 1), (w * 3 // 4, 0),
+                                    (w, h // 2), (w - 3, h - 2), (5, h)), rgba(55, 58, 66))
+        _facet(cv, ox + x, oy + y, ((2, h // 2), (w // 4 + 1, 2), (w * 3 // 4, 1),
+                                    (w - 2, h // 2), (w // 2, h * 3 // 4)), stone)
+        cv.line(ox + x + w // 4 + 1, oy + y + 2, ox + x + w * 3 // 4, oy + y + 1, shade(stone, 39), 2)
+    for x, y in ((6, 34), (53, 34), (11, 51), (50, 54), (21, 54)):
+        cv.rect(ox + x, oy + y, 3, 2, rgba(125, 121, 119))
 
 
 def _facet(cv: Canvas, ox: int, oy: int, points: tuple, color: Color) -> None:
@@ -994,66 +960,154 @@ def draw_decor_rock(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
 
 
 def draw_legacy_prop(cv: Canvas, ox: int, oy: int, rng: random.Random, drawer) -> None:
-    art = Canvas(MEADOW_PX, MEADOW_PX)
+    art = Canvas(PROP_PX, PROP_PX)
     drawer(art, 0, 0, rng)
     _legacy_cell(cv, ox, oy, art)
 
 
+def _tower_masonry(cv: Canvas, ox: int, oy: int, width: int, height: int, block: int, rng: random.Random) -> None:
+    course = block // 2
+    for y in range(0, height, course):
+        offset = block // 2 if (y // course) % 2 else 0
+        for x in range(-offset, width, block):
+            left, right = max(x, 0), min(x + block - 2, width)
+            stone = shade(rgba(92, 105, 118), rng.randrange(-10, 10))
+            if x >= width * 2 // 3:
+                stone = shade(stone, -22)
+            cv.rect(ox + left, oy + y, right - left, course - 2, stone)
+            cv.rect(ox + left, oy + y, right - left, 2, shade(stone, 16))
+
+
 def draw_decor_tower(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    """Diamond tower block: dark ashlar masonry with a bronze footing band."""
-    cv.rect(ox + 2, oy + 2, 28, 28, rgba(64, 62, 70))
-    cv.rect(ox + 2, oy + 2, 28, 2, rgba(98, 96, 106))
-    cv.rect(ox + 2, oy + 2, 2, 28, rgba(88, 86, 96))
-    cv.rect(ox + 28, oy + 2, 2, 28, rgba(44, 42, 50))
-    cv.rect(ox + 2, oy + 28, 28, 2, rgba(38, 36, 44))
-    for row in range(4):
-        y = oy + 6 + row * 6
-        cv.rect(ox + 3, y, 26, 1, rgba(46, 44, 52))
-        offset = 3 if row % 2 else 0
-        for x in range(offset, 26, 7):
-            cv.rect(ox + 3 + x, oy + y - 6, 1, 6, rgba(48, 46, 54))
-    for _ in range(10):
-        cv.set(
-            ox + 4 + rng.randrange(24),
-            oy + 4 + rng.randrange(22),
-            shade(rgba(70, 68, 76), rng.randint(-14, 14)),
-        )
-    cv.rect(ox + 4, oy + 24, 24, 3, rgba(150, 110, 52))
-    cv.rect(ox + 4, oy + 24, 24, 1, rgba(206, 164, 86))
-    _house_clear_corners(cv, ox, oy)
+    _prop_shadow(cv, ox, oy, 25)
+    cv.ellipse(ox + 32, oy + 49, 26, 10, rgba(67, 77, 86))
+    cv.ellipse(ox + 32, oy + 46, 25, 9, rgba(129, 142, 142))
+    cv.rect(ox + 15, oy + 17, 34, 34, rgba(52, 62, 73))
+    _tower_masonry(cv, ox + 16, oy + 20, 32, 30, 10, rng)
+    cv.ellipse(ox + 32, oy + 18, 19, 8, rgba(44, 60, 76))
+    cv.ellipse(ox + 32, oy + 16, 17, 6, rgba(95, 127, 137))
+    for x in (14, 23, 36, 45):
+        cv.rect(ox + x, oy + 10, 5, 9, rgba(151, 170, 164))
+    cv.ellipse(ox + 32, oy + 40, 6, 6, rgba(39, 45, 51))
+    cv.rect(ox + 26, oy + 40, 13, 13, rgba(39, 45, 51))
+    cv.rect(ox + 28, oy + 42, 9, 10, rgba(88, 69, 57))
+    cv.rect(ox + 22, oy + 52, 21, 3, rgba(170, 166, 145))
+
+
+def _tower_battlement(cv: Canvas, x: int, y: int) -> None:
+    cv.rect(x - 8, y, 16, 24, rgba(73, 91, 103))
+    cv.rect(x - 8, y, 16, 6, rgba(172, 188, 179))
+    cv.rect(x - 8, y + 6, 4, 18, rgba(128, 151, 151))
+
+
+def draw_joined_tower(cv: Canvas, rng: random.Random) -> None:
+    shadow = ((14, 189), (174, 83), (334, 133), (369, 181), (374, 213), (317, 255),
+              (247, 320), (218, 358), (166, 358), (137, 320), (66, 255), (10, 214))
+    _facet(cv, 0, 0, shadow, rgba(31, 38, 45, 94))
+    _facet(cv, 0, 0, ((17, 184), (176, 90), (334, 132), (368, 184), (368, 210),
+                      (234, 327), (150, 327), (17, 210)), rgba(55, 67, 77))
+    platform = ((17, 184), (176, 90), (334, 132), (368, 184), (230, 308), (154, 308))
+    _facet(cv, 0, 0, platform, rgba(137, 153, 150))
+    _facet(cv, 0, 0, ((38, 184), (174, 105), (320, 144), (347, 184),
+                      (226, 293), (158, 293)), rgba(106, 123, 127))
+    for a, b in (((38, 184), (158, 293)), ((347, 184), (226, 293)), ((158, 293), (226, 293))):
+        cv.line(*a, *b, rgba(175, 181, 159), 3)
+    for x, y in ((41, 185), (72, 214), (104, 243), (132, 267), (342, 186), (310, 216), (278, 244), (251, 268)):
+        cv.line(x - 8, y - 3, x + 6, y + 2, rgba(68, 86, 92), 3)
+    cv.ellipse(199, 228, 115, 57, rgba(40, 55, 65, 107), blended=True)
+    cv.ellipse(192, 232, 111, 55, rgba(54, 68, 77))
+    cv.ellipse(192, 224, 110, 52, rgba(155, 166, 151))
+    cv.ellipse(192, 223, 101, 44, rgba(83, 99, 108))
+    _facet(cv, 0, 0, ((99, 94), (140, 52), (244, 52), (284, 92), (284, 217),
+                      (248, 258), (134, 258), (99, 217)), rgba(41, 55, 70))
+    _tower_masonry(cv, 133, 79, 117, 172, 24, rng)
+    _facet(cv, 0, 0, ((102, 90), (132, 91), (132, 253), (102, 218)), rgba(113, 131, 137))
+    _facet(cv, 0, 0, ((250, 87), (282, 84), (282, 218), (250, 253)), rgba(71, 87, 103))
+    for y in range(102, 216, 12):
+        cv.line(103, y, 133, y + 13, rgba(61, 76, 88), 2)
+        cv.line(250, y + 13, 282, y, rgba(43, 56, 71), 2)
+    cv.ellipse(192, 74, 64, 20, rgba(79, 100, 113))
+    cv.ellipse(192, 73, 61, 17, rgba(121, 143, 145))
+    for x, y in ((137, 57), (163, 47), (192, 43), (221, 47), (247, 57)):
+        _tower_battlement(cv, x, y)
+    cv.ellipse(192, 94, 101, 37, rgba(43, 59, 72))
+    cv.ellipse(192, 91, 101, 33, rgba(131, 150, 150))
+    cv.ellipse(192, 85, 89, 27, rgba(43, 66, 84))
+    cv.ellipse(192, 79, 77, 22, rgba(68, 99, 117))
+    cv.ellipse(192, 78, 58, 14, rgba(82, 118, 132))
+    for x, y in ((103, 68), (125, 81), (155, 91), (192, 95), (229, 91), (259, 81), (281, 68)):
+        _tower_battlement(cv, x, y)
+    for x in (151, 192, 233):
+        cv.ellipse(x, 143, 7, 8, rgba(43, 56, 68))
+        cv.rect(x - 7, 143, 15, 21, rgba(43, 56, 68))
+        cv.rect(x - 4, 147, 3, 14, rgba(234, 183, 100))
+        cv.rect(x - 10, 163, 21, 4, rgba(143, 159, 158))
+    cv.rect(181, 175, 22, 16, rgba(55, 86, 103))
+    _facet(cv, 0, 0, ((181, 190), (203, 190), (192, 200)), rgba(55, 86, 103))
+    cv.rect(190, 178, 4, 12, rgba(225, 184, 112))
+    cv.rect(187, 182, 10, 3, rgba(225, 184, 112))
+    cv.ellipse(192, 235, 29, 27, rgba(167, 173, 153))
+    cv.rect(163, 234, 59, 32, rgba(167, 173, 153))
+    cv.ellipse(192, 234, 23, 21, rgba(34, 47, 57))
+    cv.rect(169, 234, 47, 32, rgba(34, 47, 57))
+    cv.ellipse(192, 236, 18, 18, rgba(100, 74, 58))
+    cv.rect(174, 235, 37, 30, rgba(100, 74, 58))
+    for x in (179, 191, 203):
+        cv.rect(x, 232, 2, 33, rgba(61, 51, 49))
+    cv.rect(177, 249, 31, 4, rgba(147, 115, 67))
+    for y, width in ((265, 58), (274, 68), (283, 78), (292, 88), (301, 98), (310, 103), (319, 109), (328, 116)):
+        cv.rect(192 - width // 2, y, width, 9, rgba(70, 85, 93))
+        cv.rect(192 - width // 2, y, width, 3, rgba(167, 176, 158))
 
 
 def draw_gate_floor(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    """Boss gate threshold: dark flagstones with a worn rust-red runner."""
-    cv.rect(ox, oy, TILE_PX, TILE_PX, rgba(44, 38, 40))
-    for sy in (0, 16):
-        for sx in (0, 16):
-            slab = shade(rgba(78, 66, 66), rng.randint(-5, 5))
-            cv.rect(ox + sx + 1, oy + sy + 1, 14, 14, slab)
-            cv.rect(ox + sx + 1, oy + sy + 1, 14, 1, shade(slab, 12))
-            cv.rect(ox + sx + 1, oy + sy + 14, 14, 1, shade(slab, -16))
-    # Worn runner stripe down the middle of the passage.
-    cv.rect(ox + 10, oy, 12, TILE_PX, rgba(112, 40, 38))
-    cv.rect(ox + 10, oy, 1, TILE_PX, rgba(150, 62, 52))
-    cv.rect(ox + 21, oy, 1, TILE_PX, rgba(74, 24, 26))
-    for _ in range(14):
-        cv.set(ox + 11 + rng.randrange(10), oy + rng.randrange(TILE_PX), rgba(90, 30, 30))
+    cv.rect(ox, oy, PROP_PX, PROP_PX, rgba(57, 49, 57))
+    for y in (1, 17, 33, 49):
+        for x in (1, 33):
+            slab = shade(rgba(117, 92, 91), rng.randrange(-5, 7))
+            cv.rect(ox + x, oy + y, 30, 14, slab)
+            cv.rect(ox + x, oy + y, 30, 2, shade(slab, 23))
+            cv.rect(ox + x, oy + y + 12, 30, 2, shade(slab, -22))
+    for y in (5, 56):
+        cv.rect(ox, oy + y, 64, 4, rgba(73, 56, 55))
+        cv.rect(ox, oy + y + 1, 64, 1, rgba(177, 132, 93))
+    cv.rect(ox, oy + 25, 64, 14, rgba(97, 55, 57))
+    cv.rect(ox, oy + 25, 64, 2, rgba(161, 90, 73))
+    cv.rect(ox, oy + 37, 64, 2, rgba(69, 42, 49))
+    _facet(cv, ox, oy, ((21, 32), (32, 27), (43, 32), (32, 37)), rgba(161, 109, 78))
+    _facet(cv, ox, oy, ((27, 32), (32, 29), (37, 32), (32, 35)), rgba(85, 53, 56))
 
 
 def draw_gate_post(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    """Gate frame pillar: massive dark stone with bronze bands."""
-    cv.rect(ox, oy, TILE_PX, TILE_PX, rgba(30, 28, 34))
-    cv.rect(ox + 3, oy, 26, TILE_PX, rgba(70, 68, 80))
-    cv.rect(ox + 3, oy, 3, TILE_PX, rgba(96, 94, 108))
-    cv.rect(ox + 26, oy, 3, TILE_PX, rgba(46, 44, 54))
-    for by in range(0, TILE_PX, 8):
-        cv.rect(ox + 3, oy + by + 7, 26, 1, rgba(40, 38, 46))
-        for _ in range(6):
-            cv.set(ox + 7 + rng.randrange(18), oy + by + rng.randrange(7), shade(rgba(70, 68, 80), rng.randint(-14, 10)))
-    for by in (4, 24):
-        cv.rect(ox + 1, oy + by, 30, 4, rgba(150, 110, 52))
-        cv.rect(ox + 1, oy + by, 30, 1, rgba(206, 164, 86))
-        cv.rect(ox + 1, oy + by + 3, 30, 1, rgba(96, 66, 30))
+    cv.rect(ox, oy, PROP_PX, PROP_PX, rgba(45, 42, 52))
+    for y in (0, 16, 32, 48):
+        cv.rect(ox, oy + y, 64, 14, shade(rgba(70, 65, 76), rng.randrange(-6, 6)))
+        cv.rect(ox, oy + y, 64, 2, rgba(100, 93, 104))
+    _facet(cv, ox, oy, ((6, 16), (17, 6), (48, 6), (58, 16), (58, 52),
+                         (48, 61), (16, 61), (6, 52)), rgba(33, 36, 47))
+    cv.rect(ox + 12, oy + 17, 40, 34, rgba(59, 68, 83))
+    _tower_masonry(cv, ox + 12, oy + 20, 40, 30, 20, rng)
+    _facet(cv, ox, oy, ((8, 16), (18, 8), (46, 8), (56, 16), (49, 24),
+                         (15, 24)), rgba(141, 155, 150))
+    for y in (22, 48):
+        cv.rect(ox + 9, oy + y, 46, 6, rgba(125, 88, 57))
+        cv.rect(ox + 9, oy + y, 46, 2, rgba(221, 175, 106))
+        cv.rect(ox + 28, oy + y + 2, 8, 2, rgba(170, 118, 74))
+    _facet(cv, ox, oy, ((23, 33), (40, 33), (40, 40), (32, 46), (23, 40)), rgba(52, 66, 82))
+    cv.rect(ox + 30, oy + 35, 4, 8, rgba(209, 167, 101))
+
+
+PROP_DRAWERS = {
+    (2, 2): draw_decor_fountain,
+    (3, 2): draw_decor_torch,
+    (4, 2): draw_decor_bones,
+    (5, 2): draw_decor_crate,
+    (6, 2): draw_decor_barrel,
+    (7, 2): draw_decor_rubble,
+    (0, 3): draw_gate_floor,
+    (1, 3): draw_gate_post,
+    (4, 3): draw_decor_tower,
+}
 
 
 STONE_DRAWERS = {
@@ -1081,16 +1135,9 @@ TILE_DRAWERS = {
     (6, 1): partial(draw_legacy_prop, drawer=draw_decor_tree),
     (7, 1): partial(draw_legacy_prop, drawer=draw_decor_rock),
     (0, 2): partial(draw_legacy_prop, drawer=draw_decor_grass_tuft),
-    (2, 2): draw_decor_fountain,
-    (3, 2): draw_decor_torch,
-    (4, 2): draw_decor_bones,
-    (5, 2): draw_decor_crate,
-    (6, 2): draw_decor_barrel,
-    (7, 2): draw_decor_rubble,
-    (0, 3): draw_gate_floor,
-    (1, 3): draw_gate_post,
-    (4, 3): draw_decor_tower,
 }
+
+TILE_DRAWERS.update({cell: partial(draw_legacy_prop, drawer=drawer) for cell, drawer in PROP_DRAWERS.items()})
 
 TILE_DRAWERS.update({(col, row): partial(draw_legacy_route, drawer=drawer) for col, row, drawer in ROUTE_DRAWERS})
 
@@ -1154,6 +1201,31 @@ def generate_stonework(tiles_dir: str, seed: int) -> None:
         canvas.clip = (ox, oy, ox + STONE_PX, oy + STONE_PX)
         drawer(canvas, ox, oy, random.Random(seed + row * ATLAS_COLS + col))
     write_png(os.path.join(tiles_dir, "stonework.png"), canvas.width, canvas.height, canvas.data)
+
+
+def _copy_prop_cell(target: Canvas, cell: tuple, art: Canvas, part: tuple) -> None:
+    for y in range(PROP_PX):
+        start = ((part[1] * PROP_PX + y) * art.width + part[0] * PROP_PX) * 4
+        dest = ((cell[1] * PROP_PX + y) * target.width + cell[0] * PROP_PX) * 4
+        target.data[dest:dest + PROP_PX * 4] = art.data[start:start + PROP_PX * 4]
+
+
+def generate_landmark_props(tiles_dir: str, seed: int) -> None:
+    atlas = Canvas(ATLAS_COLS * PROP_PX, 10 * PROP_PX)
+    for (col, row), drawer in PROP_DRAWERS.items():
+        atlas.clip = (col * PROP_PX, row * PROP_PX, (col + 1) * PROP_PX, (row + 1) * PROP_PX)
+        drawer(atlas, col * PROP_PX, row * PROP_PX, random.Random(seed + row * ATLAS_COLS + col))
+    basin = Canvas(2 * PROP_PX, 2 * PROP_PX)
+    _basin(basin, 0, 0, basin.width)
+    for y in range(2):
+        for x in range(2):
+            _copy_prop_cell(atlas, (x + 6, y + 4), basin, (x, y))
+    tower = Canvas(6 * PROP_PX, 6 * PROP_PX)
+    draw_joined_tower(tower, random.Random(seed))
+    for y, inset in enumerate((2, 1, 0, 0, 1, 2)):
+        for x in range(inset, 6 - inset):
+            _copy_prop_cell(atlas, (x, y + 4), tower, (x, y))
+    write_png(os.path.join(tiles_dir, "landmark_props.png"), atlas.width, atlas.height, atlas.data)
 
 
 def generate(out_path: str, seed: int = DEFAULT_SEED, floor1_base: str | None = None) -> None:
@@ -1235,6 +1307,7 @@ def main() -> None:
     parser.add_argument("--routes-dir", help="Also write the native road and path atlas.")
     parser.add_argument("--stonework-dir", help="Also write the native stonework atlas.")
     parser.add_argument("--architecture-dir", help="Also write the native architecture atlas.")
+    parser.add_argument("--landmark-props-dir", help="Also write the native landmark and prop atlas.")
     parser.add_argument("--floor1-base", help="Preserve the dungeon cells from this Floor 1 PNG.")
     args = parser.parse_args()
     generate(args.out, args.seed, args.floor1_base)
@@ -1244,6 +1317,8 @@ def main() -> None:
         generate_stonework(args.stonework_dir, args.seed)
     if args.architecture_dir:
         generate_architecture(args.architecture_dir, args.seed)
+    if args.landmark_props_dir:
+        generate_landmark_props(args.landmark_props_dir, args.seed)
     if args.routes_dir:
         generate_routes(args.routes_dir, args.seed)
 

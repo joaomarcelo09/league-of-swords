@@ -24,6 +24,7 @@ func test_landmark_preserves_collision_art_entries_and_spawns() -> void:
 		var view: ZoneView = autofree(ZoneView.new())
 		view.build(zone)
 		var path_layer := view.get_node("Terrain_path") as TileMapLayer
+		var props := view.get_node("DecorLayer/LandmarkProps") as TileMapLayer
 		for y: int in range(32):
 			for x: int in range(32):
 				var tile := Vector2i(x, y)
@@ -37,7 +38,9 @@ func test_landmark_preserves_collision_art_entries_and_spawns() -> void:
 					assert_true(world.transition_at(chunk, tile).is_empty(), str(world_tile))
 				elif world_tile in MARKERS:
 					assert_eq(zone.decor_at(tile), "rubble", str(world_tile))
-					assert_eq(view.decor_layer.get_cell_atlas_coords(tile), Vector2i(7, 2), str(world_tile))
+					assert_eq(props.get_cell_source_id(tile), ZoneView.ATLAS_SOURCE_ID, str(world_tile))
+					assert_eq(props.get_cell_atlas_coords(tile), Vector2i(7, 2), str(world_tile))
+					assert_eq(view.decor_layer.get_cell_source_id(tile), -1, str(world_tile))
 					assert_true(zone.is_walkable(tile), str(world_tile))
 					assert_false(zone.is_safe(tile), str(world_tile))
 					assert_false(zone.find_path(tile, Vector2i(5, 19)).is_empty(), str(world_tile))

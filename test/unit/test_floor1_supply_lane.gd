@@ -17,6 +17,7 @@ func test_lane_preserves_collision_and_activity_tiles() -> void:
 	assert_true(baseline.is_valid(), str(baseline.errors))
 	var view: ZoneView = autofree(ZoneView.new())
 	view.build(zone)
+	var props := view.get_node("DecorLayer/LandmarkProps") as TileMapLayer
 	for y: int in range(32):
 		for x: int in range(32):
 			var tile := Vector2i(x, y)
@@ -29,9 +30,16 @@ func test_lane_preserves_collision_and_activity_tiles() -> void:
 				assert_eq(zone.tile_type(tile), "court_floor", str(tile))
 				assert_eq(zone.decor_at(tile), "", str(tile))
 				assert_eq(view.decor_layer.get_cell_source_id(tile), -1, str(tile))
+				assert_eq(props.get_cell_source_id(tile), -1, str(tile))
 			else:
 				assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str(tile))
 				assert_eq(zone.decor_at(tile), baseline.decor_at(tile), str(tile))
+	for cell: Vector2i in [Vector2i(17, 5), Vector2i(18, 27), Vector2i(25, 27)]:
+		assert_false(zone.is_walkable(cell))
+		assert_true(zone.is_safe(cell))
+		assert_eq(props.get_cell_source_id(cell), ZoneView.ATLAS_SOURCE_ID)
+		assert_eq(props.get_cell_atlas_coords(cell), Vector2i(6, 2) if cell.x == 18 else Vector2i(3, 2))
+
 	assert_true(zone.spawns.is_empty())
 
 

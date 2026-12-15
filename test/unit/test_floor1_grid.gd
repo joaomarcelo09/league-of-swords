@@ -340,3 +340,52 @@ func test_enemies_spawn_only_on_the_plains() -> void:
 	assert_gte(total, 20, "the plains around the city are populated")
 	var west_corner: Zone = zones[world.chunk_at_cell(Vector2i(0, 0))]
 	assert_gt(west_corner.spawn_areas.size(), 0, "the outer plains chunks have enemies")
+
+
+func test_all_114_placed_landmarks_and_props_have_exact_visible_cells() -> void:
+	var main: MainView = autofree(MainView.new())
+	main.chunked_world = ChunkedWorld.new(world, func(id: String) -> Zone: return zones[id], START_CHUNK)
+	main.zone_view = ZoneView.new()
+	main.add_child(main.zone_view)
+	main._ensure_chunks_root()
+	main._sync_chunk_views()
+	var counts := {}
+	var props := {"torch": Vector2i(3, 2), "bones": Vector2i(4, 2), "crate": Vector2i(5, 2),
+		"barrel": Vector2i(6, 2), "rubble": Vector2i(7, 2), "fountain": Vector2i(6, 4), "tower": Vector2i(0, 4)}
+	assert_eq(main.chunk_views.size(), world.chunk_ids().size())
+	for id: String in main.chunk_views:
+		var view: ZoneView = main.chunk_views[id]
+		var zone := view.current_zone
+		var layer := view.get_node("DecorLayer/LandmarkProps") as TileMapLayer
+		var expected := {}
+		for y in range(zone.height):
+			for x in range(zone.width):
+				var tile := Vector2i(x, y)
+				var role := zone.decor_at(tile)
+				var type := zone.tile_type(tile)
+				if props.has(role):
+					var coord: Vector2i = props[role]
+					if role == "fountain":
+						coord += tile - Vector2i(29, 28)
+						assert_true(zone.is_safe(tile))
+					elif role == "tower":
+						coord += world.chunk_to_world(id, tile) - Vector2i(93, 61)
+						assert_true(zone.is_safe(tile))
+					assert_eq(zone.is_walkable(tile), role in ["bones", "rubble"], "%s %s" % [role, tile])
+					expected[tile] = coord
+					counts[role] = counts.get(role, 0) + 1
+				if type in ["gate", "gate_post"]:
+					var ground := view.get_node("Terrain_" + type) as TileMapLayer
+					assert_eq(ground.get_cell_source_id(tile), ZoneView.ATLAS_SOURCE_ID)
+					assert_eq(ground.get_cell_atlas_coords(tile), Vector2i(0 if type == "gate" else 1, 3))
+					assert_eq(view.get_cell_source_id(tile), -1)
+					assert_eq(zone.is_walkable(tile), type == "gate")
+					counts[type] = counts.get(type, 0) + 1
+		assert_eq(layer.get_used_cells().size(), expected.size(), id)
+		for tile: Vector2i in expected:
+			assert_eq(layer.get_cell_source_id(tile), ZoneView.ATLAS_SOURCE_ID)
+			assert_eq(layer.get_cell_atlas_coords(tile), expected[tile])
+			assert_eq(view.decor_layer.get_cell_source_id(tile), -1)
+	var expected_counts := {"gate": 10, "gate_post": 14, "fountain": 4, "tower": 24, "torch": 20,
+		"bones": 2, "crate": 9, "barrel": 17, "rubble": 14}
+	assert_eq_deep(counts, expected_counts)

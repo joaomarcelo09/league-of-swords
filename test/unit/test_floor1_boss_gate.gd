@@ -62,6 +62,41 @@ func test_gate_tiles_are_open_and_flanked_by_posts() -> void:
 	assert_eq(row.count("G"), 10)
 
 
+func test_gate_threshold_and_both_posts_stay_on_their_ground_cells() -> void:
+	var zone := _chunked.zone_for(GATE_CHUNK)
+	for path: String in ["res://assets/tiles/floor1_tiles.png", TilesetData.DEFAULT_ATLAS]:
+		var view: ZoneView = autofree(ZoneView.new())
+		view.load_tileset().atlas_path = path
+		view.build(zone, Callable(), _chunked.chunk_offset(GATE_CHUNK))
+		var gate := view.get_node("Terrain_gate") as TileMapLayer
+		var posts := view.get_node("Terrain_gate_post") as TileMapLayer
+		var decor := view.get_node("DecorLayer/LandmarkProps") as TileMapLayer
+		assert_eq(gate.get_used_cells().size(), 10)
+		assert_eq(posts.get_used_cells().size(), 2)
+		for layer: TileMapLayer in [gate, posts]:
+			var source := layer.tile_set.get_source(ZoneView.ATLAS_SOURCE_ID) as TileSetAtlasSource
+			assert_eq(source.texture.resource_path, "res://assets/tiles/landmark_props.png")
+			assert_eq(source.texture_region_size, Vector2i(64, 64))
+			assert_lt(layer.get_index(), view.decor_layer.get_index())
+			assert_eq(layer.scale, Vector2(0.5, 0.5))
+		for x in range(1, 13):
+			var tile := Vector2i(x, 31)
+			var opens := x >= 2 and x <= 11
+			var owner := gate if opens else posts
+			assert_eq(gate.get_cell_source_id(tile), ZoneView.ATLAS_SOURCE_ID if opens else -1)
+			assert_eq(posts.get_cell_source_id(tile), -1 if opens else ZoneView.ATLAS_SOURCE_ID)
+			assert_eq(owner.get_cell_atlas_coords(tile), Vector2i(0 if opens else 1, 3))
+			assert_eq(owner.map_to_local(tile) * owner.scale, view.tile_to_world(tile))
+			assert_eq(view.get_cell_source_id(tile), -1)
+			assert_eq(decor.get_cell_source_id(tile), -1)
+			assert_eq(view.decor_layer.get_cell_source_id(tile), -1)
+			assert_eq(zone.is_walkable(tile), opens)
+		view.build(null)
+		assert_false(is_instance_valid(gate))
+		assert_false(is_instance_valid(posts))
+		assert_eq(decor.get_used_cells().size(), 0)
+
+
 func test_gate_and_guardian_hole_are_the_floor_transitions() -> void:
 	var count := 0
 	var houses := ["tavi_house_door", "orrin_workshop_door", "apothecary_house_door", "watchkeeper_house_door", "cartographer_house_door"]
