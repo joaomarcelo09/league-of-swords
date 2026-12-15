@@ -3,14 +3,11 @@
 tools/gen_enemy_sprites.py
 
 Procedurally draws the original sprite sheets for the Floor 1 enemies:
-ash_stalker (ash-grey humanoid predator), bog_slime (squat green-brown blob) and
+ash_stalker (ash-grey humanoid predator), bog_slime (blue-black gel) and
 cinder_bat (ember-orange bat).
 
-The sheets are stacked exactly like the layout in data/sprites/layout.json (64px
-frames, walk rows 8-11, slash rows 12-15, hurt row 20) and are written to
-assets/characters/<enemy_id>/body.png. Art is original pixel art drawn by this
-script; no third-party assets. Python standard library only - the PNG writer is
-reused from tools/gen_placeholder_sprites.py.
+The sheets are written to assets/characters/<enemy_id>/body.png. The PNG writer
+is reused from tools/gen_placeholder_sprites.py.
 """
 
 import argparse
@@ -300,120 +297,121 @@ def _draw_ash_stalker_fallen(canvas: PixelCanvas, cx: int, ground: int, frame: i
 
 # --- bog slime ------------------------------------------------------------------------
 
-SLIME_OUTLINE = (26, 34, 20, 255)
-SLIME_DARK = (60, 76, 38, 255)
-SLIME_MID = (92, 112, 54, 255)
-SLIME_LIGHT = (126, 146, 74, 255)
-SLIME_TOP = (156, 174, 96, 255)
-SLIME_BROWN = (100, 82, 46, 255)
-SLIME_MOUTH = (32, 38, 22, 255)
-SLIME_EYE = (240, 214, 110, 255)
-SLIME_EYE_DARK = (44, 40, 20, 255)
-SLIME_SPIT = (204, 222, 142, 255)
+SLIME_SHADOW = (16, 20, 33, 102)
+SLIME_OUTLINE = (22, 24, 42, 255)
+SLIME_DARK = (39, 45, 72, 255)
+SLIME_MID = (48, 69, 104, 255)
+SLIME_LIGHT = (57, 99, 136, 255)
+SLIME_TOP = (88, 144, 171, 255)
+SLIME_RIM = (126, 185, 198, 255)
+SLIME_GLINT = (179, 223, 221, 255)
+SLIME_SEDIMENT = (87, 69, 100, 255)
+
+SLIME_POSES = {
+    "idle": ((33, 47, 0), (31, 50, 1)),
+    "walk": ((34, 45, 0), (32, 49, 2), (29, 55, 5), (30, 53, 6),
+             (32, 48, 4), (35, 43, 1), (37, 40, -2), (36, 42, -2), (35, 44, -1)),
+    "slash": ((36, 41, -2), (38, 38, -4), (31, 54, 2),
+              (27, 59, 8), (30, 51, 5), (34, 45, 1)),
+    "hurt": ((34, 45, -1), (37, 38, -4), (38, 34, -6),
+             (36, 39, -3), (34, 44, -1), (33, 47, 0)),
+    "death": ((34, 45, -1), (36, 37, -3), (38, 29, -4),
+              (40, 20, -3), (42, 13, -2), (44, 10, -1)),
+}
+SLIME_FACING = {"up": (0, -1), "left": (-1, 0), "down": (0, 1), "right": (1, 0)}
 
 
 def draw_bog_slime_frame(canvas: PixelCanvas, fx: int, fy: int, anim: str, direction: str, frame: int) -> None:
-    cx = fx + 32
-    ground = fy + 61
-    side = side_of(direction)
+    cx, ground = fx + 64, fy + 124
+    width, height, pull = SLIME_POSES[anim][frame]
+    face_x, face_y = SLIME_FACING[direction]
+    lean = face_x * (pull + 3)
+    crown = height - round(face_y * pull * 0.5)
 
-    if anim == "hurt" and frame >= 4:
-        _draw_bog_slime_puddle(canvas, cx, ground, frame)
+    canvas.fill_ellipse(cx, ground, width - 3, 2, *SLIME_SHADOW)
+
+    def cluster(points: tuple, color: tuple) -> None:
+        pixels = []
+        for x, y in points:
+            px = cx + round(x * width / 32 + lean * y / 48)
+            py = ground - round(y * crown / 48)
+            pixels.append((px, py))
+        canvas.fill_poly(pixels, *color)
+
+    cluster(((-32, 4), (-31, 10), (-26, 15), (-24, 26), (-19, 36), (-12, 45),
+             (-4, 48), (5, 48), (14, 44), (20, 37), (24, 29), (26, 19),
+             (31, 12), (32, 7), (28, 3), (21, 1), (8, 1), (1, 0),
+             (-18, 1), (-28, 2)), SLIME_OUTLINE)
+    cluster(((-29, 6), (-28, 10), (-23, 15), (-22, 25), (-17, 35), (-10, 43),
+             (-3, 45), (6, 45), (13, 41), (18, 35), (22, 27), (24, 18),
+             (29, 11), (29, 7), (20, 4), (7, 4), (-1, 3), (-18, 4), (-26, 4)), SLIME_DARK)
+    cluster(((-23, 12), (-20, 19), (-20, 26), (-15, 35), (-9, 42), (0, 45),
+             (8, 43), (15, 37), (18, 30), (19, 23), (23, 18), (20, 13),
+             (9, 10), (1, 12), (-6, 9), (-16, 10)), SLIME_MID)
+    cluster(((-18, 25), (-15, 33), (-10, 39), (-4, 43), (4, 43), (10, 40),
+             (13, 35), (10, 31), (3, 33), (-3, 30), (-6, 23), (-13, 20)), SLIME_LIGHT)
+    cluster(((-16, 31), (-12, 37), (-6, 41), (2, 42), (6, 40), (5, 38),
+             (-2, 38), (-7, 35), (-10, 30)), SLIME_TOP)
+    cluster(((-11, 36), (-7, 40), (-2, 41), (2, 40), (1, 39), (-6, 38), (-8, 35)), SLIME_RIM)
+    cluster(((-27, 8), (-23, 12), (-15, 10), (-9, 10), (-7, 7), (-19, 6)), SLIME_LIGHT)
+    cluster(((8, 5), (16, 8), (23, 11), (27, 10), (24, 6), (16, 5)), SLIME_MID)
+    if anim == "death" and frame >= 3:
+        _draw_bog_slime_puddle(canvas, cx, ground, face_x, face_y, frame)
         return
 
-    lean = 0
-    ry = 12
-    rx = 15
-    lift = 0
-    mouth_open = 0
-    splashing = 0
-    if anim == "walk":
-        s = stride_cycle(frame)
-        ry = 12 + int(round(s * 3))
-        rx = 15 - int(round(s * 3))
-        lean = int(round(s * 2)) * side if direction in ("left", "right") else 0
-        lift = -1 if s > 0.6 else 0
-    elif anim == "slash":
-        if frame <= 1:
-            ry, rx = 10, 17
-        elif frame <= 3:
-            ry, rx = 15, 12
-            lean = side * 5 if direction in ("left", "right") else 0
-            mouth_open = 1
-            splashing = 1
+    _draw_slime_details(canvas, cx, ground, width, crown, lean, face_x, face_y, anim, frame)
+
+
+def _draw_slime_details(canvas: PixelCanvas, cx: int, ground: int, width: int, height: int,
+                       lean: int, face_x: int, face_y: int, anim: str, frame: int) -> None:
+    for x, y, radius in ((-17, 19, 3), (10, 35, 4), (16, 16, 3), (-5, 26, 2)):
+        bx = cx + round(x * width / 32 + lean * y / 48)
+        by = ground - round(y * height / 48)
+        canvas.fill_ellipse(bx, by, radius + 1, radius, *SLIME_DARK)
+        canvas.fill_ellipse(bx, by, radius - 1, radius - 1, *SLIME_LIGHT)
+        canvas.fill_rect(bx - radius + 1, by - radius + 1, 2, 1, *SLIME_RIM)
+    for x, y, size in ((-18, 12, 4), (18, 10, 3), (7, 13, 2)):
+        bx = cx + round(x * width / 32)
+        by = ground - round(y * height / 48)
+        canvas.fill_rect(bx, by, size, 2, *SLIME_SEDIMENT)
+        canvas.fill_rect(bx - 2, by + 2, 2, 1, *SLIME_SEDIMENT)
+
+    if face_y < 0:
+        bx, by = cx + round(lean * 0.5), ground - round(height * 0.53)
+        canvas.fill_ellipse(bx, by, 8, 4, *SLIME_DARK)
+        canvas.fill_ellipse(bx - 1, by - 1, 5, 2, *SLIME_LIGHT)
+        canvas.fill_rect(bx - 4, by - 2, 3, 1, *SLIME_TOP)
+        return
+
+    eye_x = cx + face_x * 12 + round(lean * 0.5)
+    eye_y = ground - round(height * (0.54 - face_y * 0.06))
+    closed = anim == "hurt" and frame in (1, 2, 3)
+    for offset in ((-8, 8) if face_y > 0 else (0,)):
+        x = eye_x + offset
+        canvas.fill_ellipse(x, eye_y, 6, 4 if closed else 6, *SLIME_OUTLINE)
+        if closed:
+            canvas.draw_line(x - 3, eye_y + 1, x + 3, eye_y - 1, *SLIME_RIM, thickness=2)
         else:
-            ry, rx = 11, 16
-    elif anim == "hurt":
-        ry = 12 - frame
-        rx = 16 + frame
+            canvas.fill_ellipse(x - 1, eye_y - 1, 4, 4, *SLIME_RIM)
+            canvas.fill_rect(x + face_x - 1, eye_y - 2, 3, 5, *SLIME_DARK)
+            canvas.fill_rect(x - 3, eye_y - 3, 2, 2, *SLIME_GLINT)
 
-    cy = ground - ry + 1 + lift
-    bx = cx + lean
-
-    # Spreading base skirt.
-    canvas.fill_ellipse(bx, ground - 1, rx + 3, 3, *SLIME_OUTLINE)
-    canvas.fill_ellipse(bx, ground - 2, rx + 2, 2, *SLIME_DARK)
-
-    # Main blob with a darker rim and a soft top highlight.
-    canvas.fill_ellipse(bx, cy, rx + 1, ry + 1, *SLIME_OUTLINE)
-    canvas.fill_ellipse(bx, cy, rx, ry, *SLIME_DARK)
-    canvas.fill_ellipse(bx, cy + 1, rx - 1, ry - 1, *SLIME_MID)
-    canvas.fill_ellipse(bx - 2, cy - 2, rx - 5, ry - 4, *SLIME_LIGHT)
-    canvas.fill_ellipse(bx - 5, cy - 5, 4, 2, *SLIME_TOP)
-
-    # Muddy patches (kept off the face) and trapped bubbles.
-    for ox, oy, pr in ((-10, 3, 3), (9, 5, 2), (6, -6, 2)):
-        canvas.fill_ellipse(bx + ox, cy + oy, pr, max(pr - 1, 1), *SLIME_BROWN)
-    canvas.fill_ellipse(bx + 8, cy - 4, 2, 2, *SLIME_TOP)
-    canvas.fill_ellipse(bx - 2, cy + 2, 1, 1, *SLIME_TOP)
-
-    eye_y = cy - 2
-    if direction == "up":
-        canvas.fill_ellipse(bx, cy - 4, 5, 2, *SLIME_BROWN)
-        canvas.set_pixel(bx - 3, cy - 6, *SLIME_TOP)
-    else:
-        eye_xs = [-5, 5] if direction == "down" else [side * 5]
-        for eye_x in eye_xs:
-            if anim == "hurt":
-                canvas.fill_rect(bx + eye_x - 1, eye_y + 1, 3, 1, *SLIME_EYE)
-                canvas.fill_rect(bx + eye_x - 1, eye_y, 3, 1, *SLIME_EYE_DARK)
-            else:
-                canvas.fill_rect(bx + eye_x - 1, eye_y - 1, 3, 3, *SLIME_EYE_DARK)
-                canvas.fill_rect(bx + eye_x - 1, eye_y - 1, 2, 2, *SLIME_EYE)
-                canvas.set_pixel(bx + eye_x, eye_y, *SLIME_EYE_DARK)
-
-    if direction != "up":
-        mouth_x = bx if direction == "down" else bx + side * 5
-        if mouth_open:
-            canvas.fill_ellipse(mouth_x, cy + 4, 4, 2, *SLIME_MOUTH)
-            canvas.set_pixel(mouth_x - 2, cy + 3, *SLIME_SPIT)
-            canvas.set_pixel(mouth_x + 1, cy + 3, *SLIME_SPIT)
-        else:
-            canvas.fill_rect(mouth_x - 3, cy + 4, 6, 1, *SLIME_MOUTH)
-
-    if splashing:
-        for ox, oy in ((side * 13, cy - 9), (-side * 9, cy - 11), (side * 7, ground - 6)):
-            canvas.fill_circle(bx + ox, oy, 1, *SLIME_SPIT)
-    if anim == "hurt":
-        for i in range(3):
-            canvas.set_pixel(bx - 13 - frame + i * 3, cy - 6 - frame * 2, *SLIME_LIGHT)
-    if anim == "walk" and frame % 3 == 0:
-        canvas.set_pixel(bx + rx + 2, ground - 5, *SLIME_LIGHT)
+    strike = anim == "slash" and frame in (2, 3, 4)
+    mouth_x = eye_x + face_x * 3
+    mouth_y = eye_y + (7 if height < 38 else 9)
+    canvas.fill_ellipse(mouth_x, mouth_y, 6 if face_y > 0 else 4, 3 if strike else 1, *SLIME_OUTLINE)
+    if strike:
+        canvas.fill_rect(mouth_x - 3, mouth_y + 1, 5, 1, *SLIME_TOP)
 
 
-def _draw_bog_slime_puddle(canvas: PixelCanvas, cx: int, ground: int, frame: int) -> None:
-    spread = 19 if frame == 4 else 22
-    canvas.fill_ellipse(cx, ground - 2, spread + 1, 4, *SLIME_OUTLINE)
-    canvas.fill_ellipse(cx, ground - 3, spread, 3, *SLIME_DARK)
-    canvas.fill_ellipse(cx, ground - 3, spread - 3, 2, *SLIME_MID)
-    canvas.fill_rect(cx - 5, ground - 4, 2, 1, *SLIME_EYE)
-    canvas.fill_rect(cx + 4, ground - 4, 2, 1, *SLIME_EYE)
-    canvas.fill_ellipse(cx + 8, ground - 3, 3, 1, *SLIME_BROWN)
-    canvas.set_pixel(cx - 15, ground - 6, *SLIME_SPIT)
-    canvas.set_pixel(cx + 14, ground - 7, *SLIME_SPIT)
-    if frame == 4:
-        canvas.fill_ellipse(cx - 2, ground - 8, 6, 2, *SLIME_DARK)
-        canvas.fill_ellipse(cx - 2, ground - 9, 4, 1, *SLIME_MID)
+def _draw_bog_slime_puddle(canvas: PixelCanvas, cx: int, ground: int, face_x: int, face_y: int, frame: int) -> None:
+    core_x = cx + face_x * (9 + frame)
+    core_y = ground - (8 - frame + 2 * face_y)
+    canvas.fill_ellipse(core_x, core_y, 9, 2, *SLIME_DARK)
+    canvas.fill_rect(core_x - 5, core_y - 1, 6, 1, *SLIME_TOP)
+    canvas.fill_rect(core_x + 3, core_y, 2, 1, *SLIME_RIM)
+    canvas.fill_rect(cx - 22, ground - 4, 5, 1, *SLIME_RIM)
+    canvas.fill_rect(cx + 18, ground - 3, 5, 1, *SLIME_SEDIMENT)
 
 
 # --- cinder bat -----------------------------------------------------------------------
@@ -622,9 +620,13 @@ SHEET_ROWS = 21
 def generate_sheet(layout: dict, drawer) -> PixelCanvas:
     frame_w = int(layout.get("frame_width", 64))
     frame_h = int(layout.get("frame_height", 64))
-    canvas = PixelCanvas(SHEET_COLS * frame_w, SHEET_ROWS * frame_h)
+    animations = layout.get("animations", {})
+    sheet_rows = SHEET_ROWS
+    if drawer == draw_bog_slime_frame:
+        sheet_rows = 1 + max(row for info in animations.values() for row in info["rows"].values())
+    canvas = PixelCanvas(SHEET_COLS * frame_w, sheet_rows * frame_h)
 
-    for anim_name, anim_data in layout.get("animations", {}).items():
+    for anim_name, anim_data in animations.items():
         if anim_data.get("source_anim"):
             continue  # alias (death -> hurt) reuses the source rows
         frame_count = int(anim_data.get("frame_count", 1))
@@ -657,7 +659,11 @@ def main() -> None:
     for enemy_id, drawer in DRAWERS.items():
         if only and enemy_id not in only:
             continue
-        canvas = generate_sheet(layout, drawer)
+        enemy_layout = layout
+        if enemy_id == "bog_slime":
+            with open(os.path.join(root_dir, "data", "sprites", "layout_bog_slime.json"), "r", encoding="utf-8") as f:
+                enemy_layout = json.load(f)
+        canvas = generate_sheet(enemy_layout, drawer)
         out_path = os.path.join(root_dir, "assets", "characters", enemy_id, "body.png")
         write_png(out_path, canvas.width, canvas.height, canvas.data)
         print(f"Generated {out_path} ({canvas.width}x{canvas.height})")
