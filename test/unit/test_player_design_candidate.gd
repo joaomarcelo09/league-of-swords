@@ -542,3 +542,86 @@ func test_wayfarer_invalid_slot_keeps_current_pose_and_can_recover() -> void:
 	assert_eq(design.current_frame, 0)
 	assert_eq(design.pose_layers["tee"].region_rect, region)
 	assert_eq(design.pose_layers["tee"].texture, design.textures[manifests["slots"]["tee"]["death"]])
+
+
+func test_workshop_clothing_covers_all_candidate_poses() -> void:
+	var design = autofree(Candidate.new())
+	var base = autofree(Candidate.new())
+	var wayfarer = autofree(Candidate.new())
+	var defaults := _manifests()
+	var appearances := CharacterAppearance.load_json(CharacterAppearance.DEFAULT_APPEARANCES_PATH)
+	var manifests: Dictionary = appearances["player_workshop"]["candidate_128"]
+	assert_true(base.setup_candidate(defaults))
+	assert_true(wayfarer.setup_candidate(appearances["player_wayfarer"]["candidate_128"]))
+	assert_true(design.setup_candidate(manifests))
+	if base.data.is_empty() or wayfarer.data.is_empty() or design.data.is_empty():
+		return
+	assert_eq(design.scale, Vector2(0.625, 0.625))
+	assert_eq(design.ground_anchor, Vector2(64, 120))
+	assert_eq(design.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+	var poses := 0
+	for group: String in Candidate.GROUPS:
+		assert_eq(manifests[group], defaults[group])
+		var sheets := {}
+		for slot: String in Candidate.CLOTHING_SLOTS:
+			var path: String = manifests["slots"][slot][group]
+			assert_eq(path, ROOT.path_join("workshop/candidate/%s/%s.png" % [group, slot]))
+			sheets[slot] = _raw_png(path)
+			if sheets[slot] == null:
+				return
+		for direction: String in Candidate.DIRECTIONS:
+			var label := "%s %s" % [group, direction]
+			for action: String in Candidate.GROUPS[group]:
+				for frame: int in range(Candidate.FRAME_COUNTS[action]):
+					var pose_label := "%s %s %d" % [label, action, frame]
+					design._draw_pose(action, direction, frame)
+					base._draw_pose(action, direction, frame)
+					wayfarer._draw_pose(action, direction, frame)
+					_assert_workshop_pose(design, base, wayfarer, sheets, pose_label)
+					poses += 1
+	assert_eq(poses, 100)
+
+	var tee: Sprite2D = design.pose_layers["tee"]
+	var held := _sprite_frame(tee)
+	var bad := manifests.duplicate(true)
+	bad["slots"]["tee"]["death"] = ROOT.path_join("workshop/candidate/death/missing.png")
+	assert_false(design.setup_candidate(bad))
+	assert_true(_same_visible_ink(held, _sprite_frame(tee)))
+	assert_eq(design.pose_action, "death")
+	assert_true(design.setup_candidate(defaults))
+	assert_false(_same_visible_ink(held, _sprite_frame(tee)))
+	assert_true(design.setup_candidate(manifests))
+	assert_true(_same_visible_ink(held, _sprite_frame(tee)))
+	assert_eq(design.pose_action, "death")
+
+
+func _assert_workshop_pose(design: Candidate, base: Candidate, wayfarer: Candidate, sheets: Dictionary, label: String) -> void:
+	for layer: String in design.pose_layers:
+		var sprite: Sprite2D = design.pose_layers[layer]
+		var original: Sprite2D = base.pose_layers[layer]
+		var context := "%s %s" % [label, layer]
+		assert_eq(sprite.visible, original.visible, context)
+		assert_eq(sprite.get_index(), original.get_index(), context)
+		assert_eq(sprite.region_rect, original.region_rect, context)
+		assert_eq(sprite.position, original.position, context)
+		if sheets.has(layer):
+			var authored: Image = sheets[layer].get_region(Rect2i(sprite.region_rect))
+			var imported := _sprite_frame(sprite)
+			imported.convert(Image.FORMAT_RGBA8)
+			assert_true(_same_visible_ink(authored, imported), context)
+			assert_true(_same_clothing_coverage(authored, _sprite_frame(original)), context)
+			assert_false(_same_visible_ink(imported, _sprite_frame(original)), context)
+			assert_false(_same_visible_ink(imported, _sprite_frame(wayfarer.pose_layers[layer])), context)
+		else:
+			assert_eq(sprite.texture, original.texture, context)
+	var composite := _composite(design, false)
+	assert_false(_same_visible_ink(composite, _composite(base, false)), label + " default")
+	assert_false(_same_visible_ink(composite, _composite(wayfarer, false)), label + " Wayfarer")
+	var bounds := composite.get_used_rect()
+	var leather := [Color("#834d37"), Color("#aa6848")]
+	var leather_pixels := 0
+	for y: int in range(bounds.position.y, bounds.end.y):
+		for x: int in range(bounds.position.x, bounds.end.x):
+			if composite.get_pixel(x, y) in leather:
+				leather_pixels += 1
+	assert_gte(leather_pixels, 30, label + " visible leather")

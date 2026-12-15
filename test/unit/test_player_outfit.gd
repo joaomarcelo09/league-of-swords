@@ -91,6 +91,8 @@ func test_flagged_outfit_swaps_keep_pose_and_in_flight_strike() -> void:
 	var strike_origin: Vector2 = strike.position * candidate.scale
 	var strike_scale: Vector2 = strike.scale * candidate.scale
 	var marker := view.player_marker
+	marker.position = Vector2(200, 140)
+	var marker_position := marker.position
 	var shadow := marker.get_node("Shadow") as Polygon2D
 	assert_false(shadow.visible)
 	view.player_flash = HitFlash.attach(marker, candidate, null)
@@ -108,6 +110,8 @@ func test_flagged_outfit_swaps_keep_pose_and_in_flight_strike() -> void:
 		if design == null:
 			return
 		assert_eq(view.player_marker, marker)
+		assert_eq(marker.position, marker_position)
+		assert_eq(design.pose_action, "attack")
 		assert_eq(design.current_anim, "attack")
 		assert_eq(design.current_dir, "left")
 		assert_eq(design.current_frame, 3)
@@ -127,7 +131,7 @@ func test_flagged_outfit_swaps_keep_pose_and_in_flight_strike() -> void:
 		design.sync_player(player, world, events, 0.0)
 		assert_eq(design.extra_slashes.size(), 1)
 		var appearance: Dictionary = appearances["player_" + outfit]
-		if outfit in ["default", "wayfarer"]:
+		if outfit in ["default", "wayfarer", "workshop"]:
 			var layered := design as PlayerDesignCandidate
 			assert_not_null(layered)
 			if layered == null:
@@ -141,10 +145,15 @@ func test_flagged_outfit_swaps_keep_pose_and_in_flight_strike() -> void:
 			assert_eq(sprite_shadow.get_index(), 0)
 			for slot: String in ["tee", "pants"]:
 				var path: String = appearance["candidate_128"]["action"].get_base_dir().path_join(slot + ".png")
-				if outfit == "wayfarer":
+				if outfit != "default":
 					path = appearance["candidate_128"]["slots"][slot]["action"]
 				var layer: Sprite2D = layered.pose_layers[slot]
 				assert_eq(layer.texture, design.textures[path])
+				var original_path: String = appearances["player_default"]["candidate_128"]["action"].get_base_dir().path_join(slot + ".png")
+				if outfit == "default":
+					assert_eq(layer.texture, design.textures[original_path])
+				else:
+					assert_ne(layer.texture, design.textures[original_path])
 				assert_eq(layer.region_rect, Rect2(384, 384, 128, 128))
 		else:
 			assert_false(appearance.has("candidate_128"))
