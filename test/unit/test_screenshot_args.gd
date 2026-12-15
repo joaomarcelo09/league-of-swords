@@ -1,6 +1,7 @@
 extends GutTest
 
 const ScreenshotRunnerScript = preload("res://src/view/debug/screenshot_runner.gd")
+const Jgt1Preview = preload("res://src/view/debug/jgt1_preview.gd")
 
 
 func test_parse_args_empty() -> void:
@@ -100,3 +101,17 @@ func test_camera_pin_ignores_follow() -> void:
 	cam.pinned = false
 	cam.follow(Vector2(5.0, 5.0))
 	assert_eq(cam.position, Vector2(5.0, 5.0))
+
+
+func test_jgt1_requires_both_explicit_capture_arguments() -> void:
+	assert_eq(Jgt1Preview.capture_mode(ScreenshotRunnerScript.parse_args(["--screenshot=/tmp/shot.png"])), "")
+	assert_eq(Jgt1Preview.capture_mode(ScreenshotRunnerScript.parse_args(["--jgt1-mode=a"])), "")
+	assert_eq(Jgt1Preview.capture_mode(ScreenshotRunnerScript.parse_args([
+		"--jgt1-mode=a", "--jgt1-output=relative",
+	])), "")
+	assert_eq(Jgt1Preview.capture_mode(ScreenshotRunnerScript.parse_args([
+		"--jgt1-mode=production", "--jgt1-output=/tmp/example",
+	])), "")
+	assert_eq(Jgt1Preview.capture_mode(ScreenshotRunnerScript.parse_args([
+		"--jgt1-mode=a", "--jgt1-output=/tmp/example",
+	])), "a")
