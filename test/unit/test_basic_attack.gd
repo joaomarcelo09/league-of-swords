@@ -1228,3 +1228,45 @@ func test_swing_buffer_is_discarded_on_death() -> void:
 	assert_false(sim._deferred_moves.has(player.id))
 	_advance(sim, 25)
 	assert_null(player.command)
+
+
+func test_jgt5_contact_and_recovery_follow_committed_swing() -> void:
+	var fixture := _swing_fixture()
+	var sim: WorldSim = fixture.sim
+	var player: Entity = fixture.player
+	var target: Entity = fixture.target
+	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
+	assert_true(design.setup())
+	var metadata := CharacterAppearance.load_json("res://assets/characters/player_design/staged_action/jgt5/frames.json")
+	var timing: Dictionary = metadata["timing"]
+	assert_eq(float(timing["strike_s"]), sim._swing_strike_s)
+	assert_eq(float(timing["attack_s"]), sim._swing_attack_s)
+	assert_eq(float(timing["recovery_s"]), sim._swing_recovery_s)
+	sim.submit(Commands.attack_target(player.id, target.id))
+	var attack_frames := {}
+	var recovery_frames := {}
+	var strike_ticks: Array[int] = []
+	for tick in range(1, 22):
+		_advance(sim, 1)
+		var events: Array[Dictionary] = sim.drain_events()
+		design.sync_player(player, sim, events, sim.tick_length)
+		for strike: Dictionary in _events_of_type(events, "swing_strike"):
+			strike_ticks.append(int(strike["tick"]))
+			assert_true(strike["hit"])
+			assert_eq(design.current_anim, "attack")
+			assert_eq(design.current_frame, int(metadata["contact_frame"]))
+		assert_eq(design.current_dir, "right")
+		if design.current_anim == "attack":
+			attack_frames[design.current_frame] = true
+		elif design.current_anim == "recovery":
+			recovery_frames[design.current_frame] = true
+		if tick == 1:
+			sim.stop_movement(player.id)
+		if tick == 20:
+			assert_eq(design.current_anim, "recovery")
+			assert_eq(design.current_frame, 2)
+	assert_eq(strike_ticks, [6])
+	assert_eq(attack_frames.keys(), [0, 1, 2, 3, 4, 5])
+	assert_eq(recovery_frames.keys(), [0, 1, 2])
+	assert_eq(player.swing_phase, "")
+	assert_eq(design.current_anim, "idle")

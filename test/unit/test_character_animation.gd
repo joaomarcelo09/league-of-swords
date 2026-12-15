@@ -708,3 +708,88 @@ func test_player_design_facing_uses_simulated_direction_through_turns() -> void:
 	design.sync_player(player, world, events, 0.0)
 	assert_eq(design.current_anim, "idle")
 	assert_eq(design.current_dir, "down")
+
+
+func test_jgt5_reaction_priority_and_expiration() -> void:
+	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
+	assert_true(design.setup())
+	var world := WorldSim.new(null, null)
+	var player := Entity.new(1, "player", Vector2.ZERO, 0.0, 100.0)
+	var empty: Array[Dictionary] = []
+	for facing: String in ["down", "up", "right", "left"]:
+		design.reset_design()
+		world.tick_count = 10
+		player.swing_phase = "attacking"
+		player.swing_start_tick = 10
+		player.swing_facing = facing
+		var cast: Array[Dictionary] = [{"type": "skill_cast", "source": player.id, "tick": 10}]
+		design.sync_player(player, world, cast, 0.0)
+		assert_eq(design.current_anim, "attack", facing)
+		assert_eq(design.body.modulate, Color.WHITE, facing)
+		player.swing_phase = ""
+		world.tick_count = 11
+		var hit: Array[Dictionary] = [{"type": "damage", "target": player.id, "tick": 11}]
+		design.sync_player(player, world, hit, 0.0)
+		assert_eq(design.current_anim, "idle", facing)
+		assert_eq(design.current_frame, 0, facing)
+		assert_eq(design.body.modulate, Color(0.55, 0.85, 1.0), facing)
+		world.tick_count = 13
+		design.sync_player(player, world, empty, 0.0)
+		assert_eq(design.body.modulate, Color(0.55, 0.85, 1.0), facing)
+		world.tick_count = 14
+		design.sync_player(player, world, empty, 0.0)
+		assert_eq(design.current_anim, "recovery", facing)
+		assert_eq(design.current_frame, 0, facing)
+		assert_eq(design.body.modulate, Color.WHITE, facing)
+		world.tick_count = 15
+		design.sync_player(player, world, empty, 0.0)
+		assert_eq(design.current_anim, "idle", facing)
+		assert_eq(design.current_dir, facing)
+
+
+func test_jgt5_death_holds_facing_after_walk_and_strike() -> void:
+	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
+	assert_true(design.setup())
+	var world := WorldSim.new(null, null)
+	var empty: Array[Dictionary] = []
+	var headings := {"up": Vector2.UP, "down": Vector2.DOWN, "left": Vector2.LEFT, "right": Vector2.RIGHT}
+	for facing: String in headings:
+		for interruption: String in ["walk", "attack"]:
+			design.reset_design()
+			var player := Entity.new(1, "player", Vector2.ZERO, 4.0, 100.0)
+			var events: Array[Dictionary] = [{"type": "damage", "target": player.id, "tick": 1}]
+			world.tick_count = 1
+			if interruption == "attack":
+				player.swing_phase = "attacking"
+				player.swing_facing = facing
+				player.swing_start_tick = 1
+				events.append({"type": "swing_strike", "entity": player.id, "tick": 1,
+					"swing_id": 1, "facing": facing})
+				events.append({"type": "skill_cast", "source": player.id, "tick": 1})
+			else:
+				player.walking_tick = 1
+				player.walking_direction = headings[facing]
+				design.sync_player(player, world, empty, 0.0)
+				assert_eq(design.current_anim, "walk", facing)
+			design.sync_player(player, world, events, 0.0)
+			if interruption == "attack":
+				assert_eq(design.current_anim, "attack", facing)
+				assert_eq(design.extra_slashes.size(), 1, facing)
+			player.dead = true
+			world.tick_count = 2
+			design.sync_player(player, world, empty, 0.0)
+			var held_grip: Vector2 = design.sword.position
+			for tick in [2, 3, 30]:
+				world.tick_count = tick
+				design.sync_player(player, world, empty, world.tick_length)
+				assert_eq(design.current_dir, facing)
+				assert_eq(design.current_anim, "death", facing)
+				assert_eq(design.current_frame, 0, facing)
+				assert_eq(design.body.position, -design.ground_anchor, facing)
+				assert_eq(design.sword.position, held_grip, facing)
+				assert_eq(design.grip.position, held_grip, facing)
+				assert_eq(design.body.modulate, Color.WHITE, facing)
+				assert_eq(design.cue_until, -1.0, facing)
+				assert_eq(design.hurt_until, -1.0, facing)
+				assert_false(design.slash.visible, facing)
+				assert_eq(design.extra_slashes.size(), 0, facing)
