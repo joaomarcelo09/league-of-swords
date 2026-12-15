@@ -36,6 +36,7 @@ func test_baseline_collision_safe_status_and_road_art() -> void:
 		assert_true(baseline.is_valid(), str(baseline.errors))
 		var view: ZoneView = autofree(ZoneView.new())
 		view.build(zone)
+		var path_layer := view.get_node("Terrain_path") as TileMapLayer
 		for y: int in range(32):
 			for local_x: int in range(32):
 				var tile := Vector2i(local_x, y)
@@ -50,7 +51,7 @@ func test_baseline_collision_safe_status_and_road_art() -> void:
 				if on_road or southern_route or guardian_approach or clearing or _on_eastern_circuit(Vector2i(x * 32 + local_x, y + 64)):
 					assert_eq(zone.tile_type(tile), "path", str([x, tile]))
 					assert_false(zone.is_safe(tile), str([x, tile]))
-					assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str([x, tile]))
+					assert_eq(path_layer.get_cell_atlas_coords(tile), Vector2i(1 + TilesetData.variant_index(tile, 4), 0), str([x, tile]))
 				elif x == 4 and ((y == 5 and local_x <= 24) or (y == 4 and local_x == 24)):
 					assert_eq(zone.tile_type(tile), "court_floor", str([x, tile]))
 					assert_eq(zone.decor_at(tile), baseline.decor_at(tile), str([x, tile]))
@@ -63,6 +64,50 @@ func test_baseline_collision_safe_status_and_road_art() -> void:
 				else:
 					assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str([x, tile]))
 					assert_eq(zone.decor_at(tile), baseline.decor_at(tile), str([x, tile]))
+
+
+func test_east_exit_layers_register_across_live_chunk_views() -> void:
+	var main: MainView = autofree(MainView.new())
+	main.zone_view = ZoneView.new()
+	main.add_child(main.zone_view)
+	main.chunked_world = ChunkedWorld.load_file(DIR + "/world.json", DIR, "floor1_x4_y2")
+	main._ensure_chunks_root()
+	main._sync_chunk_views()
+	var north := main.chunk_views.get("floor1_x4_y1") as ZoneView
+	var south := main.chunk_views.get("floor1_x4_y2") as ZoneView
+	var east := main.chunk_views.get("floor1_x5_y2") as ZoneView
+	assert_not_null(north)
+	assert_not_null(south)
+	assert_not_null(east)
+	if north == null or south == null or east == null:
+		return
+	var corner := Vector2i(28, 31)
+	assert_eq(north.current_zone.tile_type(corner), "road")
+	assert_eq(north.current_zone.tile_type(corner + Vector2i.RIGHT), "grass")
+	assert_eq(south.current_zone.tile_type(Vector2i(28, 0)), "road")
+	assert_eq(south.current_zone.tile_type(Vector2i(29, 0)), "path")
+	var edge := north.road_edge_layers[1]
+	assert_not_null(edge)
+	if edge == null:
+		return
+	assert_eq(edge.get_cell_atlas_coords(corner), Vector2i(1, 0))
+	var south_facing := north.road_edge_layers[2]
+	assert_true(south_facing == null or south_facing.get_cell_source_id(corner) == -1)
+	assert_not_null(south.road_edge_layers[1])
+	assert_eq(south.road_edge_layers[1].get_cell_source_id(Vector2i(28, 0)), -1)
+	var north_road := north.get_node("Terrain_road") as TileMapLayer
+	var south_road := south.get_node("Terrain_road") as TileMapLayer
+	var south_path := south.get_node("Terrain_path") as TileMapLayer
+	var east_path := east.get_node("Terrain_path") as TileMapLayer
+	var corner_center := north.position + north_road.transform * north_road.map_to_local(corner)
+	assert_eq(north.position + edge.transform * edge.map_to_local(corner), corner_center)
+	var road_center := south.position + south_road.transform * south_road.map_to_local(Vector2i(28, 0))
+	assert_eq(road_center - corner_center, Vector2(0, 32))
+	assert_eq(south_path.get_cell_atlas_coords(Vector2i(31, 0)), Vector2i(1 + TilesetData.variant_index(Vector2i(159, 64), 4), 0))
+	assert_eq(east_path.get_cell_atlas_coords(Vector2i.ZERO), Vector2i(1 + TilesetData.variant_index(Vector2i(160, 64), 4), 0))
+	var east_center := east.position + east_path.transform * east_path.map_to_local(Vector2i.ZERO)
+	var west_center := south.position + south_path.transform * south_path.map_to_local(Vector2i(31, 0))
+	assert_eq(east_center - west_center, Vector2(32, 0))
 
 
 func test_route_seams_entries_and_encounters() -> void:
@@ -107,6 +152,7 @@ func test_guardian_approach_preserves_field_and_draws_route() -> void:
 	var baseline := Zone.load_files("res://test/fixtures/guardian_approach_baseline/chunk_x7_y2.map", DIR.path_join("chunk_x7_y2.json"))
 	var view: ZoneView = autofree(ZoneView.new())
 	view.build(zone)
+	var path_layer := view.get_node("Terrain_path") as TileMapLayer
 	assert_true(baseline.is_valid(), str(baseline.errors))
 	for y: int in range(32):
 		for x: int in range(32):
@@ -118,7 +164,7 @@ func test_guardian_approach_preserves_field_and_draws_route() -> void:
 			var clearing := _on_ruin_clearing(tile)
 			if route or clearing or _on_eastern_circuit(Vector2i(x + 224, y + 64)):
 				assert_eq(zone.tile_type(tile), "path", str(tile))
-				assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str(tile))
+				assert_eq(path_layer.get_cell_atlas_coords(tile), Vector2i(1 + TilesetData.variant_index(tile, 4), 0), str(tile))
 				assert_true(world.transition_at("floor1_x7_y2", tile).is_empty(), str(tile))
 			elif tile == Vector2i(7, 2):
 				assert_eq(zone.decor_at(tile), "ruin_way_south")

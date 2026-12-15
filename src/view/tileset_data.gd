@@ -26,6 +26,8 @@ const DEFAULT_TILES: Dictionary = {
 	"wall": Vector2i(0, 0),
 	"floor": Vector2i(1, 0),
 	"grass": Vector2i(2, 0),
+	"road": Vector2i(3, 3),
+	"path": Vector2i(5, 1),
 }
 const DEFAULT_FALLBACK: Vector2i = Vector2i(3, 0)
 

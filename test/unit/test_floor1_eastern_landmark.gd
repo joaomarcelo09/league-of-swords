@@ -17,6 +17,7 @@ func test_landmark_preserves_tiles_and_spawns() -> void:
 	assert_true(baseline.is_valid(), str(baseline.errors))
 	var view: ZoneView = autofree(ZoneView.new())
 	view.build(zone)
+	var path_layer := view.get_node("Terrain_path") as TileMapLayer
 	var beacon_source := view.tile_set.get_source(15) as TileSetAtlasSource
 	assert_eq(beacon_source.texture.get_size(), Vector2(64, 96))
 	assert_eq(beacon_source.texture_region_size, Vector2i(64, 96))
@@ -29,7 +30,7 @@ func test_landmark_preserves_tiles_and_spawns() -> void:
 			assert_eq(zone.is_safe(tile), baseline.is_safe(tile), str(tile))
 			if _on_route(world_tile):
 				assert_eq(zone.tile_type(tile), "path", str(tile))
-				assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str(tile))
+				assert_eq(path_layer.get_cell_atlas_coords(tile), Vector2i(1 + TilesetData.variant_index(tile, 4), 0), str(tile))
 			elif world_tile == Vector2i(280, 75):
 				assert_eq(zone.decor_at(tile), "eastern_beacon")
 				assert_true(zone.is_walkable(tile))

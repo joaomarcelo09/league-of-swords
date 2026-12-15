@@ -242,24 +242,59 @@ func test_grass_has_three_distinct_variants() -> void:
 
 
 func test_road_edge_texture_stays_within_each_tile() -> void:
+	const SOURCE_PX := 64
+	const CENTER_PX := 32
 	var texture: Texture2D = load(ZoneView.ROAD_EDGE_TEXTURE_PATH) as Texture2D
 	assert_not_null(texture)
 	if texture == null:
 		return
 	var img := texture.get_image()
-	assert_eq(img.get_width(), 128)
-	assert_eq(img.get_height(), 32)
+	assert_eq(img.get_width(), 4 * SOURCE_PX)
+	assert_eq(img.get_height(), SOURCE_PX)
 	for direction in range(4):
 		var visible := 0
-		for y in range(32):
-			for x in range(32):
-				var alpha := img.get_pixel(direction * 32 + x, y).a
+		var boundary := 0
+		for y in range(SOURCE_PX):
+			for x in range(SOURCE_PX):
+				var alpha := img.get_pixel(direction * SOURCE_PX + x, y).a
 				if alpha > 0.0:
 					visible += 1
-					var distance: int = [y, 31 - x, 31 - y, x][direction]
-					assert_lt(distance, 5, "stone remains at the road edge")
+					var distance: int = [y, SOURCE_PX - 1 - x, SOURCE_PX - 1 - y, x][direction]
+					assert_lt(distance, 8, "stone remains at the road edge")
+					if distance == 0 and is_equal_approx(alpha, 1.0):
+						boundary += 1
 		assert_gt(visible, 0, "each side has stone texture")
-		assert_eq(img.get_pixel(direction * 32 + 16, 16).a, 0.0, "road centre remains clear")
+		assert_eq(boundary, SOURCE_PX, "each strip covers its full outer edge")
+		assert_eq(img.get_pixel(direction * SOURCE_PX + CENTER_PX, CENTER_PX).a, 0.0, "road centre remains clear")
+
+
+func test_native_path_variants_and_shoulder_masks() -> void:
+	const SOURCE_PX := 64
+	const CENTER_PX := 32
+	var texture := load(ZoneView.ROUTE_TEXTURE_PATH) as Texture2D
+	assert_not_null(texture)
+	if texture == null:
+		return
+	var img := texture.get_image()
+	assert_eq(img.get_size(), Vector2i(15 * SOURCE_PX, 5 * SOURCE_PX))
+	var interiors: Array[PackedByteArray] = []
+	var boundary: Array[Vector2i] = [Vector2i(CENTER_PX, 0), Vector2i(63, CENTER_PX),
+		Vector2i(CENTER_PX, 63), Vector2i(0, CENTER_PX)]
+	for variant in range(4):
+		var bounds := Rect2i((variant + 1) * SOURCE_PX, 0, SOURCE_PX, SOURCE_PX)
+		var interior := img.get_region(bounds)
+		assert_eq(interior.get_used_rect(), Rect2i(0, 0, SOURCE_PX, SOURCE_PX))
+		assert_false(interiors.has(interior.get_data()))
+		interiors.append(interior.get_data())
+		for mask in range(1, 16):
+			var origin := Vector2i((mask - 1) * SOURCE_PX, (variant + 1) * SOURCE_PX)
+			var shoulder := img.get_region(Rect2i(origin, Vector2i(SOURCE_PX, SOURCE_PX)))
+			assert_eq(shoulder.get_pixel(CENTER_PX, CENTER_PX).a, 0.0)
+			for side in range(4):
+				var exposed := (mask & (1 << side)) != 0
+				assert_eq(shoulder.get_pixelv(boundary[side]).a > 0.0, exposed)
+				var inside := boundary[side] - ZoneView.ROAD_EDGE_DIRECTIONS[side] * 8
+				assert_eq(shoulder.get_pixelv(inside).a, 0.0)
 
 
 func _tile_luminance(img: Image, cell: Vector2i) -> float:

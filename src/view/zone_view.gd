@@ -16,6 +16,7 @@ const SHOP_CUE_SOURCE_ID: int = 5
 const SHOP_CUE_TEXTURE_PATH: String = "res://assets/tiles/shop_cues.svg"
 const ROAD_EDGE_SOURCE_ID: int = 6
 const ROAD_EDGE_TEXTURE_PATH: String = "res://assets/tiles/road_edges.svg"
+const ROUTE_TEXTURE_PATH: String = "res://assets/tiles/routes.png"
 const FOLIAGE_SOURCE_ID: int = 7
 const FOLIAGE_TEXTURE_PATH: String = "res://assets/tiles/foliage.png"
 const FOLIAGE_COORDS := {"tree": Vector2i(0, 0), "grass_tuft": Vector2i(1, 0), "rock": Vector2i(2, 0)}
@@ -54,6 +55,7 @@ var shop_cue_layer: TileMapLayer = null
 var ruin_layers: Array[TileMapLayer] = []
 var entrance_layer: TileMapLayer = null
 var road_edge_layers: Array[TileMapLayer] = []
+var path_shoulder_layer: TileMapLayer = null
 var fork_labels: Array[Label] = []
 
 const DECOR_LAYER_NAME: String = "DecorLayer"
@@ -68,6 +70,8 @@ var _atlas_fallback: Vector2i
 var _base_ground: TileMapLayer
 var _base_decor: TileMapLayer
 var _foliage: TileMapLayer
+var _road_edge_set: TileSet
+var _path_shoulder_set: TileSet
 var _terrain_sets: Dictionary = {}
 var _terrain_layers: Dictionary = {}
 static var _terrain_sampling_material: ShaderMaterial
@@ -121,6 +125,9 @@ func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector
 			layer.free()
 	road_edge_layers.clear()
 	road_edge_layers.resize(ROAD_EDGE_DIRECTIONS.size())
+	if path_shoulder_layer != null:
+		path_shoulder_layer.free()
+		path_shoulder_layer = null
 	for layer: TileMapLayer in ruin_layers:
 		layer.clear()
 	if entrance_layer != null:
@@ -139,6 +146,8 @@ func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector
 				set_cell(t, ARENA_SOURCE_ID, _arena_tile(t, arena))
 			elif decor_id not in ["guardian_room_wall", "guardian_room_floor"]:
 				_build_ground(t, type_name, tile_offset, decor_id != "guardian_hole")
+				if type_name == "path" and decor_id != "guardian_hole" and _path_shoulder_set != null:
+					_build_path_shoulder(zone, t, tile_offset, neighbor_type)
 			if type_name == "road" and tileset_path == TilesetData.DEFAULT_PATH:
 				_build_road_edges(zone, t, neighbor_type)
 			if tileset_path == TilesetData.DEFAULT_PATH:
@@ -257,15 +266,10 @@ func _build_fork_label(tile: Vector2i) -> void:
 func _build_road_edges(zone: Zone, tile: Vector2i, neighbor_type: Callable) -> void:
 	for index in range(ROAD_EDGE_DIRECTIONS.size()):
 		var neighbor := tile + ROAD_EDGE_DIRECTIONS[index]
-		var type_name := zone.tile_type(neighbor)
-		if not zone.is_in_bounds(neighbor) and neighbor_type.is_valid():
-			type_name = str(neighbor_type.call(neighbor))
-		if type_name == "grass":
+		var type_name := _neighbor_terrain(zone, neighbor, neighbor_type)
+		if type_name == "grass" and _road_edge_set != null:
 			if road_edge_layers[index] == null:
-				var layer := TileMapLayer.new()
-				layer.name = "RoadEdge%d" % index
-				layer.tile_set = tile_set
-				add_child(layer)
+				var layer := _source_layer(self, "RoadEdge%d" % index, _road_edge_set)
 				var insertion_index := _terrain_layers.size() + int(_base_ground != self)
 				for previous in range(index):
 					if road_edge_layers[previous] != null:
@@ -273,6 +277,28 @@ func _build_road_edges(zone: Zone, tile: Vector2i, neighbor_type: Callable) -> v
 				move_child(layer, insertion_index)
 				road_edge_layers[index] = layer
 			road_edge_layers[index].set_cell(tile, ROAD_EDGE_SOURCE_ID, Vector2i(index, 0))
+
+
+func _neighbor_terrain(zone: Zone, neighbor: Vector2i, neighbor_type: Callable) -> String:
+	var type_name := zone.tile_type(neighbor)
+	if not zone.is_in_bounds(neighbor) and neighbor_type.is_valid():
+		return str(neighbor_type.call(neighbor))
+	return type_name
+
+
+func _build_path_shoulder(zone: Zone, tile: Vector2i, tile_offset: Vector2i, neighbor_type: Callable) -> void:
+	var mask := 0
+	for index in range(ROAD_EDGE_DIRECTIONS.size()):
+		if _neighbor_terrain(zone, tile + ROAD_EDGE_DIRECTIONS[index], neighbor_type) == "grass":
+			mask |= 1 << index
+	if mask == 0:
+		return
+	if path_shoulder_layer == null:
+		path_shoulder_layer = _source_layer(self, "PathShoulders", _path_shoulder_set)
+		move_child(path_shoulder_layer, decor_layer.get_index())
+	var count: int = tileset.terrain_sources["path"]["variants"].size()
+	var variant := TilesetData.variant_index(tile_offset + tile, count)
+	path_shoulder_layer.set_cell(tile, ATLAS_SOURCE_ID, Vector2i(mask - 1, variant + 1))
 
 
 func _arena_bounds(zone: Zone) -> Rect2i:
@@ -412,6 +438,23 @@ func _reset_terrain_layers(source_px: int) -> void:
 			push_warning("ZoneView: unusable terrain atlas for '%s': %s" % [family, data["atlas"]])
 			continue
 		_terrain_sets[family] = _source_tileset(source)
+	_load_path_shoulders()
+
+
+func _load_path_shoulders() -> void:
+	_path_shoulder_set = null
+	var path_set: TileSet = _terrain_sets.get("path")
+	if path_set == null or tileset.terrain_sources["path"]["atlas"] != ROUTE_TEXTURE_PATH:
+		return
+	var path_source := path_set.get_source(ATLAS_SOURCE_ID) as TileSetAtlasSource
+	var coords: Array[Vector2i] = []
+	var count: int = tileset.terrain_sources["path"]["variants"].size()
+	for y in range(1, count + 1):
+		for x in range((1 << ROAD_EDGE_DIRECTIONS.size()) - 1):
+			coords.append(Vector2i(x, y))
+	var shoulder_source := _make_atlas(path_source.texture, path_source.texture_region_size.x, coords)
+	if shoulder_source.has_tile(coords.back()):
+		_path_shoulder_set = _source_tileset(shoulder_source)
 
 
 func _ensure_tileset() -> void:
@@ -459,12 +502,11 @@ func _ensure_tileset() -> void:
 	shop_cue_source.create_tile(Vector2i.ZERO)
 	shop_cue_source.create_tile(Vector2i(1, 0))
 	ts.add_source(shop_cue_source, SHOP_CUE_SOURCE_ID)
-	var road_edge_source := TileSetAtlasSource.new()
-	road_edge_source.texture = load(ROAD_EDGE_TEXTURE_PATH) as Texture2D
-	road_edge_source.texture_region_size = Vector2i(32, 32)
-	for x in range(4):
-		road_edge_source.create_tile(Vector2i(x, 0))
-	ts.add_source(road_edge_source, ROAD_EDGE_SOURCE_ID)
+	var road_coords: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)]
+	var road_edge_source := _load_atlas(ROAD_EDGE_TEXTURE_PATH, 64, road_coords)
+	_road_edge_set = null
+	if road_edge_source != null and road_edge_source.has_tile(road_coords.back()):
+		_road_edge_set = _source_tileset(road_edge_source, ROAD_EDGE_SOURCE_ID)
 	var smith_cue_source := TileSetAtlasSource.new()
 	smith_cue_source.texture = load(SMITH_CUE_TEXTURE_PATH) as Texture2D
 	smith_cue_source.texture_region_size = Vector2i(32, 32)
