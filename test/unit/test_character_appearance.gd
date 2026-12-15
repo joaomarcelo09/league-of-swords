@@ -298,3 +298,97 @@ func test_invalid_configured_candidate_uses_complete_legacy_appearance() -> void
 		for action: String in ["idle", "walk", "attack", "recovery", "death"]:
 			var sheet: String = sprite.data[action][direction]["sheet"]
 			assert_true(sprite.outfit_textures[sheet] is Texture2D)
+
+
+func test_legacy_row_fallback_keeps_authored_neighbors_for_every_layer() -> void:
+	var layout := _layout()
+	var entry := CharacterAppearance.get_appearance(CharacterAppearance.load_json(APPEARANCES_PATH), "player_default")
+	var idle: Dictionary = layout["animations"]["idle"]["rows"]
+	var walk: Dictionary = layout["animations"]["walk"]["rows"]
+	for layer: String in entry["layers"]:
+		var sheet := Image.new()
+		assert_eq(sheet.load_png_from_buffer(FileAccess.get_file_as_bytes(entry["layers"][layer])), OK, layer)
+		for missing: String in idle:
+			var partial := sheet.duplicate() as Image
+			var missing_row := Rect2i(0, int(idle[missing]) * FS, sheet.get_width(), FS)
+			partial.fill_rect(missing_row, Color.TRANSPARENT)
+			var repaired := CharacterAppearance.extend_stacked(partial, layout)
+			for dir: String in idle:
+				var source_row := int(walk[dir]) if dir == missing else int(idle[dir])
+				for f in range(2):
+					var destination := Rect2i(f * FS, int(idle[dir]) * FS, FS, FS)
+					var source := Rect2i(0 if dir == missing else f * FS, source_row * FS, FS, FS)
+					assert_eq(repaired.get_region(destination).get_data(), sheet.get_region(source).get_data(),
+						"%s %s with %s missing, frame %d" % [layer, dir, missing, f])
+		var short_sheet := sheet.get_region(Rect2i(0, 0, sheet.get_width(), 23 * FS))
+		var repaired := CharacterAppearance.extend_stacked(short_sheet, layout)
+		var left_idle := Rect2i(0, int(idle["left"]) * FS, 2 * FS, FS)
+		assert_eq(repaired.get_region(left_idle).get_data(), sheet.get_region(left_idle).get_data(), layer)
+
+
+func test_legacy_player_uses_loaded_optional_layers_and_requires_body() -> void:
+	var view: MainView = autofree(MainView.new())
+	var entry := view._player_outfit_entry("default")
+	var layers: Dictionary = entry["layers"]
+	layers.erase("armor")
+	var sprite := view._build_legacy_player_sprite(entry)
+	assert_not_null(sprite)
+	if sprite != null:
+		autofree(sprite)
+		assert_eq(view.player_sprite_source, CharacterAppearance.SOURCE_PLACEHOLDER)
+		assert_eq(sprite.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+		assert_eq(sprite.get_layer_sprite("body").offset, Vector2(0, -30))
+		assert_null(sprite.get_layer_sprite("armor"))
+		assert_not_null(sprite.get_layer_sprite("hair"))
+	layers.erase("body")
+	assert_null(view._build_legacy_player_sprite(entry))
+	assert_eq(view.player_sprite_source, CharacterAppearance.SOURCE_NONE)
+
+
+class LegacyOutfitView extends MainView:
+	func _ready() -> void:
+		pass
+
+	func _build_player_sprite() -> LayeredSprite:
+		player_rendered_outfit = character_state.selected_outfit
+		var entry := _player_outfit_entry("default")
+		if player_rendered_outfit == "wayfarer":
+			entry["layers"].erase("armor")
+		return _build_legacy_player_sprite(entry)
+
+
+func test_legacy_outfit_swap_keeps_walk_phase_and_retargets_active_flash() -> void:
+	var view := LegacyOutfitView.new()
+	add_child_autofree(view)
+	view.registry = DataRegistry.new()
+	view.registry.load_dir(MainView.DATA_DIR)
+	view.character_state = CharacterState.new()
+	view.entities_root = Node2D.new()
+	view.add_child(view.entities_root)
+	view._create_player_marker()
+	var marker := view.player_marker
+	var previous := view.player_sprite
+	previous.play("walk", "left")
+	previous.set_frame(4)
+	previous.advance(0.05)
+	view.pending_player_hit_feedback = 1
+	view._advance_player_hit_feedback()
+	assert_eq(view.player_flash.target, previous)
+	assert_true(view.player_flash.active)
+	view.character_state.selected_outfit = "wayfarer"
+	view._apply_player_outfit()
+	var replacement := view.player_sprite
+	assert_ne(replacement, previous)
+	assert_eq(view.player_marker, marker)
+	assert_null(replacement.get_layer_sprite("armor"))
+	assert_not_null(replacement.get_layer_sprite("body"))
+	assert_eq(replacement.current_anim, "walk")
+	assert_eq(replacement.current_dir, "left")
+	assert_eq(replacement.current_frame, 4)
+	assert_almost_eq(replacement.frame_timer, 0.05, 0.0001)
+	assert_eq(view.player_flash.target, replacement)
+	assert_true(view.player_flash.active)
+	assert_eq(previous.modulate, Color.WHITE)
+	assert_gt(replacement.modulate.r, 1.0)
+	view.player_flash.advance(view.player_flash.duration_s)
+	assert_eq(replacement.modulate, Color.WHITE)

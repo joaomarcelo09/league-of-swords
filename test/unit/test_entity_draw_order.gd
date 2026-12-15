@@ -213,3 +213,57 @@ func test_npc_room_rebuild_preserves_feet_sort_and_label_attachment() -> void:
 	assert_null(tavi.get_parent())
 	assert_false(tavi.label.is_inside_tree())
 	assert_true(tavi.is_queued_for_deletion())
+
+
+class FallbackPlayerView extends MainView:
+	func _ready() -> void:
+		pass
+
+	func _build_player_sprite() -> LayeredSprite:
+		return null
+
+
+func test_emergency_player_and_enemy_keep_feet_order_and_distinct_markers() -> void:
+	var root := _make_entities_root()
+	var view := FallbackPlayerView.new()
+	add_child_autofree(view)
+	view.entities_root = root
+	view.registry = _registry
+	view.zone_view = _zone_view
+	view.session = GameSession.new(_zone, _registry)
+	view.world = view.session.world
+	view.player = view.session.spawn_player()
+	var tile := Vector2i(4, 10)
+	view.player.pos = WorldSim.tile_center(tile)
+	_registry.get_entry("enemies", "bog_slime").erase("appearance")
+	var enemy := view.world.spawn_enemy("bog_slime", tile, 50.0)
+	enemy.pos = view.player.pos + Vector2(0.0, 0.125)
+	view._create_player_marker()
+	view._create_entity_layer()
+	view._update_views()
+	var marker := view.player_marker
+	var diamond := marker.get_node("Diamond") as Node2D
+	var badge := diamond.get_child(0) as Sprite2D
+	var shadow := marker.get_node("Shadow") as Polygon2D
+	var enemy_view := view.entity_layer.get_entity_view(enemy.id)
+	assert_eq(marker.get_parent(), root)
+	assert_eq(enemy_view.get_parent(), root)
+	assert_eq(marker.position, _zone_view.entity_to_world(view.player.pos))
+	assert_eq(diamond.position, Vector2.ZERO)
+	assert_eq(shadow.position, Vector2.ZERO)
+	assert_lt(shadow.get_index(), diamond.get_index())
+	assert_eq(badge.position + Vector2(0, badge.texture.get_height()), Vector2(-9, 0))
+	assert_ne(badge.texture.get_size(), enemy_view._marker_texture.get_size())
+	assert_lt(marker.position.y, enemy_view.position.y)
+	enemy.pos.y -= 0.25
+	view._update_views()
+	assert_gt(marker.position.y, enemy_view.position.y)
+	assert_gt(view.entity_layer.player_hp_bar.ratio, 0.0)
+	var bar := view.entity_layer.player_hp_bar
+	assert_lte(bar.y_offset + bar.height + 1.0, badge.position.y)
+	view.world.apply_damage(enemy.id, view.player, 1.0)
+	view._update_views()
+	assert_true(view.player_flash.active)
+	assert_eq(view.player_flash.target, marker)
+	view.player_flash.advance(view.player_flash.duration_s)
+	assert_eq(marker.modulate, Color.WHITE)

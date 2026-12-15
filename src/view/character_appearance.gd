@@ -92,8 +92,6 @@ static func load_image(path: String) -> Image:
 	return img
 
 
-## Copies a stacked sheet and fills rows of animations with a "fallback" that lie
-## outside the sheet (e.g. idle rows past a 21-row sheet get walk frame 0). Pure.
 static func extend_stacked(sheet: Image, layout: Dictionary) -> Image:
 	var fs := frame_size(layout)
 	var grid := stacked_grid(layout)
@@ -101,20 +99,13 @@ static func extend_stacked(sheet: Image, layout: Dictionary) -> Image:
 	var h: int = maxi(grid.y * fs.y, sheet.get_height())
 	var out := Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
 	out.blit_rect(sheet, Rect2i(Vector2i.ZERO, sheet.get_size()), Vector2i.ZERO)
-	var sheet_rows: int = sheet.get_height() / fs.y
 	var anims: Dictionary = layout.get("animations", {})
 	for anim_name: Variant in anims.keys():
 		var info: Dictionary = anims[anim_name]
 		var fb: Variant = info.get("fallback", null)
 		if not (fb is Dictionary):
 			continue
-		var rows: Dictionary = info.get("rows", {})
-		var inside := true
-		for dir_name: Variant in rows.keys():
-			if int(rows[dir_name]) >= sheet_rows:
-				inside = false
-		if not inside:
-			_fill_from_fallback(out, info, fb as Dictionary, anims, fs)
+		_fill_from_fallback(out, sheet, info, fb as Dictionary, anims, fs)
 	return out
 
 
@@ -150,17 +141,24 @@ static func build_images(entry: Dictionary, layout: Dictionary) -> Dictionary:
 	return {"source": SOURCE_PLACEHOLDER, "layers": out_layers}
 
 
-static func _fill_from_fallback(out: Image, info: Dictionary, fb: Dictionary, anims: Dictionary, fs: Vector2i) -> void:
+static func _fill_from_fallback(out: Image, sheet: Image, info: Dictionary, fb: Dictionary, anims: Dictionary, fs: Vector2i) -> void:
 	var fb_anim: Dictionary = anims.get(str(fb.get("anim", "")), {})
 	var fb_rows: Dictionary = fb_anim.get("rows", {})
-	var fb_frame: int = int(fb.get("frame", 0))
+	var fb_frames := maxi(1, int(fb_anim.get("frame_count", 1)))
 	var rows: Dictionary = info.get("rows", {})
 	var frame_count: int = int(info.get("frame_count", 1))
+	var sheet_bounds := Rect2i(Vector2i.ZERO, sheet.get_size())
 	for dir_name: Variant in rows.keys():
 		if not fb_rows.has(dir_name):
 			continue
-		var src_rect := Rect2i(fb_frame * fs.x, int(fb_rows[dir_name]) * fs.y, fs.x, fs.y)
-		var frame := out.get_region(src_rect)
-		var dst_row: int = int(rows[dir_name])
+		var dst_y := int(rows[dir_name]) * fs.y
+		var row := Rect2i(0, dst_y, frame_count * fs.x, fs.y)
+		var has_art := not out.get_region(row).is_invisible()
 		for f in range(frame_count):
-			out.blit_rect(frame, Rect2i(Vector2i.ZERO, fs), Vector2i(f * fs.x, dst_row * fs.y))
+			var dst := Rect2i(f * fs.x, dst_y, fs.x, fs.y)
+			if has_art and sheet_bounds.encloses(dst):
+				continue
+			var fb_frame := int(fb.get("frame", f % fb_frames))
+			var src := Rect2i(fb_frame * fs.x, int(fb_rows[dir_name]) * fs.y, fs.x, fs.y)
+			if sheet_bounds.encloses(src):
+				out.blit_rect(sheet, src, dst.position)

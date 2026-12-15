@@ -93,282 +93,222 @@ class Canvas:
                 y += sy
 
 
-def draw_body_frame(canvas: Canvas, fx: int, fy: int, anim: str, direction: str, frame: int) -> None:
-    skin = (235, 185, 145, 255)
-    eye_col = (40, 30, 25, 255)
+class FrameCanvas(Canvas):
+    def set_pixel(self, x, y, r, g, b, a=255):
+        if not (0 < x < self.width - 1 and 0 < y < self.height - 1):
+            raise ValueError(f"Pixel touches frame edge at {x}, {y}")
+        super().set_pixel(x, y, r, g, b, a)
 
-    bob = 0
-    leg_offset = 0
-    arm_offset = 0
-    if anim == "walk":
-        if frame in (2, 6):
-            bob = -1
-        leg_offset = int(math.sin(frame * math.pi / 4.0) * 4)
-        arm_offset = -leg_offset
-    elif anim == "slash":
-        if frame in (2, 3):
-            bob = 1
-    elif anim == "hurt":
-        bob = min(frame * 2, 8)
 
-    cx = fx + 32
-    cy = fy + 18 + bob
+INK = (28, 31, 39)
+SKIN = (184, 113, 78)
+LIGHT_SKIN = (233, 167, 112)
+SKIN_SHADE = (133, 75, 63)
+SHIRT = (61, 112, 111)
+SHIRT_LIGHT = (105, 158, 139)
+SHIRT_SHADE = (42, 73, 79)
+PANTS = (69, 64, 79)
+PANTS_LIGHT = (97, 91, 104)
+BOOT = (73, 51, 49)
+BOOT_LIGHT = (128, 89, 65)
+COAT = (55, 74, 102)
+COAT_LIGHT = (90, 116, 142)
+COAT_SHADE = (38, 51, 75)
+BRASS = (197, 147, 79)
+HAIR = (82, 51, 46)
+HAIR_LIGHT = (140, 87, 57)
+STEEL = (116, 154, 165)
+STEEL_LIGHT = (211, 229, 219)
 
-    # Head
-    canvas.fill_circle(cx, cy, 6, *skin)
 
-    # Eyes / face indicators depending on direction
-    if direction == "down":
-        canvas.set_pixel(cx - 2, cy, *eye_col)
-        canvas.set_pixel(cx + 2, cy, *eye_col)
-    elif direction == "left":
-        canvas.set_pixel(cx - 4, cy, *eye_col)
-    elif direction == "right":
-        canvas.set_pixel(cx + 4, cy, *eye_col)
-
-    # Neck
-    canvas.fill_rect(cx - 2, cy + 6, 4, 3, *skin)
-
-    # Torso base
-    torso_top = cy + 8
-    canvas.fill_rect(cx - 5, torso_top, 10, 15, *skin)
-
-    # Arms
-    if anim == "slash" and frame in (2, 3):
-        # Extended slash arm
-        if direction in ("down", "right"):
-            canvas.draw_line(cx + 4, torso_top + 2, cx + 14, torso_top + 4, *skin, thickness=3)
-            canvas.draw_line(cx - 4, torso_top + 2, cx - 6, torso_top + 10, *skin, thickness=3)
+class Pose:
+    def __init__(self, anim, facing, frame):
+        self.side = {"left": -1, "right": 1}.get(facing, 0)
+        self.facing = facing
+        walk = anim == "walk"
+        slash = anim == "slash"
+        self.angle = (0, 12, 32, 57, 78, 88)[frame] if anim == "hurt" else 0
+        self.fall_pivot_y = (45, 44, 44, 45, 49, 49)[frame] if anim == "hurt" else 45
+        bob = (0, 0, -1, -2, -1, 0, -1, -2, -1)[frame] if walk else 0
+        sway = (0, 1, 1, 0, 0, -1, -1, 0, 0)[frame] if walk else 0
+        stride = (0, 2, 4, 3, 1, -2, -4, -3, -1)[frame] if walk else 0
+        lean = (0, -2, -1, 3, 4, 1)[frame] if slash else 0
+        rise = -1 if anim == "idle" and frame == 1 else 0
+        self.x = 32 + sway + lean * (self.side or 1)
+        self.y = 34 + bob + rise
+        self.width = 5 if self.side else 7
+        hand_side = self.side or (1 if facing == "up" else -1)
+        hand_x = self.x + hand_side * (self.width + 3)
+        hand_y = self.y + 13 + stride // 2
+        if slash:
+            hand_x = self.x + hand_side * (7, 8, 10, 11, 9, 7)[frame]
+            hand_y = self.y + (13, 3, -1, 7, 13, 14)[frame]
+        if anim == "hurt":
+            hand_x = self.x - 3
+            hand_y = self.y + 8
+        self.hand = (hand_x, hand_y)
+        self.free_hand = (self.x - hand_side * (self.width + 3), self.y + 12 - stride // 2)
+        self.shoulder = (self.x + hand_side * (self.width - 1), self.y + 3)
+        self.free_shoulder = (self.x - hand_side * (self.width - 1), self.y + 3)
+        if self.side:
+            self.feet = [(31 - stride, 61 - max(stride, 0)), (33 + stride, 61 - max(-stride, 0))]
         else:
-            canvas.draw_line(cx - 4, torso_top + 2, cx - 14, torso_top + 4, *skin, thickness=3)
-            canvas.draw_line(cx + 4, torso_top + 2, cx + 6, torso_top + 10, *skin, thickness=3)
+            depth = -stride if facing == "up" else stride
+            self.feet = [(27 + sway, 61 - max(depth, 0)), (37 + sway, 61 - max(-depth, 0))]
+
+
+def cluster(canvas, x, y, rows, palette):
+    for dy, row in enumerate(rows):
+        for dx, key in enumerate(row):
+            if key in palette:
+                canvas.set_pixel(x + dx, y + dy, *palette[key])
+
+
+def arm(canvas, shoulder, hand):
+    canvas.draw_line(*shoulder, *hand, *INK, thickness=5)
+    canvas.draw_line(*shoulder, *hand, *SKIN_SHADE, thickness=3)
+    cluster(canvas, hand[0] - 2, hand[1] - 2, ("..##.", ".#SL#", "#SLH#", ".#SS#", "..##."),
+            {"#": INK, "S": SKIN_SHADE, "L": SKIN, "H": LIGHT_SKIN})
+
+
+def draw_body_frame(canvas, pose, _anim, _frame):
+    x, y = pose.x, pose.y
+    for index, (foot_x, foot_y) in enumerate(sorted(pose.feet, key=lambda foot: foot[1])):
+        hip_x = x + (index * 2 - 1) * (2 if pose.side else 4)
+        canvas.draw_line(hip_x, y + 13, foot_x, foot_y - 3, *INK, thickness=7)
+        canvas.draw_line(hip_x, y + 13, foot_x, foot_y - 3, *PANTS, thickness=5)
+        canvas.draw_line(hip_x - 1, y + 15, foot_x - 1, foot_y - 5, *PANTS_LIGHT)
+        toe = pose.side or (index * 2 - 1)
+        boot_x = foot_x - 3 + toe
+        cluster(canvas, boot_x, foot_y - 5, (".####..", "##BB##.", "#BLLB#.", "#BBBB##", "#######"),
+                {"#": INK, "B": BOOT, "L": BOOT_LIGHT})
+    arm(canvas, pose.free_shoulder, pose.free_hand)
+    arm(canvas, pose.shoulder, pose.hand)
+    canvas.fill_rect(x - pose.width, y, 2 * pose.width + 1, 15, *INK)
+    canvas.fill_rect(x - pose.width + 1, y + 1, 2 * pose.width - 1, 13, *SKIN_SHADE)
+    head_x = x + pose.side
+    cluster(canvas, head_x - 7, y - 15, (
+        "....#######....", "..##HHHHHHH##..", ".#HHHHHHHHHHH#.", ".#HHHHHHHHHHH#.",
+        "#HHLHHHHHHHHHH#", "#HHLHHHHHHHHHH#", "#HHLHHHHHHHHHS#", "#HHLHHHHHHHHHS#",
+        "#HHLHHHHHHHSSS#", ".#SSHHHHHHHSS#.", ".#SSHHHHHHSSS#.", "..#SSHHHHSSS#..",
+        "...##SSSSS##...", "....##SSS##....", ".....#SSS#.....", ".....#####.....",
+    ), {"#": INK, "H": SKIN, "L": LIGHT_SKIN, "S": SKIN_SHADE})
+    if pose.facing == "down":
+        canvas.fill_rect(head_x - 4, y - 8, 2, 2, *INK)
+        canvas.fill_rect(head_x + 3, y - 8, 2, 2, *INK)
+        canvas.fill_rect(head_x, y - 6, 2, 1, *LIGHT_SKIN)
+        canvas.fill_rect(head_x - 1, y - 4, 3, 1, *SKIN_SHADE)
+    elif pose.side:
+        eye_x = head_x + pose.side * 4
+        canvas.fill_rect(eye_x, y - 8, 2, 2, *INK)
+        canvas.set_pixel(head_x + pose.side * 7, y - 6, *SKIN)
+        canvas.set_pixel(head_x + pose.side * 7, y - 5, *INK)
+
+
+def draw_hair_frame(canvas, pose, _anim, _frame):
+    x = pose.x + pose.side
+    y = pose.y
+    cap = (
+        ".....#######.....", "...##LLLLLLL##...", "..#LHHHHHHHHHH#..", ".#LLHHHHHHHHHSS#.",
+        ".#LHHLHHHHHHHSS#.", "#LHHHHHHHSSSSSSS#", "#HHSSSSSSS...SSS#", "#HSS#.........SS#",
+    )
+    if pose.facing == "up":
+        cap += ("#HHHSSHHHHSSSSSS#", "#HHSSHHHHSSSSSSS#", ".#HSSHHHSSSSSSS#.",
+                ".#HHSSHHHHSSSS#..", "..#HSSHHSSSS##...", "...###SSS###.....")
+    elif pose.side:
+        cap = cap[:6] + ("#HHHHSSSSS...SSS#", "#HHHSSSSS..SS#...", "#HHSSSSS...S#....",
+                         ".#HSSSS.....#....", ".#SSSSS#.........", "..#SS##..........")
+        if pose.side < 0:
+            cap = tuple(row[::-1] for row in cap)
     else:
-        # Left arm
-        canvas.draw_line(cx - 5, torso_top + 2, cx - 7, torso_top + 12 + arm_offset, *skin, thickness=2)
-        # Right arm
-        canvas.draw_line(cx + 5, torso_top + 2, cx + 7, torso_top + 12 - arm_offset, *skin, thickness=2)
-
-    # Legs
-    legs_top = torso_top + 15
-    canvas.draw_line(cx - 3, legs_top, cx - 4, legs_top + 14 + leg_offset, *skin, thickness=2)
-    canvas.draw_line(cx + 3, legs_top, cx + 4, legs_top + 14 - leg_offset, *skin, thickness=2)
+        cap += (".#HS#.........S#.", "..##...........#.")
+    cluster(canvas, x - 8, y - 16, cap, {"#": INK, "L": HAIR_LIGHT, "H": HAIR, "S": (56, 39, 41)})
 
 
-def draw_hair_frame(canvas: Canvas, fx: int, fy: int, anim: str, direction: str, frame: int) -> None:
-    hair_col = (115, 60, 30, 255)
-    highlight = (145, 80, 45, 255)
-
-    bob = 0
-    if anim == "walk" and frame in (2, 6):
-        bob = -1
-    elif anim == "slash" and frame in (2, 3):
-        bob = 1
-    elif anim == "hurt":
-        bob = min(frame * 2, 8)
-
-    cx = fx + 32
-    cy = fy + 18 + bob
-
-    # Cap / top of hair
-    canvas.fill_circle(cx, cy - 2, 7, *hair_col)
-    canvas.fill_rect(cx - 5, cy - 8, 10, 3, *highlight)
-
-    # Direction specific hair styling
-    if direction == "up":
-        # Back of head: hair extends lower
-        canvas.fill_rect(cx - 6, cy - 2, 12, 8, *hair_col)
-    elif direction == "left":
-        canvas.fill_rect(cx - 1, cy - 4, 8, 7, *hair_col)
-        canvas.fill_rect(cx - 7, cy - 5, 4, 5, *highlight)
-    elif direction == "right":
-        canvas.fill_rect(cx - 7, cy - 4, 8, 7, *hair_col)
-        canvas.fill_rect(cx + 3, cy - 5, 4, 5, *highlight)
-    elif direction == "down":
-        # Bangs across forehead
-        canvas.fill_rect(cx - 6, cy - 6, 12, 4, *hair_col)
-        canvas.fill_rect(cx - 5, cy - 3, 3, 2, *hair_col)
-        canvas.fill_rect(cx + 2, cy - 3, 3, 2, *hair_col)
-
-    if anim in ("walk", "idle"):
-        if direction == "down":
-            canvas.fill_rect(cx - 5, cy - 1, 10, 7, 0, 0, 0, 0)
-        elif direction == "left":
-            canvas.fill_rect(cx - 6, cy - 1, 5, 7, 0, 0, 0, 0)
-        elif direction == "right":
-            canvas.fill_rect(cx + 1, cy - 1, 5, 7, 0, 0, 0, 0)
+def draw_clothes_frame(canvas, pose, _anim, _frame):
+    x, y, width = pose.x, pose.y, pose.width
+    for shoulder, hand in [(pose.shoulder, pose.hand), (pose.free_shoulder, pose.free_hand)]:
+        cuff_x = shoulder[0] + (hand[0] - shoulder[0]) * 2 // 3
+        cuff_y = shoulder[1] + (hand[1] - shoulder[1]) * 2 // 3
+        canvas.draw_line(*shoulder, cuff_x, cuff_y, *INK, thickness=7)
+        canvas.draw_line(*shoulder, cuff_x, cuff_y, *SHIRT_SHADE, thickness=5)
+        canvas.draw_line(shoulder[0] - 1, shoulder[1], cuff_x - 1, cuff_y, *SHIRT_LIGHT)
+    canvas.fill_rect(x - width, y + 1, 2 * width + 1, 13, *INK)
+    canvas.fill_rect(x - width + 1, y + 2, 2 * width - 1, 11, *SHIRT)
+    canvas.fill_rect(x - width + 1, y + 10, 2 * width - 1, 3, *SHIRT_SHADE)
+    canvas.fill_rect(x - 3, y + 1, 7, 2, *SHIRT_LIGHT)
+    canvas.fill_rect(x + pose.side, y + 3, 1, 5, *SHIRT_LIGHT)
 
 
-def draw_clothes_frame(canvas: Canvas, fx: int, fy: int, anim: str, direction: str, frame: int) -> None:
-    """Original dark outfit: long black coat (tails to the knees) over a dark shirt and pants."""
-    coat_col = (24, 24, 30, 255)
-    coat_edge = (48, 48, 60, 255)
-    shirt_col = (58, 58, 70, 255)
-    pants_col = (34, 34, 44, 255)
-    belt_col = (70, 70, 84, 255)
-
-    bob = 0
-    leg_offset = 0
-    if anim == "walk":
-        if frame in (2, 6):
-            bob = -1
-        leg_offset = int(math.sin(frame * math.pi / 4.0) * 4)
-    elif anim == "slash" and frame in (2, 3):
-        bob = 1
-    elif anim == "hurt":
-        bob = min(frame * 2, 8)
-
-    cx = fx + 32
-    cy = fy + 18 + bob
-    torso_top = cy + 8
-    legs_top = torso_top + 14
-
-    # Pants on legs (drawn first, the coat tails cover the thighs)
-    canvas.draw_line(cx - 3, legs_top, cx - 4, legs_top + 10 + leg_offset, *pants_col, thickness=3)
-    canvas.draw_line(cx + 3, legs_top, cx + 4, legs_top + 10 - leg_offset, *pants_col, thickness=3)
-
-    # Coat body
-    canvas.fill_rect(cx - 7, torso_top, 14, 14, *coat_col)
-    # Long tails down to the knees, swaying a little with the stride
-    sway = leg_offset // 2
-    canvas.fill_rect(cx - 7 + min(0, sway), legs_top, 7, 9, *coat_col)
-    canvas.fill_rect(cx + max(0, sway), legs_top, 7, 9, *coat_col)
-    canvas.fill_rect(cx - 7 + min(0, sway), legs_top + 8, 14 + abs(sway), 1, *coat_edge)
-
-    if direction == "down":
-        # Open front: dark shirt and belt between the lapels
-        canvas.fill_rect(cx - 2, torso_top, 4, 14, *shirt_col)
-        canvas.fill_rect(cx - 2, torso_top + 9, 4, 1, *belt_col)
-        canvas.fill_rect(cx - 3, torso_top, 1, 14, *coat_edge)
-        canvas.fill_rect(cx + 2, torso_top, 1, 14, *coat_edge)
-    elif direction == "up":
-        # Back seam splitting the tails
-        canvas.fill_rect(cx, legs_top, 1, 9, *coat_edge)
+def draw_armor_frame(canvas, pose, _anim, _frame):
+    x, y, width = pose.x, pose.y, pose.width
+    cluster(canvas, x - width - 1, y + 1, ("..####.", ".#LLLC#", "#LCCCC#", "#CSCS#.", ".####.."),
+            {"#": INK, "L": COAT_LIGHT, "C": COAT, "S": COAT_SHADE})
+    cluster(canvas, x + width - 5, y + 1, (".####..", "#LCCC#.", "#CCCCS#", ".#CSSS#", "..####."),
+            {"#": INK, "L": COAT_LIGHT, "C": COAT, "S": COAT_SHADE})
+    if pose.facing == "up":
+        canvas.fill_rect(x - width + 1, y + 5, 2 * width - 1, 9, *COAT_SHADE)
+        canvas.fill_rect(x - width + 2, y + 5, 2 * width - 3, 7, *COAT)
+        canvas.fill_rect(x - 3, y + 5, 7, 2, *COAT_LIGHT)
     else:
-        front = -1 if direction == "left" else 1
-        canvas.fill_rect(cx + front * 6, torso_top, 1, 23, *coat_edge)
-
-    # Long sleeves along the upper arms
-    canvas.fill_rect(cx - 9, torso_top + 1, 3, 9, *coat_col)
-    canvas.fill_rect(cx + 6, torso_top + 1, 3, 9, *coat_col)
-
-
-def draw_armor_frame(canvas: Canvas, fx: int, fy: int, anim: str, direction: str, frame: int) -> None:
-    plate_col = (175, 190, 205, 255)
-    dark_trim = (110, 125, 140, 255)
-    highlight = (215, 225, 235, 255)
-
-    bob = 0
-    leg_offset = 0
-    if anim == "walk":
-        if frame in (2, 6):
-            bob = -1
-        leg_offset = int(math.sin(frame * math.pi / 4.0) * 4)
-    elif anim == "slash" and frame in (2, 3):
-        bob = 1
-    elif anim == "hurt":
-        bob = min(frame * 2, 8)
-
-    cx = fx + 32
-    cy = fy + 18 + bob
-    torso_top = cy + 8
-
-    # Breastplate
-    canvas.fill_rect(cx - 5, torso_top + 1, 10, 8, *plate_col)
-    canvas.fill_rect(cx - 4, torso_top + 2, 4, 4, *highlight)
-    canvas.fill_rect(cx - 5, torso_top + 8, 10, 1, *dark_trim)
-
-    # Pauldrons (shoulder guards)
-    canvas.fill_rect(cx - 8, torso_top, 4, 4, *plate_col)
-    canvas.fill_rect(cx + 4, torso_top, 4, 4, *plate_col)
-
-    if anim in ("walk", "idle"):
-        if direction == "down":
-            canvas.fill_rect(cx - 1, torso_top + 1, 2, 7, *dark_trim)
-            canvas.fill_rect(cx - 3, torso_top + 3, 6, 2, *dark_trim)
-        elif direction == "up":
-            canvas.fill_rect(cx - 4, torso_top + 2, 8, 5, *dark_trim)
-            canvas.fill_rect(cx - 1, torso_top + 2, 2, 5, *highlight)
-        else:
-            front = -1 if direction == "left" else 1
-            canvas.fill_rect(cx - 4, torso_top + 2, 8, 5, *dark_trim)
-            canvas.fill_rect(cx + front * 3 - 1, torso_top + 1, 2, 7, *highlight)
-
-    # Knee/greaves guards
-    legs_top = torso_top + 14
-    canvas.fill_rect(cx - 5, legs_top + 5 + leg_offset, 3, 4, *plate_col)
-    canvas.fill_rect(cx + 2, legs_top + 5 - leg_offset, 3, 4, *plate_col)
+        buckle_x = x + pose.side * 2
+        canvas.fill_rect(x - width + 1, y + 7, 2 * width - 1, 2, *COAT)
+        canvas.draw_line(x - width + 1, y + 5, buckle_x, y + 10, *COAT_LIGHT, thickness=2)
+        canvas.draw_line(x + width - 1, y + 5, buckle_x + 1, y + 9, *COAT_SHADE, thickness=2)
+        canvas.fill_rect(buckle_x - 1, y + 11, 3, 2, *BRASS)
+    canvas.fill_rect(x - width + 1, y + 13, 2 * width - 1, 2, *BOOT)
+    canvas.fill_rect(x - width + 1, y + 15, 3, 5, *COAT_SHADE)
+    canvas.fill_rect(x + width - 3, y + 15, 3, 4, *COAT)
+    canvas.fill_rect(x + width - 2, y + 16, 1, 2, *COAT_LIGHT)
 
 
-def draw_weapon_frame(canvas: Canvas, fx: int, fy: int, anim: str, direction: str, frame: int) -> None:
-    blade_col = (220, 230, 245, 255)
-    blade_hi = (255, 255, 255, 255)
-    guard_col = (230, 175, 40, 255)
-    hilt_col = (130, 30, 30, 255)
-
-    bob = 0
-    if anim == "walk" and frame in (2, 6):
-        bob = -1
-    elif anim == "slash" and frame in (2, 3):
-        bob = 1
-    elif anim == "hurt":
-        bob = min(frame * 2, 8)
-
-    cx = fx + 32
-    cy = fy + 18 + bob
-    torso_top = cy + 8
-
+def draw_weapon_frame(canvas, pose, anim, frame):
+    x, y = pose.hand
+    side = pose.side or (1 if pose.facing == "up" else -1)
     if anim == "slash":
-        # Slashing motion frames 0..5
-        # Windup -> strike -> follow-through
-        angles = {
-            0: -0.8,
-            1: -1.2,
-            2: -0.2,
-            3: 0.8,
-            4: 1.2,
-            5: 0.9,
-        }
-        angle = angles.get(frame, 0.0)
-        hand_x = cx + 8 if direction in ("down", "right") else cx - 8
-        hand_y = torso_top + 5
-
-        # Blade tip based on angle
-        blade_len = 16
-        tip_x = int(hand_x + math.cos(angle) * blade_len)
-        tip_y = int(hand_y + math.sin(angle) * blade_len)
-
-        # Draw blade and hilt
-        canvas.draw_line(hand_x, hand_y, tip_x, tip_y, *blade_col, thickness=2)
-        canvas.draw_line(hand_x, hand_y, tip_x, tip_y, *blade_hi, thickness=1)
-        canvas.fill_circle(hand_x, hand_y, 2, *guard_col)
+        dx, dy = [(-4, -15), (2, -16), (12, -13), (13, 1), (11, 9), (4, 12)][frame]
+        dx *= side
+    elif anim == "hurt":
+        dx, dy = -1, -16
+    elif pose.facing == "up":
+        dx, dy = 6, -14
     else:
-        # Standard idle / walk / hurt weapon held or sheathed
-        if direction == "up":
-            # Sword vertical behind character
-            sx = cx + 6
-            sy = torso_top - 4
-            canvas.draw_line(sx, sy, sx, sy + 18, *blade_col, thickness=2)
-            canvas.fill_rect(sx - 2, sy + 12, 5, 2, *guard_col)
-            canvas.fill_rect(sx - 1, sy + 14, 3, 3, *hilt_col)
-        elif direction == "left":
-            sx = cx - 8
-            sy = torso_top + 2
-            canvas.draw_line(sx, sy, sx - 2, sy + 16, *blade_col, thickness=2)
-            canvas.fill_rect(sx - 3, sy + 4, 4, 2, *guard_col)
-            canvas.fill_rect(sx - 2, sy + 2, 2, 2, *hilt_col)
-        elif direction == "right":
-            sx = cx + 8
-            sy = torso_top + 2
-            canvas.draw_line(sx, sy, sx + 2, sy + 16, *blade_col, thickness=2)
-            canvas.fill_rect(sx - 1, sy + 4, 4, 2, *guard_col)
-            canvas.fill_rect(sx, sy + 2, 2, 2, *hilt_col)
-        else:  # down
-            sx = cx + 9
-            sy = torso_top + 2
-            canvas.draw_line(sx, sy, sx, sy + 18, *blade_col, thickness=2)
-            canvas.draw_line(sx, sy, sx, sy + 18, *blade_hi, thickness=1)
-            canvas.fill_rect(sx - 3, sy + 6, 7, 2, *guard_col)
-            canvas.fill_rect(sx - 1, sy + 4, 3, 2, *hilt_col)
+        dx, dy = side * 5, 11
+    tip_x, tip_y = x + dx, y + dy
+    guard_x, guard_y = x + round(dx / 4), y + round(dy / 4)
+    canvas.draw_line(x - round(dx / 5), y - round(dy / 5), guard_x, guard_y, *INK, thickness=4)
+    canvas.draw_line(x - round(dx / 5), y - round(dy / 5), x, y, *BOOT_LIGHT, thickness=2)
+    base_x = guard_x + round(dx / 7)
+    base_y = guard_y + round(dy / 7)
+    canvas.draw_line(guard_x, guard_y, tip_x, tip_y, *INK, thickness=5)
+    canvas.draw_line(base_x, base_y, tip_x, tip_y, *STEEL, thickness=3)
+    canvas.draw_line(base_x - 1, base_y - 1, tip_x - 1, tip_y - 1, *STEEL_LIGHT)
+    cross_x, cross_y = round(dy / 5), -round(dx / 5)
+    canvas.draw_line(guard_x - cross_x, guard_y - cross_y, guard_x + cross_x, guard_y + cross_y, *INK, thickness=3)
+    canvas.draw_line(guard_x - cross_x, guard_y - cross_y, guard_x + cross_x, guard_y + cross_y, *BRASS)
+
+
+def rotate_fall(frame, angle, pivot_y):
+    rotated = FrameCanvas(frame.width, frame.height)
+    sine = math.sin(math.radians(angle))
+    cosine = math.cos(math.radians(angle))
+    for y in range(frame.height):
+        for x in range(frame.width):
+            sx = round(32 + (x - 32) * cosine + (y - pivot_y) * sine)
+            sy = round(45 - (x - 32) * sine + (y - pivot_y) * cosine)
+            if 0 <= sx < frame.width and 0 <= sy < frame.height:
+                pixel = (sy * frame.width + sx) * 4
+                if frame.data[pixel + 3]:
+                    rotated.set_pixel(x, y, *frame.data[pixel:pixel + 4])
+    return rotated
+
+
+def stamp_frame(sheet, tile, fx, fy):
+    for y in range(tile.height):
+        start = y * tile.width * 4
+        end = start + tile.width * 4
+        target = ((fy + y) * sheet.width + fx) * 4
+        sheet.data[target:target + tile.width * 4] = tile.data[start:end]
 
 
 DRAW_HANDLERS = {
@@ -387,6 +327,7 @@ def main() -> None:
         default="",
         help="Comma-separated character layers to regenerate (default: every layer with a drawer).",
     )
+    parser.add_argument("--out", help="Directory for the generated sheets.")
     args = parser.parse_args()
     only_layers = {x.strip() for x in args.layers.split(",") if x.strip()}
 
@@ -413,7 +354,7 @@ def main() -> None:
     sheet_w = sheet_cols * frame_w
     sheet_h = sheet_rows * frame_h
 
-    out_dir = os.path.join(root_dir, "assets", "characters", "placeholder")
+    out_dir = args.out or os.path.join(root_dir, "assets", "characters", "placeholder")
     os.makedirs(out_dir, exist_ok=True)
 
     layers = layout.get("layer_draw_order", ["body", "hair", "clothes", "armor", "weapon"])
@@ -444,7 +385,12 @@ def main() -> None:
                 fy = row_idx * frame_h
                 for f_idx in range(frame_count):
                     fx = f_idx * frame_w
-                    handler(canvas, fx, fy, anim_name, direction, f_idx)
+                    tile = FrameCanvas(frame_w, frame_h)
+                    pose = Pose(anim_name, direction, f_idx)
+                    handler(tile, pose, anim_name, f_idx)
+                    if pose.angle:
+                        tile = rotate_fall(tile, pose.angle, pose.fall_pivot_y)
+                    stamp_frame(canvas, tile, fx, fy)
 
         out_path = os.path.join(out_dir, f"{layer}.png")
         write_png(out_path, sheet_w, sheet_h, canvas.data)
