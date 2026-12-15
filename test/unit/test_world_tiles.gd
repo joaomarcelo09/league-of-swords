@@ -61,6 +61,35 @@ func test_atlas_file_loads_with_expected_grid() -> void:
 	assert_eq(img.get_height(), ATLAS_ROWS * TILE_PX, "atlas keeps the 8x7 grid")
 
 
+func test_both_base_atlases_use_the_same_opaque_meadow_cells() -> void:
+	var configured := _tileset()
+	var fallback := TilesetData.make_default()
+	assert_ne(configured.atlas_path, fallback.atlas_path)
+	assert_eq(configured.terrain_sources, fallback.terrain_sources)
+	var meadow: Dictionary = configured.terrain_sources["grass"]
+	var image := CharacterAppearance.load_image(meadow["atlas"])
+	assert_not_null(image)
+	if image == null:
+		return
+	var source_px: int = meadow["source_tile_px"]
+	assert_eq(source_px, 64)
+	var distinct: Dictionary = {}
+	for coord: Vector2i in meadow["variants"]:
+		if distinct.has(coord):
+			continue
+		var cell := Rect2i(coord * source_px, Vector2i.ONE * source_px)
+		assert_true(Rect2i(Vector2i.ZERO, image.get_size()).encloses(cell))
+		if not Rect2i(Vector2i.ZERO, image.get_size()).encloses(cell):
+			continue
+		assert_eq(_opaque_pixel_count(image, coord, source_px), source_px * source_px)
+		distinct[coord] = image.get_region(cell).get_data()
+	assert_eq(distinct.size(), 5)
+	for first: Vector2i in distinct:
+		for second: Vector2i in distinct:
+			if first.x < second.x:
+				assert_ne(distinct[first], distinct[second])
+
+
 func test_every_referenced_coord_is_inside_atlas() -> void:
 	var ts := _tileset()
 	var img := _atlas_image()

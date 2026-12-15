@@ -1,6 +1,8 @@
 {
   "atlas": "res://assets/tiles/floor1_tiles.png",
   "tile_px": 32,
+  "source_tile_px": 32,
+  "terrain_sources": "res://data/tilesets/terrain_sources.json",
   "tiles": {
     "wall": [0, 0],
     "floor": [1, 0],

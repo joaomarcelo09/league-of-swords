@@ -512,7 +512,7 @@ func _sync_chunk_views() -> void:
 			if neighbor == null:
 				return ""
 			return neighbor.tile_type(world_tile - chunked_world.chunk_offset(neighbor_id))
-		view.build(chunk_zone, neighbor_type)
+		view.build(chunk_zone, neighbor_type, offset)
 		if chunk_id == "floor1_x1_y1":
 			var cue := LedgerCue.new()
 			cue.position = ZoneView.tile_to_world_coords(Vector2i(12, 28), zone_view.tile_px)

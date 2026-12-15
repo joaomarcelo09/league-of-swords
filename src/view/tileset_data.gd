@@ -19,7 +19,9 @@ const DEFAULT_PATH: String = "res://data/tilesets/floor1.json"
 
 # Built-in minimal default: used only when the tileset JSON is missing/invalid.
 const DEFAULT_ATLAS: String = "res://assets/tiles/world_tiles.png"
+const DEFAULT_TERRAIN_SOURCES: String = "res://data/tilesets/terrain_sources.json"
 const DEFAULT_TILE_PX: int = 32
+const MAX_SOURCE_TILE_PX: int = 1024
 const DEFAULT_TILES: Dictionary = {
 	"wall": Vector2i(0, 0),
 	"floor": Vector2i(1, 0),
@@ -29,16 +31,20 @@ const DEFAULT_FALLBACK: Vector2i = Vector2i(3, 0)
 
 var atlas_path: String = DEFAULT_ATLAS
 var tile_px: int = DEFAULT_TILE_PX
+var source_tile_px: int = 0
 var tiles: Dictionary = {}          # String -> Vector2i
 var fallback: Vector2i = DEFAULT_FALLBACK
 var variants: Dictionary = {}       # String -> Array[Vector2i]
 var decor: Dictionary = {}          # String -> Vector2i
 var is_default: bool = false
+var terrain_sources: Dictionary = {}
 
 
 static func make_default() -> TilesetData:
 	var ts := TilesetData.new()
 	ts.tiles = DEFAULT_TILES.duplicate()
+	ts.source_tile_px = DEFAULT_TILE_PX
+	ts.terrain_sources = _parse_terrain_sources(DEFAULT_TERRAIN_SOURCES)
 	ts.is_default = true
 	return ts
 
@@ -69,7 +75,10 @@ static func from_dict(d: Dictionary) -> TilesetData:
 	if not (atlas_val is String) or (atlas_val as String).is_empty():
 		return null
 	var px_val: Variant = d.get("tile_px", null)
-	if not (px_val is float or px_val is int) or int(px_val) <= 0:
+	if not _valid_integer(px_val, 1, MAX_SOURCE_TILE_PX):
+		return null
+	var source_px: Variant = d.get("source_tile_px", 0)
+	if d.has("source_tile_px") and not _valid_integer(source_px, 1, MAX_SOURCE_TILE_PX):
 		return null
 	var tiles_val: Variant = d.get("tiles", null)
 	if not (tiles_val is Dictionary):
@@ -81,6 +90,8 @@ static func from_dict(d: Dictionary) -> TilesetData:
 	var ts := TilesetData.new()
 	ts.atlas_path = atlas_val as String
 	ts.tile_px = int(px_val)
+	ts.source_tile_px = int(source_px)
+	ts.terrain_sources = _parse_terrain_sources(d.get("terrain_sources", {}))
 	ts.fallback = fb as Vector2i
 	for type_name: Variant in (tiles_val as Dictionary).keys():
 		var c: Variant = _parse_coord((tiles_val as Dictionary)[type_name])
@@ -115,6 +126,41 @@ static func from_dict(d: Dictionary) -> TilesetData:
 	elif decor_val != null:
 		return null
 	return ts
+
+
+static func _parse_terrain_sources(value: Variant) -> Dictionary:
+	if value is String:
+		var file := FileAccess.open(value, FileAccess.READ)
+		if file == null:
+			return {}
+		var json := JSON.new()
+		if json.parse(file.get_as_text()) != OK:
+			return {}
+		value = json.data
+	if not (value is Dictionary):
+		return {}
+	var sources := {}
+	for family: Variant in value:
+		var entry: Variant = value[family]
+		if not (entry is Dictionary):
+			continue
+		var atlas: Variant = entry.get("atlas")
+		var size_px: Variant = entry.get("source_tile_px")
+		var variants_val: Variant = entry.get("variants")
+		if not (atlas is String) or atlas.is_empty() or not _valid_integer(size_px, 1, MAX_SOURCE_TILE_PX):
+			continue
+		if not (variants_val is Array) or variants_val.is_empty():
+			continue
+		var coords: Array[Vector2i] = []
+		for raw: Variant in variants_val:
+			var coord: Variant = _parse_coord(raw)
+			if coord == null:
+				coords.clear()
+				break
+			coords.append(coord)
+		if not coords.is_empty():
+			sources[str(family)] = {"atlas": atlas, "source_tile_px": int(size_px), "variants": coords}
+	return sources
 
 
 ## Atlas coords for a tile type at a cell. Variants (if any) win over the single coord;
@@ -171,8 +217,12 @@ static func _parse_coord(v: Variant) -> Variant:
 	if not (v is Array) or (v as Array).size() < 2:
 		return null
 	var a: Array = v as Array
-	if not ((a[0] is float or a[0] is int) and (a[1] is float or a[1] is int)):
-		return null
-	if int(a[0]) < 0 or int(a[1]) < 0:
+	if not _valid_integer(a[0], 0, 2147483647) or not _valid_integer(a[1], 0, 2147483647):
 		return null
 	return Vector2i(int(a[0]), int(a[1]))
+
+
+static func _valid_integer(value: Variant, minimum: int, maximum: int) -> bool:
+	if not (value is float or value is int):
+		return false
+	return value >= minimum and value <= maximum and value == floor(value)

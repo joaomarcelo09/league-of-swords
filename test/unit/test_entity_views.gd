@@ -857,11 +857,20 @@ func test_bog_slime_capture_starts_on_grass_and_fills_the_viewport() -> void:
 	var frame := Rect2(camera.position - CAPTURE_SIZE / 2.0, CAPTURE_SIZE)
 	var first_tile := terrain.world_to_tile(frame.position)
 	var last_tile := terrain.world_to_tile(frame.end - Vector2.ONE)
+	var visible_span := last_tile - first_tile + Vector2i.ONE
+	assert_eq(visible_span.x * visible_span.y, 984)
 	var drawn_tiles: Dictionary = {}
 	for child: Node in capture.get_children():
-		if child is ZoneView:
-			var offset := terrain.world_to_tile(child.position)
-			for tile: Vector2i in child.get_used_cells():
+		if not (child is ZoneView):
+			continue
+		var chunk := child as ZoneView
+		var layers: Array[TileMapLayer] = [chunk]
+		for ground: Node in chunk.get_children():
+			if ground is TileMapLayer and (ground.name == "AtlasGround" or str(ground.name).begins_with("Terrain_")):
+				layers.append(ground as TileMapLayer)
+		var offset := terrain.world_to_tile(chunk.position)
+		for ground: TileMapLayer in layers:
+			for tile: Vector2i in ground.get_used_cells():
 				drawn_tiles[tile + offset] = true
 
 	var missing_tiles: Array[Vector2i] = []
