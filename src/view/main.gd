@@ -38,7 +38,11 @@ signal event_emitted(event: Dictionary)
 var registry: DataRegistry = null
 var zone: Zone = null
 var item_db: ItemDB = null
-var inventory: Inventory = null
+var inventory: Inventory = null:
+	set(value):
+		if inventory != value:
+			_bind_player_armor_inventory(null)
+			inventory = value
 var session: GameSession = null
 var world: WorldSim = null
 var player: Entity = null
@@ -50,6 +54,11 @@ var player_sprite: LayeredSprite = null
 var player_sprite_source: String = CharacterAppearance.SOURCE_NONE
 var character_128_candidate: bool = false
 var player_design_textures: Dictionary = {}
+var player_armor_atlases: Dictionary = {}
+var _player_armor_inventory: Inventory
+var _player_armor_owner := ""
+var _player_armor_uid := 0
+var _player_armor_id := ""
 var player_rendered_outfit := ""
 var player_animator: CharacterAnimator = CharacterAnimator.new()
 var entity_layer: EntityLayer = null
@@ -1670,6 +1679,7 @@ func _handle_player_death(death_event: Dictionary) -> void:
 		player_input.process_mode = Node.PROCESS_MODE_DISABLED
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 
+	_apply_player_armor()
 	_pending_death_event = death_event.duplicate(true)
 
 	var res := _persist_player_death(_pending_death_event)
@@ -1883,6 +1893,44 @@ func _install_player_sprite(sprite: LayeredSprite) -> void:
 		entity_layer.player_hp_bar.queue_redraw()
 	if player_flash != null:
 		player_flash.retarget(sprite if sprite != null else player_marker)
+	_apply_player_armor()
+
+
+func _apply_player_armor() -> void:
+	var candidate := player_sprite as PlayerDesignCandidate
+	if candidate == null or player == null:
+		_bind_player_armor_inventory(null)
+		return
+	if player.dead and not _pending_death_event.is_empty():
+		return
+	var owner := "character:%d" % player.id
+	var outfit := character_state.selected_outfit if character_state != null else "default"
+	candidate.select_armor(_resolve_player_armor(owner), outfit)
+
+
+func _resolve_player_armor(owner: String) -> String:
+	_bind_player_armor_inventory(inventory)
+	var uid := inventory.get_equipped(owner, "armor") if inventory != null else 0
+	if owner != _player_armor_owner or uid != _player_armor_uid:
+		_player_armor_id = PlayerDesignCandidate.equipped_armor(inventory, owner)
+		_player_armor_owner = owner
+		_player_armor_uid = uid
+	return _player_armor_id
+
+
+func _bind_player_armor_inventory(source: Inventory) -> void:
+	if source == _player_armor_inventory:
+		return
+	if _player_armor_inventory != null:
+		_player_armor_inventory.changed.disconnect(_invalidate_player_armor)
+	_player_armor_inventory = source
+	if source != null:
+		source.changed.connect(_invalidate_player_armor)
+	_invalidate_player_armor()
+
+
+func _invalidate_player_armor() -> void:
+	_player_armor_owner = ""
 
 
 func _use_player_candidate() -> bool:
@@ -1904,6 +1952,7 @@ func _build_player_sprite() -> LayeredSprite:
 	if _use_player_candidate() and manifests is Dictionary:
 		var candidate := PlayerDesignCandidate.new()
 		candidate.textures = player_design_textures
+		candidate.armor_atlases = player_armor_atlases
 		if candidate.setup_candidate(manifests):
 			candidate.name = "PlayerSprite"
 			player_sprite_source = "player_design_128"
@@ -2026,6 +2075,7 @@ func _player_was_damaged(events: Array[Dictionary]) -> bool:
 
 
 func _exit_tree() -> void:
+	_bind_player_armor_inventory(null)
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 
 
@@ -2118,6 +2168,7 @@ func _update_views() -> void:
 		if str(event.get("type", "")) == "damage" and int(event.get("target", -1)) == player.id:
 			pending_player_hit_feedback += 1
 	_advance_player_hit_feedback()
+	_apply_player_armor()
 	if player_sprite is PlayerDesignSprite:
 		player_sprite.sync_player(player, world, events, get_process_delta_time())
 	elif player_sprite != null:

@@ -958,3 +958,35 @@ func test_reinforced_vest_switching_and_healing() -> void:
 	assert_true(PlayerInput.activate_inventory_item(_inventory, _item_db, vest, player))
 	assert_eq(player.hp, base_hp)
 	assert_eq(world.effective_stats(player).max_hp, base_hp)
+
+
+func test_visual_armor_resolution_is_read_only_and_accepts_only_owned_supported_armor() -> void:
+	var candidate = preload("res://src/view/player_design_candidate.gd")
+	var owner := "character:1"
+	var other := "character:2"
+	var armor_ids := ["leather_vest", "trail_vest", "reinforced_vest", "iron_plate"]
+	assert_eq(candidate.equipped_armor(null, owner), "")
+	assert_eq(candidate.equipped_armor(_inventory, owner), "")
+	for id: String in armor_ids:
+		var uid := _inventory.create(id, owner)
+		assert_true(_inventory.equip(owner, uid))
+		var snapshot := _inventory.to_dict()
+		assert_eq(candidate.equipped_armor(_inventory, owner), id)
+		assert_eq(candidate.equipped_armor(_inventory, other), "")
+		assert_eq(_inventory.to_dict(), snapshot)
+
+	var weapon := _inventory.create("iron_sword", owner)
+	var wrong_owner := _inventory.create("iron_plate", other)
+	var malformed := _inventory.create("iron_plate", owner)
+	_inventory._items[malformed]["def_id"] = "unknown_armor"
+	for uid: int in [weapon, wrong_owner, malformed, 99999]:
+		_inventory._equipment[owner]["armor"] = uid
+		var snapshot := _inventory.to_dict()
+		assert_eq(candidate.equipped_armor(_inventory, owner), "", "invalid armor UID %d" % uid)
+		assert_eq(_inventory.to_dict(), snapshot)
+	var wrong_type := _inventory.create("reinforced_vest", owner)
+	_inventory._equipment[owner]["armor"] = wrong_type
+	_item_db.get_item("reinforced_vest")["type"] = "weapon"
+	assert_eq(candidate.equipped_armor(_inventory, owner), "")
+	assert_true(_inventory.unequip(owner, "armor"))
+	assert_eq(candidate.equipped_armor(_inventory, owner), "")

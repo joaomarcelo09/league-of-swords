@@ -14,8 +14,18 @@ const BODY_LAYERS := ["shadow", "left_leg", "right_leg", "left_arm", "right_arm"
 const CLOTHING_SLOTS := ["pants", "tee"]
 const EQUIPMENT_SLOTS := ["sword", "grip"]
 const BASE_LAYERS := BODY_LAYERS + CLOTHING_SLOTS + EQUIPMENT_SLOTS
+const ARMOR_ROOT := ROOT + "armor/"
+const ARMOR_IDS := ["leather_vest", "trail_vest", "reinforced_vest", "iron_plate"]
+const OUTFIT_DETAILS := ["wayfarer", "workshop", "surveyor"]
+const ARMOR_COLUMNS := {"locomotion": 0, "action": 13, "death": 24}
+const ARMOR_SHEET_COLUMNS := 25
 
 var pose_layers: Dictionary = {}
+var armor_atlases: Dictionary = {}
+var armor_id := ""
+var armor_outfit := ""
+var armor_sprite: Sprite2D
+var outfit_detail_sprite: Sprite2D
 
 
 func setup_candidate(manifests: Variant = null) -> bool:
@@ -131,7 +141,8 @@ func _load_group(loaded: Dictionary, root: String, group: String, metadata: Dict
 				if cell.x < 0 or used_cells.has(cell) or not _valid_layer_pose(entry, required, paths, cell, group):
 					return false
 				used_cells[cell] = true
-				poses.append({"region": _region(cell), "order": entry["order"]})
+				var armor_cell := cell + Vector2i(ARMOR_COLUMNS[group], 0)
+				poses.append({"region": _region(cell), "armor_region": _region(armor_cell), "order": entry["order"]})
 			group_data[action][direction] = {"paths": paths, "frames": poses}
 	if group == "action":
 		var slash_data := {}
@@ -286,6 +297,78 @@ func _region(cell: Vector2i) -> Rect2:
 	return Rect2(Vector2(cell * FRAME_SIZE), Vector2.ONE * FRAME_SIZE)
 
 
+static func equipped_armor(inventory: Inventory, owner: String) -> String:
+	if inventory == null or inventory.item_db == null:
+		return ""
+	var uid := inventory.get_equipped(owner, "armor")
+	if uid <= 0 or uid not in inventory.items_of(owner):
+		return ""
+	var id := inventory.def_id_of(uid)
+	if id not in ARMOR_IDS or not inventory.item_db.has_item(id):
+		return ""
+	var item := inventory.item_db.get_item(id)
+	return id if item.get("type") == "armor" else ""
+
+
+func select_armor(id: String, outfit: String) -> void:
+	if id not in ARMOR_IDS:
+		id = ""
+	var detail := outfit if not id.is_empty() and outfit in OUTFIT_DETAILS else ""
+	if pose_layers.is_empty() or (id == armor_id and detail == armor_outfit):
+		return
+	armor_id = id
+	armor_outfit = detail
+	var armor: Texture2D = _armor_atlas(id) if not id.is_empty() else null
+	var detail_texture: Texture2D
+	if armor != null and not detail.is_empty():
+		detail_texture = _armor_atlas(detail)
+		if detail_texture == null:
+			armor = null
+	if armor_sprite == null and armor != null:
+		armor_sprite = _make_armor_layer("Armor")
+		outfit_detail_sprite = _make_armor_layer("OutfitDetail")
+	if armor_sprite != null:
+		armor_sprite.texture = armor
+		outfit_detail_sprite.texture = detail_texture
+		_draw_pose(pose_action, current_dir, current_frame)
+
+
+func _make_armor_layer(layer: String) -> Sprite2D:
+	var sprite := _make_sprite(layer)
+	sprite.region_enabled = true
+	sprite.region_filter_clip_enabled = true
+	sprite.position = -ground_anchor
+	return sprite
+
+
+func _armor_atlas(id: String) -> Texture2D:
+	if armor_atlases.has(id):
+		return armor_atlases[id]
+	var path := ARMOR_ROOT + id + ".png"
+	var texture: Texture2D
+	if _load_atlas(path, ARMOR_SHEET_COLUMNS):
+		var atlas: Texture2D = textures[path]
+		var cells: Dictionary = atlas.get_meta("occupied_cells")
+		if cells.size() == ARMOR_SHEET_COLUMNS * DIRECTIONS.size():
+			texture = atlas
+	armor_atlases[id] = texture
+	return texture
+
+
+func _draw_armor(pose: Dictionary) -> void:
+	if armor_sprite == null:
+		return
+	armor_sprite.visible = armor_sprite.texture != null
+	outfit_detail_sprite.visible = armor_sprite.visible and outfit_detail_sprite.texture != null
+	if armor_sprite.visible:
+		var index: int = pose_layers["tee"].get_index() + 1
+		armor_sprite.region_rect = pose["armor_region"]
+		outfit_detail_sprite.region_rect = armor_sprite.region_rect
+		move_child(armor_sprite, index)
+		if outfit_detail_sprite.visible:
+			move_child(outfit_detail_sprite, index + 1)
+
+
 func _draw_pose(action: String, direction: String, frame: int) -> void:
 	var entry: Dictionary = data[action][DIRECTIONS.get(direction, "south")]
 	var pose: Dictionary = entry["frames"][frame]
@@ -297,6 +380,7 @@ func _draw_pose(action: String, direction: String, frame: int) -> void:
 		sprite.texture = textures[entry["paths"][layer]]
 		sprite.region_rect = pose["region"]
 		move_child(sprite, index)
+	_draw_armor(pose)
 	pose_action = action
 	current_anim = action
 	current_dir = direction

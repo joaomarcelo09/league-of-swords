@@ -17,6 +17,19 @@ class UnsupportedOutfitView extends MainView:
 		return super._player_outfit_entry(outfit)
 
 
+class ArmorInventorySpy extends Inventory:
+	var owner_scans := 0
+	var definition_reads := 0
+
+	func items_of(owner: String) -> Array[int]:
+		owner_scans += 1
+		return super.items_of(owner)
+
+	func def_id_of(uid: int) -> String:
+		definition_reads += 1
+		return super.def_id_of(uid)
+
+
 func _layout() -> Dictionary:
 	return CharacterAppearance.load_json(LAYOUT_PATH)
 
@@ -197,3 +210,185 @@ func test_flagged_outfit_swaps_keep_pose_and_in_flight_strike() -> void:
 	view.player_flash.advance(0.2)
 	assert_false(view.player_flash.active)
 	assert_eq(view.player_sprite.modulate, Color.WHITE)
+
+
+func test_hud_armor_changes_preserve_active_attack_and_flash() -> void:
+	var view := MainView.new()
+	autofree(view)
+	view.character_128_candidate = true
+	view.character_state = CharacterState.new()
+	view.registry = DataRegistry.new()
+	view.registry.load_dir("res://data")
+	view.item_db = ItemDB.new(view.registry)
+	view.inventory = Inventory.new(view.item_db)
+	view.world = WorldSim.new(null, view.registry, view.inventory, view.item_db)
+	view.player = view.world.spawn("player", Vector2i.ZERO, 1.0)
+	view.zone_view = ZoneView.new()
+	view.add_child(view.zone_view)
+	view.entities_root = Node2D.new()
+	view.add_child(view.entities_root)
+	view._create_player_marker()
+	var design := view.player_sprite as PlayerDesignCandidate
+	assert_not_null(design)
+	if design == null:
+		return
+
+	view.hud = HUD.new()
+	view.add_child(view.hud)
+	view.hud.setup(null, view.world, view.player, view.inventory, view.item_db, view.registry)
+	var owner := "character:%d" % view.player.id
+	var vest := view.inventory.create("reinforced_vest", owner)
+	var plate := view.inventory.create("iron_plate", owner)
+	view.hud.open_inventory()
+	view.world.tick_count = 10
+	view.player.swing_phase = "attack"
+	view.player.swing_facing = "right"
+	var elapsed := view.world._swing_attack_s * 0.6
+	var ticks := floori(elapsed / view.world.tick_length)
+	view.player.swing_start_tick = view.world.tick_count - ticks
+	view.world._accumulator = elapsed - ticks * view.world.tick_length
+	var events: Array[Dictionary] = [{"type": "swing_strike", "entity": view.player.id, "swing_id": 31, "facing": "right"}]
+	design.sync_player(view.player, view.world, events, 0.0)
+	var strike: Sprite2D = design.extra_slashes[0]["sprite"]
+	view.player_flash = HitFlash.attach(view.player_marker, design, null)
+	view.player_flash.duration_s = 0.2
+	view.player_flash.tint = Color(1.6, 1.4, 1.2)
+	view.player_flash.trigger()
+	view.player_flash.advance(0.05)
+	var tint := design.modulate
+
+	for change: Array in [[vest, "reinforced_vest", vest, 15.0], [plate, "iron_plate", plate, 0.0], [plate, "", 0, 0.0]]:
+		var button := view.hud.inventory_items_vbox.get_node_or_null("ItemBtn_%d" % change[0]) as Button
+		assert_not_null(button)
+		if button == null:
+			return
+		button.pressed.emit()
+		var snapshot := view.inventory.to_dict()
+		view._update_views()
+		assert_eq(view.inventory.get_equipped(owner, "armor"), change[2])
+		assert_eq(view.inventory.to_dict(), snapshot)
+		assert_eq(view.world.effective_stats(view.player).max_hp, view.player.stats.max_hp + float(change[3]))
+		assert_eq(view.player_sprite, design)
+		assert_eq(design.armor_id, change[1])
+		assert_eq(design.pose_action, "attack")
+		assert_eq(design.current_dir, "right")
+		assert_eq(design.current_frame, 3)
+		assert_eq(design.extra_slashes[0]["sprite"], strike)
+		assert_eq(view.player_flash.target, design)
+		assert_eq(view.player_flash.elapsed, 0.05)
+		assert_eq(design.modulate, tint)
+
+	assert_not_null(design.armor_sprite)
+	if design.armor_sprite == null:
+		return
+	var cache_size := design.armor_atlases.size()
+	view._update_views()
+	assert_eq(design.armor_atlases.size(), cache_size)
+	assert_false(design.armor_sprite.visible)
+	var original := view.player
+	assert_true(view.inventory.equip(owner, vest))
+	view._update_views()
+	assert_eq(design.armor_id, "reinforced_vest")
+	view.inventory._equipment[owner]["armor"] = 99999
+	var stale := view.inventory.to_dict()
+	view._update_views()
+	assert_eq(design.armor_id, "")
+	assert_eq(view.inventory.to_dict(), stale)
+	assert_true(view.inventory.equip(owner, vest))
+	view._update_views()
+	assert_true(design.armor_sprite.visible)
+	view.player = Entity.new(original.id + 1, "player", Vector2.ZERO, 0.0, 100.0)
+	view._apply_player_armor()
+	assert_eq(design.armor_id, "")
+	assert_false(design.armor_sprite.visible)
+	view.player = original
+	view.character_128_candidate = false
+	view._install_player_sprite(view._build_player_sprite())
+	assert_false(view.player_sprite is PlayerDesignCandidate)
+	assert_eq(view.inventory.get_equipped(owner, "armor"), vest)
+
+
+func test_armor_resolution_caches_stable_slots_and_rebinds_inventory() -> void:
+	var view := MainView.new()
+	autofree(view)
+	view.character_128_candidate = true
+	view.character_state = CharacterState.new()
+	var registry := DataRegistry.new()
+	registry.load_dir("res://data")
+	var db := ItemDB.new(registry)
+	var original := ArmorInventorySpy.new()
+	original.item_db = db
+	view.inventory = original
+	view.player = Entity.new(1, "player", Vector2.ZERO, 0.0, 100.0)
+	var owner := "character:1"
+	var uid := original.create("leather_vest", owner)
+	assert_true(original.equip(owner, uid))
+	view.entities_root = Node2D.new()
+	view.add_child(view.entities_root)
+	view._create_player_marker()
+
+	var design := view.player_sprite as PlayerDesignCandidate
+	assert_not_null(design)
+	if design == null:
+		return
+	assert_eq(design.armor_id, "leather_vest")
+	assert_eq(original.changed.get_connections().size(), 1)
+	_assert_stable_armor_reads(view, original, 1, 1)
+
+	var snapshot := original.to_dict()
+	snapshot["items"][uid]["def_id"] = "reinforced_vest"
+	original.restore(snapshot)
+	view._apply_player_armor()
+	assert_eq(original.get_equipped(owner, "armor"), uid)
+	assert_eq(design.armor_id, "reinforced_vest")
+	_assert_stable_armor_reads(view, original, 2, 2)
+
+	view.character_state.selected_outfit = "wayfarer"
+	view._apply_player_outfit()
+	var replacement_design := view.player_sprite as PlayerDesignCandidate
+	assert_not_null(replacement_design)
+	if replacement_design == null:
+		return
+	assert_ne(replacement_design, design)
+	assert_eq(replacement_design.armor_id, "reinforced_vest")
+	assert_eq(replacement_design.armor_outfit, "wayfarer")
+	_assert_stable_armor_reads(view, original, 2, 2)
+
+	var replacement := ArmorInventorySpy.new()
+	replacement.item_db = db
+	var replacement_uid := replacement.create("iron_plate", owner)
+	assert_eq(replacement_uid, uid)
+	assert_true(replacement.equip(owner, replacement_uid))
+	view.inventory = replacement
+	assert_eq(original.changed.get_connections().size(), 0)
+	view._apply_player_armor()
+	assert_eq(replacement_design.armor_id, "iron_plate")
+	assert_eq(replacement.changed.get_connections().size(), 1)
+	view.inventory = replacement
+	original.restore(snapshot)
+	_assert_stable_armor_reads(view, replacement, 1, 1)
+	assert_eq(replacement.changed.get_connections().size(), 1)
+
+	var replacement_snapshot := replacement.to_dict()
+	replacement_snapshot["items"][uid]["def_id"] = "trail_vest"
+	replacement_snapshot["equipment"]["character:2"] = {"armor": uid}
+	replacement.restore(replacement_snapshot)
+	view._apply_player_armor()
+	assert_eq(replacement_design.armor_id, "trail_vest")
+	_assert_stable_armor_reads(view, replacement, 2, 2)
+
+	view.player = Entity.new(2, "player", Vector2.ZERO, 0.0, 100.0)
+	view._apply_player_armor()
+	assert_eq(replacement_design.armor_id, "")
+	_assert_stable_armor_reads(view, replacement, 3, 2)
+	view.inventory = null
+	view._apply_player_armor()
+	assert_eq(replacement.changed.get_connections().size(), 0)
+	assert_eq(replacement_design.armor_id, "")
+
+
+func _assert_stable_armor_reads(view: MainView, spy: ArmorInventorySpy, scans: int, definitions: int) -> void:
+	for _frame in range(600):
+		view._apply_player_armor()
+	assert_eq(spy.owner_scans, scans, "ownership scans after 600 unchanged frames")
+	assert_eq(spy.definition_reads, definitions, "definition reads after 600 unchanged frames")
