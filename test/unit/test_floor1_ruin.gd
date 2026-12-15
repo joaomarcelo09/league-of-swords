@@ -76,8 +76,15 @@ func test_guardian_room_masonry_preserves_geometry_and_entry() -> void:
 	assert_ne(view.get_cell_atlas_coords(zone.entry), Vector2i(3, 0))
 	assert_ne(view.get_cell_atlas_coords(Vector2i(10, 5)), Vector2i(3, 0))
 	assert_false(zone.find_path(zone.entry, Vector2i(10, 5)).is_empty())
-	view.build(_load_room("chunk_x7_y2"))
-	assert_eq(view.get_cell_source_id(zone.entry), ZoneView.ATLAS_SOURCE_ID)
+	var exterior := _load_room("chunk_x7_y2")
+	view.build(exterior)
+	var meadow := view.get_node("Terrain_grass") as TileMapLayer
+	var coords: Array[Vector2i] = view.tileset.terrain_sources["grass"]["variants"]
+	assert_eq(exterior.tile_type(zone.entry), "grass")
+	assert_eq(meadow.get_cell_source_id(zone.entry), ZoneView.ATLAS_SOURCE_ID)
+	assert_eq(meadow.get_cell_atlas_coords(zone.entry), coords[TilesetData.variant_index(zone.entry, coords.size())])
+	assert_eq(view.get_cell_source_id(zone.entry), -1)
+	assert_true(view.get_used_cells_by_id(ZoneView.GUARDIAN_ROOM_SOURCE_ID).is_empty())
 
 
 func test_legacy_positions_preserve_safe_tiles_and_relocate_obstructions() -> void:
@@ -209,7 +216,8 @@ func test_ruin_visual_layers_align_and_clear_on_reload() -> void:
 	for layer: TileMapLayer in view.ruin_layers:
 		assert_eq(layer.get_used_cells().size(), 0)
 	view.build(zone)
-	assert_eq(view.get_child_count(), 8)
+	assert_eq(view.get_child_count(), 9)
+	assert_true(view.has_node("Terrain_grass"))
 	for layer: TileMapLayer in view.ruin_layers:
 		assert_eq(layer.get_used_cells().size(), 9)
 

@@ -2,6 +2,7 @@ class_name ZoneView
 extends TileMapLayer
 
 const DEFAULT_TILE_PX: int = 32
+const TERRAIN_SAMPLING_SHADER := preload("res://src/view/terrain_sampling.gdshader")
 const ATLAS_SOURCE_ID: int = 0
 const RUIN_SOURCE_ID: int = 1
 const RUIN_TEXTURE_PATH: String = "res://assets/tiles/guardian_ruin.svg"
@@ -61,6 +62,13 @@ var _warned_decor: Dictionary = {}
 
 # True when balance.json view.tile_px set tile_px: it then wins over the tileset tile_px.
 var _tile_px_from_balance: bool = false
+var _atlas_source: TileSetAtlasSource
+var _atlas_fallback: Vector2i
+var _base_ground: TileMapLayer
+var _base_decor: TileMapLayer
+var _terrain_sets: Dictionary = {}
+var _terrain_layers: Dictionary = {}
+static var _terrain_sampling_material: ShaderMaterial
 
 
 func _init(p_registry: DataRegistry = null) -> void:
@@ -88,15 +96,19 @@ func load_tileset(path: String = tileset_path) -> TilesetData:
 	return tileset
 
 
-func build(zone: Zone, neighbor_type: Callable = Callable()) -> void:
+func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector2i = Vector2i.ZERO) -> void:
 	current_zone = zone
 	if tileset == null:
 		load_tileset(tileset_path)
 	_ensure_tileset()
-	_ensure_decor_layer()
 	clear()
 	decor_layer.clear()
 	shop_cue_layer.clear()
+	if _base_ground != self:
+		_base_ground.clear()
+		_base_decor.clear()
+	for layer: TileMapLayer in _terrain_layers.values():
+		layer.clear()
 	for label: Label in fork_labels:
 		label.free()
 	fork_labels.clear()
@@ -110,6 +122,7 @@ func build(zone: Zone, neighbor_type: Callable = Callable()) -> void:
 	if entrance_layer != null:
 		entrance_layer.clear()
 	if zone == null:
+		_remove_unused_terrain_layers()
 		return
 
 	var arena := _arena_bounds(zone)
@@ -117,12 +130,13 @@ func build(zone: Zone, neighbor_type: Callable = Callable()) -> void:
 		for x in range(zone.width):
 			var t := Vector2i(x, y)
 			var type_name := zone.tile_type(t)
-			set_cell(t, ATLAS_SOURCE_ID, tileset.coords_for(type_name, t))
-			if type_name == "road" and tileset_path == TilesetData.DEFAULT_PATH:
-				_build_road_edges(zone, t, neighbor_type)
+			var decor_id := zone.decor_at(t)
 			if arena.has_point(t) and zone.is_walkable(t):
 				set_cell(t, ARENA_SOURCE_ID, _arena_tile(t, arena))
-			var decor_id := zone.decor_at(t)
+			elif decor_id not in ["guardian_room_wall", "guardian_room_floor"]:
+				_build_ground(t, type_name, tile_offset, decor_id != "guardian_hole")
+			if type_name == "road" and tileset_path == TilesetData.DEFAULT_PATH:
+				_build_road_edges(zone, t, neighbor_type)
 			if tileset_path == TilesetData.DEFAULT_PATH:
 				if decor_id.begins_with("shop_awning_"):
 					shop_cue_layer.set_cell(t, SHOP_CUE_SOURCE_ID, Vector2i(1, 0))
@@ -188,11 +202,39 @@ func build(zone: Zone, neighbor_type: Callable = Callable()) -> void:
 					var foliage_coord := Vector2i(0, 0) if decor_id == "tree" else Vector2i(1, 0)
 					decor_layer.set_cell(t, FOLIAGE_SOURCE_ID, foliage_coord)
 				else:
-					decor_layer.set_cell(t, ATLAS_SOURCE_ID, tileset.decor_coords(decor_id))
+					var coord := tileset.decor_coords(decor_id)
+					if _atlas_source.has_tile(coord):
+						_base_decor.set_cell(t, ATLAS_SOURCE_ID, coord)
 			elif not _warned_decor.has(decor_id):
 				# Unknown decor id: draw nothing (ground tile still shows), warn once.
 				_warned_decor[decor_id] = true
 				push_warning("ZoneView: decor id '%s' not in tileset %s, skipped" % [decor_id, tileset_path])
+	_remove_unused_terrain_layers()
+
+
+func _build_ground(tile: Vector2i, type_name: String, tile_offset: Vector2i, use_terrain_source: bool) -> void:
+	if use_terrain_source and _terrain_sets.has(type_name):
+		var layer: TileMapLayer = _terrain_layers.get(type_name)
+		if layer == null:
+			layer = _source_layer(self, "Terrain_" + type_name, _terrain_sets[type_name])
+			move_child(layer, _terrain_layers.size() + int(_base_ground != self))
+			_terrain_layers[type_name] = layer
+		var coords: Array[Vector2i] = tileset.terrain_sources[type_name]["variants"]
+		var index := TilesetData.variant_index(tile_offset + tile, coords.size())
+		layer.set_cell(tile, ATLAS_SOURCE_ID, coords[index])
+		return
+	var coord := tileset.coords_for(type_name, tile)
+	if not _atlas_source.has_tile(coord):
+		coord = _atlas_fallback
+	_base_ground.set_cell(tile, ATLAS_SOURCE_ID, coord)
+
+
+func _remove_unused_terrain_layers() -> void:
+	for family: String in _terrain_layers.keys():
+		var layer: TileMapLayer = _terrain_layers[family]
+		if layer.get_used_cells().is_empty():
+			layer.free()
+			_terrain_layers.erase(family)
 
 
 func _build_fork_label(tile: Vector2i) -> void:
@@ -221,7 +263,7 @@ func _build_road_edges(zone: Zone, tile: Vector2i, neighbor_type: Callable) -> v
 				layer.name = "RoadEdge%d" % index
 				layer.tile_set = tile_set
 				add_child(layer)
-				var insertion_index := 0
+				var insertion_index := _terrain_layers.size() + int(_base_ground != self)
 				for previous in range(index):
 					if road_edge_layers[previous] != null:
 						insertion_index += 1
@@ -286,39 +328,104 @@ func _ensure_decor_layer() -> void:
 	shop_cue_layer.tile_set = tile_set
 
 
+func _load_atlas(path: String, source_px: int, coords: Array[Vector2i]) -> TileSetAtlasSource:
+	var tex: Texture2D
+	if ResourceLoader.exists(path, "Texture2D"):
+		tex = load(path) as Texture2D
+	if tex == null:
+		return null
+	return _make_atlas(tex, source_px, coords)
+
+
+func _make_atlas(tex: Texture2D, source_px: int, coords: Array[Vector2i]) -> TileSetAtlasSource:
+	var source := TileSetAtlasSource.new()
+	source.texture = tex
+	source.texture_region_size = Vector2i(source_px, source_px)
+	var grid := source.get_atlas_grid_size()
+	for coord: Vector2i in coords:
+		if Rect2i(Vector2i.ZERO, grid).has_point(coord) and not source.has_tile(coord):
+			source.create_tile(coord)
+	return source
+
+
+func _grey_atlas(source_px: int, coords: Array[Vector2i]) -> TileSetAtlasSource:
+	var grid := Vector2i.ONE
+	for coord: Vector2i in coords:
+		if (coord.x + 1.0) * source_px > 1024 or (coord.y + 1.0) * source_px > 1024:
+			grid = Vector2i.ONE
+			break
+		grid = grid.max(coord + Vector2i.ONE)
+	var img := Image.create(grid.x * source_px, grid.y * source_px, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.2, 0.2, 0.2))
+	var grey_coords := coords.duplicate()
+	if not grey_coords.has(Vector2i.ZERO):
+		grey_coords.append(Vector2i.ZERO)
+	return _make_atlas(ImageTexture.create_from_image(img), source_px, grey_coords)
+
+
+func _source_tileset(source: TileSetAtlasSource) -> TileSet:
+	var source_set := TileSet.new()
+	source_set.tile_size = source.texture_region_size
+	source_set.add_source(source, ATLAS_SOURCE_ID)
+	return source_set
+
+
+func _source_layer(parent: TileMapLayer, layer_name: String, source_set: TileSet) -> TileMapLayer:
+	var layer := TileMapLayer.new()
+	layer.name = layer_name
+	layer.tile_set = source_set
+	layer.scale = Vector2.ONE * (float(tile_px) / source_set.tile_size.x)
+	if tile_px == DEFAULT_TILE_PX and source_set.tile_size == Vector2i(64, 64):
+		if _terrain_sampling_material == null:
+			_terrain_sampling_material = ShaderMaterial.new()
+			_terrain_sampling_material.shader = TERRAIN_SAMPLING_SHADER
+		layer.material = _terrain_sampling_material
+	parent.add_child(layer)
+	return layer
+
+
+func _reset_terrain_layers(source_px: int) -> void:
+	for layer: TileMapLayer in _terrain_layers.values():
+		layer.free()
+	_terrain_layers.clear()
+	_terrain_sets.clear()
+	if _base_ground != null and _base_ground != self:
+		_base_ground.free()
+		_base_decor.free()
+	_base_ground = self
+	_base_decor = decor_layer
+	if source_px != tile_px:
+		var source_set := _source_tileset(_atlas_source)
+		_base_ground = _source_layer(self, "AtlasGround", source_set)
+		_base_decor = _source_layer(decor_layer, "AtlasDecor", source_set)
+		_base_decor.show_behind_parent = true
+		move_child(_base_ground, 0)
+		decor_layer.move_child(_base_decor, 0)
+	for family: String in tileset.terrain_sources:
+		var data: Dictionary = tileset.terrain_sources[family]
+		var coords: Array[Vector2i] = data["variants"]
+		var source := _load_atlas(data["atlas"], data["source_tile_px"], coords)
+		if source == null or coords.any(func(coord: Vector2i) -> bool: return not source.has_tile(coord)):
+			push_warning("ZoneView: unusable terrain atlas for '%s': %s" % [family, data["atlas"]])
+			continue
+		_terrain_sets[family] = _source_tileset(source)
+
+
 func _ensure_tileset() -> void:
 	if tile_set != null:
 		return
 
 	var coords: Array[Vector2i] = tileset.all_coords()
-	var grid := Vector2i(1, 1)
-	for c: Vector2i in coords:
-		grid = Vector2i(maxi(grid.x, c.x + 1), maxi(grid.y, c.y + 1))
-
+	var source_px := tileset.source_tile_px if tileset.source_tile_px > 0 else tile_px
+	_atlas_source = _load_atlas(tileset.atlas_path, source_px, coords)
+	if _atlas_source == null or not _atlas_source.has_tile(tileset.fallback):
+		push_warning("ZoneView: unusable base atlas %s" % tileset.atlas_path)
+		_atlas_source = _grey_atlas(source_px, coords)
+	_atlas_fallback = tileset.fallback if _atlas_source.has_tile(tileset.fallback) else Vector2i.ZERO
 	var ts := TileSet.new()
 	ts.tile_size = Vector2i(tile_px, tile_px)
-
-	var tex: Texture2D = null
-	if ResourceLoader.exists(tileset.atlas_path):
-		tex = load(tileset.atlas_path) as Texture2D
-
-	if tex == null:
-		var img := Image.create(grid.x * tile_px, grid.y * tile_px, false, Image.FORMAT_RGBA8)
-		img.fill(Color(0.2, 0.2, 0.2))
-		tex = ImageTexture.create_from_image(img)
-
-	var source := TileSetAtlasSource.new()
-	source.texture = tex
-	source.texture_region_size = Vector2i(tile_px, tile_px)
-	var tex_size := Vector2i(tex.get_width(), tex.get_height())
-	for c: Vector2i in coords:
-		if c.x < 0 or c.y < 0 or (c.x + 1) * tile_px > tex_size.x or (c.y + 1) * tile_px > tex_size.y:
-			push_warning("ZoneView: atlas coords %s outside atlas %s, skipped" % [str(c), tileset.atlas_path])
-			continue
-		if not source.has_tile(c):
-			source.create_tile(c)
-
-	ts.add_source(source, ATLAS_SOURCE_ID)
+	if source_px == tile_px:
+		ts.add_source(_atlas_source, ATLAS_SOURCE_ID)
 	var ruin_source := TileSetAtlasSource.new()
 	ruin_source.texture = load(RUIN_TEXTURE_PATH) as Texture2D
 	ruin_source.texture_region_size = Vector2i(32, 32)
@@ -410,6 +517,9 @@ func _ensure_tileset() -> void:
 	beacon_source.get_tile_data(Vector2i.ZERO, 0).texture_origin = Vector2i(0, 32)
 	ts.add_source(beacon_source, EASTERN_BEACON_SOURCE_ID)
 	tile_set = ts
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_ensure_decor_layer()
+	_reset_terrain_layers(source_px)
 
 
 static func tile_to_world_coords(t: Vector2i, p_tile_px: int = DEFAULT_TILE_PX) -> Vector2:

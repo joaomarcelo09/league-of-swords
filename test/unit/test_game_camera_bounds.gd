@@ -75,3 +75,19 @@ func test_floor1_world_bounds_are_the_map_size_in_pixels() -> void:
 func test_bounds_for_empty_or_invalid_input_is_empty() -> void:
 	assert_eq(GameCamera.bounds_for(Vector2.ZERO, 32.0), Rect2())
 	assert_eq(GameCamera.bounds_for(Vector2(10.0, 10.0), 0.0), Rect2())
+
+
+func test_meadow_layer_keeps_bounds_on_the_logical_grid() -> void:
+	var zone := Zone.load_from_strings("gg\ngg", {
+		"legend": {"g": {"type": "grass", "walkable": true}},
+		"entry": [0, 0],
+	})
+	var view: ZoneView = autofree(ZoneView.new())
+	view.build(zone)
+	var meadow := view.get_node("Terrain_grass") as TileMapLayer
+	var center := meadow.transform * meadow.map_to_local(Vector2i.ONE)
+	assert_eq(center, Vector2(48, 48))
+	assert_eq(view.world_to_tile(center), Vector2i.ONE)
+	var bounds := GameCamera.bounds_for(Vector2(zone.width, zone.height), view.tile_px)
+	assert_eq(bounds, Rect2(0, 0, 64, 64))
+	assert_eq(GameCamera.clamp_to_bounds(center, Vector2(1280, 720), bounds), Vector2(32, 32))

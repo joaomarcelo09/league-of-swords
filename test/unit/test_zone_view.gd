@@ -64,6 +64,14 @@ func test_build_from_zone_sets_expected_cells() -> void:
 	zv.build(zone)
 
 	var used_cells: Array[Vector2i] = zv.get_used_cells()
+	var meadow := zv.get_node("Terrain_grass") as TileMapLayer
+	used_cells.append_array(meadow.get_used_cells())
+	assert_eq(zv.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+	assert_eq(meadow.texture_filter, CanvasItem.TEXTURE_FILTER_PARENT_NODE)
+	assert_null(zv.material)
+	assert_not_null(meadow.material)
+	var atlas := meadow.tile_set.get_source(ZoneView.ATLAS_SOURCE_ID) as TileSetAtlasSource
+	assert_true(atlas.use_texture_padding)
 	var expected_total: int = zone.width * zone.height
 	assert_eq(used_cells.size(), expected_total, "Used cell count should match total zone tiles (%d)" % expected_total)
 
@@ -76,7 +84,16 @@ func test_build_from_zone_sets_expected_cells() -> void:
 		for x: int in range(zone.width):
 			var t := Vector2i(x, y)
 			var expected_type: String = zone.tile_type(t)
+			if expected_type == "grass":
+				grass_count += 1
+				var coords: Array[Vector2i] = ts.terrain_sources["grass"]["variants"]
+				assert_eq(meadow.get_cell_atlas_coords(t), coords[TilesetData.variant_index(t, coords.size())])
+				assert_eq(meadow.get_cell_source_id(t), ZoneView.ATLAS_SOURCE_ID)
+				assert_eq(zv.get_cell_source_id(t), -1)
+				continue
 			var atlas_coords: Vector2i = zv.get_cell_atlas_coords(t)
+			assert_eq(zv.get_cell_source_id(t), ZoneView.ATLAS_SOURCE_ID)
+			assert_eq(meadow.get_cell_source_id(t), -1)
 			# Cells use the type's base coord or one of its listed variants (JGT-80).
 			var allowed: Array = ts.variants.get(expected_type, [ts.tiles.get(expected_type, ts.fallback)])
 			assert_true(allowed.has(atlas_coords), "Tile %s (%s) got unlisted coords %s" % [str(t), expected_type, str(atlas_coords)])
@@ -87,8 +104,6 @@ func test_build_from_zone_sets_expected_cells() -> void:
 					wall_count += 1
 				"floor":
 					floor_count += 1
-				"grass":
-					grass_count += 1
 				_:
 					fail_test("Unexpected tile type %s at %s" % [expected_type, str(t)])
 
@@ -146,13 +161,27 @@ func test_variants_are_deterministic_for_same_coord() -> void:
 	var b: ZoneView = autofree(ZoneView.new())
 	a.build(zone)
 	b.build(zone)
+	var meadow := a.get_node("Terrain_grass") as TileMapLayer
 	a.build(zone)  # rebuilding the same view must not change the picture either
+	assert_eq(a.get_node("Terrain_grass"), meadow)
+	var other_meadow := b.get_node("Terrain_grass") as TileMapLayer
 	var seen: Dictionary = {}
+	assert_eq(meadow.get_used_cells().size(), other_meadow.get_used_cells().size())
+	for t: Vector2i in meadow.get_used_cells():
+		var coord := meadow.get_cell_atlas_coords(t)
+		assert_eq(coord, other_meadow.get_cell_atlas_coords(t), str(t))
+		assert_eq(meadow.get_cell_source_id(t), other_meadow.get_cell_source_id(t), str(t))
+		seen[["meadow", coord]] = true
 	for y: int in range(zone.height):
 		for x: int in range(zone.width):
 			var t := Vector2i(x, y)
-			assert_eq(a.get_cell_atlas_coords(t), b.get_cell_atlas_coords(t), "cell %s differs between builds" % str(t))
-			seen[a.get_cell_atlas_coords(t)] = true
+			var coord := a.get_cell_atlas_coords(t)
+			assert_eq(coord, b.get_cell_atlas_coords(t), "cell %s differs between builds" % str(t))
+			var source := a.get_cell_source_id(t)
+			assert_eq(source, b.get_cell_source_id(t), str(t))
+			assert_ne(source >= 0, meadow.get_cell_source_id(t) >= 0, "one ground cell at %s" % str(t))
+			if source >= 0:
+				seen[[source, coord]] = true
 	# floor1 really shows variety: more ground coords than the 4 base types.
 	assert_gt(seen.size(), 4, "floor1 should use tile variants")
 
@@ -226,12 +255,14 @@ func test_default_tileset_without_decor_draws_no_decor() -> void:
 	zv.load_tileset("user://does_not_exist_tileset.json")
 	zv.build(zone)
 	assert_eq(zv.decor_layer.get_used_cells().size(), 0)
-	assert_eq(zv.get_used_cells().size(), zone.width * zone.height, "ground fully drawn")
+	var meadow := zv.get_node("Terrain_grass") as TileMapLayer
+	assert_eq(zv.get_used_cells().size() + meadow.get_used_cells().size(), zone.width * zone.height, "ground fully drawn")
 
 
 func test_rebuild_clears_old_decor() -> void:
 	var zv: ZoneView = autofree(ZoneView.new())
 	zv.build(_floor1_zone())
+	var meadow := zv.get_node("Terrain_grass") as TileMapLayer
 	assert_gt(zv.decor_layer.get_used_cells().size(), 0)
 	var small: Zone = Zone.load_files(MAP_PATH, JSON_PATH)
 	zv.build(small)
@@ -241,7 +272,9 @@ func test_rebuild_clears_old_decor() -> void:
 			if not small.decor_at(Vector2i(x, y)).is_empty():
 				expected += 1
 	assert_eq(zv.decor_layer.get_used_cells().size(), expected)
-	assert_eq(zv.get_child_count(), 1, "decor layer is reused, not duplicated")
+	assert_eq(zv.get_child_count(), 2, "ground and decor layers are reused")
+	assert_eq(zv.get_node("Terrain_grass"), meadow)
+	assert_eq(meadow.get_used_cells().size(), 1)
 
 
 func test_rebuild_removes_unused_road_edges() -> void:
@@ -268,7 +301,7 @@ func test_rebuild_removes_unused_road_edges() -> void:
 
 	zv.build(small)
 	assert_eq(zv.decor_layer, decor)
-	assert_eq(zv.get_child_count(), 2)
+	assert_eq(zv.get_child_count(), 3)
 	for index in range(ZoneView.ROAD_EDGE_DIRECTIONS.size()):
 		var layer: TileMapLayer = zv.road_edge_layers[index]
 		if index == 1:
@@ -284,11 +317,12 @@ func test_rebuild_removes_unused_road_edges() -> void:
 
 	zv.build(grass)
 	assert_eq(zv.decor_layer, decor)
-	assert_eq(zv.get_child_count(), 1)
+	assert_eq(zv.get_child_count(), 2)
 	for layer: TileMapLayer in zv.road_edge_layers:
 		assert_null(layer)
 	zv.build(null)
 	assert_eq(zv.get_child_count(), 1)
+	assert_false(zv.has_node("Terrain_grass"))
 	assert_eq(decor.get_used_cells().size(), 0)
 
 

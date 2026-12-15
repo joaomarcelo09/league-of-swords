@@ -129,6 +129,40 @@ func test_real_floor_path_crosses_city_and_plains_chunks() -> void:
 		assert_eq(path[path.size() - 1], target)
 
 
+func test_real_chunk_views_join_meadow_at_the_same_logical_boundary() -> void:
+	var world := ChunkedWorld.load_file(
+		"res://data/zones/floor1/world.json",
+		"res://data/zones/floor1",
+		"floor1_x2_y1"
+	)
+	assert_true(world.is_valid(), str(world.errors))
+	var main: MainView = autofree(MainView.new())
+	main.registry = _registry
+	main.chunked_world = world
+	main.zone_view = ZoneView.new(_registry)
+	main.add_child(main.zone_view)
+	main._ensure_chunks_root()
+	main._sync_chunk_views()
+	var centers: Array[Vector2] = []
+	for world_tile: Vector2i in [Vector2i(191, 80), Vector2i(192, 80)]:
+		var id := world.chunk_at(world_tile)
+		var view: ZoneView = main.chunk_views[id]
+		var local := world.local_tile_at(world_tile)
+		assert_eq(view.current_zone.tile_type(local), "grass")
+		var meadow := view.get_node("Terrain_grass") as TileMapLayer
+		var coords: Array[Vector2i] = view.tileset.terrain_sources["grass"]["variants"]
+		assert_eq(meadow.get_cell_atlas_coords(local), coords[TilesetData.variant_index(world_tile, coords.size())])
+		var center := view.transform * meadow.transform * meadow.map_to_local(local)
+		assert_eq(center, main.zone_view.tile_to_world(world_tile))
+		assert_eq(main.zone_view.world_to_tile(center), world_tile)
+		assert_eq(main.zone_view.entity_to_world(main.zone_view.world_to_entity(center)), center)
+		centers.append(center)
+	assert_eq(centers[1] - centers[0], Vector2(32, 0))
+	var boundary := (centers[0] + centers[1]) * 0.5
+	assert_eq(main.zone_view.world_to_tile(boundary - Vector2(0.01, 0)), Vector2i(191, 80))
+	assert_eq(main.zone_view.world_to_tile(boundary), Vector2i(192, 80))
+
+
 func test_entry_stays_the_town_entry_across_the_whole_map() -> void:
 	var world := ChunkedWorld.load_file(
 		"res://data/zones/floor1/world.json",
