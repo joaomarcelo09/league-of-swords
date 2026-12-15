@@ -20,7 +20,9 @@ const OUTFIT_DETAILS := ["wayfarer", "workshop", "surveyor"]
 const ARMOR_COLUMNS := {"locomotion": 0, "action": 13, "death": 24}
 const ARMOR_SHEET_COLUMNS := 25
 const WEAPON_ROOT := ROOT + "weapons/"
-const WEAPON_IDS := ["iron_sword", "training_sword", "stalker_fang", "wardens_edge", "ruin_sword"]
+const SWORD_IDS := ["iron_sword", "training_sword", "stalker_fang", "wardens_edge", "ruin_sword"]
+const BOW_ID := "hunting_bow"
+const WEAPON_IDS := SWORD_IDS + [BOW_ID]
 const DEFAULT_WEAPON := "default"
 
 var pose_layers: Dictionary = {}
@@ -350,13 +352,13 @@ func _weapon_atlas(id: String) -> Texture2D:
 	var texture: Texture2D
 	if _load_atlas(path, ARMOR_SHEET_COLUMNS, true):
 		var atlas: Texture2D = textures[path]
-		if _weapon_has_grips(atlas.get_meta("socket_image")):
+		if _valid_weapon_poses(atlas.get_meta("socket_image"), id == BOW_ID):
 			texture = atlas
 	weapon_atlases[id] = texture
 	return texture
 
 
-func _weapon_has_grips(image: Image) -> bool:
+func _valid_weapon_poses(image: Image, check_bounds: bool) -> bool:
 	for action: String in FRAME_COUNTS:
 		for direction: String in DIRECTIONS.values():
 			for pose: Dictionary in data[action][direction]["frames"]:
@@ -364,6 +366,10 @@ func _weapon_has_grips(image: Image) -> bool:
 				var grip_point: Vector2i = pose["grip"]
 				if image.get_pixelv(Vector2i(region.position) + grip_point).a == 0.0:
 					return false
+				if check_bounds:
+					var bounds := image.get_region(Rect2i(region)).get_used_rect()
+					if not Rect2i(3, 3, FRAME_SIZE - 6, FRAME_SIZE - 6).encloses(bounds):
+						return false
 	return true
 
 

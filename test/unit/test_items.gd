@@ -999,7 +999,7 @@ func test_visual_weapon_resolution_accepts_only_owned_supported_weapon_slots() -
 	assert_eq(candidate.equipped_weapon(null, owner), "")
 	assert_eq(candidate.equipped_weapon(Inventory.new(), owner), "")
 	assert_eq(candidate.equipped_weapon(_inventory, owner), "")
-	for id: String in candidate.WEAPON_IDS:
+	for id: String in candidate.SWORD_IDS:
 		var uid := _inventory.create(id, owner)
 		assert_true(_inventory.equip(owner, uid))
 		var snapshot := _inventory.to_dict()
@@ -1012,7 +1012,8 @@ func test_visual_weapon_resolution_accepts_only_owned_supported_weapon_slots() -
 	_inventory._items[unknown]["def_id"] = "unknown_weapon"
 	var bow := _inventory.create("hunting_bow", owner)
 	assert_true(_inventory.equip(owner, bow))
-	assert_eq(candidate.equipped_weapon(_inventory, owner), "")
+	var bow_snapshot := _inventory.to_dict()
+	assert_eq([candidate.equipped_weapon(_inventory, owner), _inventory.to_dict()], ["hunting_bow", bow_snapshot])
 	for uid: int in [armor, foreign, unknown, 99999]:
 		_inventory._equipment[owner]["weapon"] = uid
 		var snapshot := _inventory.to_dict()

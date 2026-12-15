@@ -449,7 +449,7 @@ func test_candidate_weapon_sources_follow_all_authored_grips_and_directions() ->
 	var manifests: Dictionary = appearances["player_default"]["candidate_128"]
 	var ready := CharacterAppearance.load_json(manifests["action"])
 	var silhouettes := {}
-	for id: String in [candidate.DEFAULT_WEAPON] + candidate.WEAPON_IDS:
+	for id: String in [candidate.DEFAULT_WEAPON] + candidate.SWORD_IDS:
 		var sheet := Image.new()
 		var path: String = candidate.WEAPON_ROOT + id + ".png"
 		assert_eq(sheet.load(ProjectSettings.globalize_path(path)), OK, id)

@@ -1270,3 +1270,69 @@ func test_jgt5_contact_and_recovery_follow_committed_swing() -> void:
 	assert_eq(recovery_frames.keys(), [0, 1, 2])
 	assert_eq(player.swing_phase, "")
 	assert_eq(design.current_anim, "idle")
+
+
+func test_hunting_bow_uses_the_existing_adjacent_swing_events() -> void:
+	var expected_events: Array[Dictionary] = []
+	var item_db := ItemDB.new(_registry)
+	for id: String in ["iron_sword", "hunting_bow"]:
+		var f := _swing_fixture()
+		var sim: WorldSim = f.sim
+		var player: Entity = f.player
+		var target: Entity = f.target
+		sim.inventory = Inventory.new(item_db)
+		var owner := "character:%d" % player.id
+		assert_true(sim.inventory.equip(owner, sim.inventory.create(id, owner)), id)
+		var feet := player.pos
+		assert_eq(feet.distance_to(target.pos), 1.0, id)
+		assert_gt(target.hp, 0.0, id)
+		sim.submit(Commands.attack_target(player.id, target.id))
+		_advance(sim, 21)
+		var events: Array[Dictionary] = sim.drain_events()
+		var types: Array = events.map(func(event: Dictionary) -> String: return event["type"])
+		assert_eq(types, ["swing_start", "swing_strike", "damage"], id)
+		if events.size() != 3:
+			return
+		var start: Dictionary = events[0]
+		var strike: Dictionary = events[1]
+		var damage: Dictionary = events[2]
+		assert_eq(start["tick"], 1, id)
+		assert_eq(strike["tick"], 6, id)
+		assert_eq(damage["tick"], strike["tick"], id)
+		assert_eq(strike["swing_id"], start["swing_id"], id)
+		assert_true(strike["hit"], id)
+		assert_eq(damage["target"], target.id, id)
+		assert_eq(damage["source"], player.id, id)
+		var amount := Combat.compute_damage(sim.effective_stats(player), sim.effective_stats(target), _registry)
+		assert_eq(damage["amount"], amount, id)
+		assert_eq(target.hp, 1000.0 - amount, id)
+		assert_eq(player.pos, feet, id)
+		assert_eq(player.swing_phase, "", id)
+		damage.erase("amount")
+		if id == "iron_sword":
+			expected_events = events
+		else:
+			assert_eq(events, expected_events, "Weapon art and item damage leave melee event geometry and timing unchanged")
+
+
+func test_hunting_bow_does_not_strike_a_distant_enemy() -> void:
+	var f := _swing_fixture()
+	var sim: WorldSim = f.sim
+	var player: Entity = f.player
+	var target: Entity = f.target
+	sim.inventory = Inventory.new(ItemDB.new(_registry))
+	var owner := "character:%d" % player.id
+	assert_true(sim.inventory.equip(owner, sim.inventory.create("hunting_bow", owner)))
+	target.pos = WorldSim.tile_center(Vector2i(4, 2))
+	var distance := player.pos.distance_to(target.pos)
+	var melee_range := sim.effective_stats(player).attack_range
+	assert_gt(distance, melee_range)
+	assert_gt(target.hp, 0.0)
+	sim.submit(Commands.attack_target(player.id, target.id))
+	_advance(sim, 1)
+	var events: Array[Dictionary] = sim.drain_events()
+	assert_eq(events, [])
+	assert_lt(player.pos.distance_to(target.pos), distance)
+	assert_gt(player.pos.distance_to(target.pos), melee_range)
+	assert_eq(target.hp, 1000.0)
+	assert_eq(player.swing_phase, "")
