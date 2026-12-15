@@ -235,6 +235,30 @@ def tee(body, x, y, direction):
               (neck + 2, y + 5), (neck - 2, y + 5), (neck - 4, y + 4))
 
 
+def pants(body, x, y):
+    body.poly(INK, (x - 12, y), (x + 12, y), (x + 13, y + 8),
+              (x + 8, y + 14), (x + 3, y + 12), (x, y + 9), (x - 4, y + 13), (x - 10, y + 12), (x - 13, y + 8))
+    body.poly(DARK, (x - 10, y + 1), (x + 10, y + 1), (x + 11, y + 8),
+              (x + 7, y + 11), (x + 2, y + 9), (x, y + 7), (x - 5, y + 10), (x - 10, y + 9))
+
+
+def gripping_hand(grip, hand, far_hand):
+    hand_x, hand_y = hand
+    grip.poly(INK, (hand_x - 5, hand_y - 4), (hand_x + 4, hand_y - 4),
+              (hand_x + 6, hand_y), (hand_x + 3, hand_y + 5), (hand_x - 4, hand_y + 4))
+    grip.rect(hand_x - 3, hand_y - 2, 7, 5, SKIN_DARK)
+    grip.rect(hand_x - 3, hand_y - 2, 5, 2, SKIN if far_hand else SKIN_LIGHT)
+
+
+def hero_shadow():
+    shadow = Canvas(128, 128)
+    shadow.poly("#18232955", (35, 119), (44, 114), (83, 114), (94, 119),
+                (87, 125), (44, 125))
+    shadow.poly("#18232943", (44, 119), (52, 116), (77, 116), (85, 119),
+                (76, 123), (52, 123))
+    return shadow
+
+
 def hero(direction, action, frame):
     far, body, near, grip = [Canvas(128, 128) for _ in range(4)]
     side = -1 if direction == "west" else 1
@@ -252,10 +276,7 @@ def hero(direction, action, frame):
     foot_spacing = 7 if profile else 9
     boot(body, 64 - foot_spacing + stride, 92, max(0, stride // 2), toe, DARK)
     boot(body, 64 + foot_spacing - stride, 92, max(0, -stride // 2), toe, "#2c3039")
-    body.poly(INK, (cx - 12, 88), (cx + 12, 88), (cx + 13, 96),
-              (cx + 8, 102), (cx + 3, 100), (cx, 97), (cx - 4, 101), (cx - 10, 100), (cx - 13, 96))
-    body.poly(DARK, (cx - 10, 89), (cx + 10, 89), (cx + 11, 96),
-              (cx + 7, 99), (cx + 2, 97), (cx, 95), (cx - 5, 98), (cx - 10, 97))
+    pants(body, cx, 88)
     hand_x = cx + right * (15 if profile else 19)
     hand_y = 87 + stride // 2 + breathe
     tilt = right * 8
@@ -291,10 +312,7 @@ def hero(direction, action, frame):
     else:
         arm(body, sword_shoulder, hand, right, False, False)
         blade(near, hand, (tip_x, tip_y))
-    grip.poly(INK, (hand_x - 5, hand_y - 4), (hand_x + 4, hand_y - 4),
-              (hand_x + 6, hand_y), (hand_x + 3, hand_y + 5), (hand_x - 4, hand_y + 4))
-    grip.rect(hand_x - 3, hand_y - 2, 7, 5, SKIN_DARK)
-    grip.rect(hand_x - 3, hand_y - 2, 5, 2, SKIN if far_hand else SKIN_LIGHT)
+    gripping_hand(grip, hand, far_hand)
     head(foreground, direction, cx + (side * 2 if profile else 0), top)
     if far_hand:
         for start in range(0, len(foreground.pixels), 4):
@@ -427,11 +445,7 @@ def main():
     for name, sheet in zip(("far_sword", "body", "near_sword", "grip"), sheets):
         sheet.write(ACTORS / (name + ".png"))
     enemies.write(ACTORS / "ash_stalker.png")
-    shadow = Canvas(128, 128)
-    shadow.poly("#18232955", (35, 119), (44, 114), (83, 114), (94, 119),
-                (87, 125), (44, 125))
-    shadow.poly("#18232943", (44, 119), (52, 116), (77, 116), (85, 119),
-                (76, 123), (52, 123))
+    shadow = hero_shadow()
     shadow.write(ACTORS / "shadow.png")
     terrain = Canvas(16 * 64, 3 * 64)
     for variant in range(5):
