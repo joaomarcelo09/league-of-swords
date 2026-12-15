@@ -52,65 +52,61 @@ func test_entity_and_world_coordinate_helpers() -> void:
 	assert_eq(ZoneView.world_to_tile_coords(Vector2(80.0, 112.0), 32), Vector2i(2, 3))
 
 
+func _ground_layers(view: ZoneView) -> Array[TileMapLayer]:
+	var layers: Array[TileMapLayer] = [view]
+	for child: Node in view.get_children():
+		if child is TileMapLayer and (str(child.name).begins_with("Terrain") or child.name == "AtlasGround"):
+			layers.append(child as TileMapLayer)
+	return layers
+
+
+func _assert_ground_cell(layers: Array[TileMapLayer], owner: TileMapLayer, t: Vector2i, coord: Vector2i, source_id: int = ZoneView.ATLAS_SOURCE_ID) -> void:
+	assert_not_null(owner, "ground owner at %s" % str(t))
+	for layer: TileMapLayer in layers:
+		assert_eq(layer.get_cell_source_id(t), source_id if layer == owner else -1, "%s at %s" % [layer.name, t])
+	if owner != null:
+		assert_eq(owner.get_cell_atlas_coords(t), coord, "%s at %s" % [owner.name, t])
+
+
 func test_build_from_zone_sets_expected_cells() -> void:
 	var registry := DataRegistry.new()
 	registry.load_dir(DATA_DIR)
-
-	var zone: Zone = Zone.load_files(MAP_PATH, JSON_PATH)
+	var zone := Zone.load_files(MAP_PATH, JSON_PATH)
 	assert_true(zone.is_valid(), "Zone should be valid")
 
 	var zv: ZoneView = autofree(ZoneView.new())
 	zv.setup(registry)
 	zv.build(zone)
-
-	var used_cells: Array[Vector2i] = zv.get_used_cells()
-	var meadow := zv.get_node("Terrain_grass") as TileMapLayer
-	used_cells.append_array(meadow.get_used_cells())
+	var layers := _ground_layers(zv)
+	var expected_counts := {"wall": 41, "floor": 54, "grass": 1}
+	var used_count := 0
+	for layer: TileMapLayer in layers:
+		used_count += layer.get_used_cells().size()
+	assert_eq(used_count, zone.width * zone.height)
+	assert_eq(layers.size(), expected_counts.size() + 1)
 	assert_eq(zv.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
-	assert_eq(meadow.texture_filter, CanvasItem.TEXTURE_FILTER_PARENT_NODE)
 	assert_null(zv.material)
-	assert_not_null(meadow.material)
-	var atlas := meadow.tile_set.get_source(ZoneView.ATLAS_SOURCE_ID) as TileSetAtlasSource
-	assert_true(atlas.use_texture_padding)
-	var expected_total: int = zone.width * zone.height
-	assert_eq(used_cells.size(), expected_total, "Used cell count should match total zone tiles (%d)" % expected_total)
-
-	var ts: TilesetData = zv.tileset
-	var wall_count := 0
-	var floor_count := 0
-	var grass_count := 0
+	for type_name: String in expected_counts:
+		var layer := zv.get_node("Terrain_" + type_name) as TileMapLayer
+		assert_eq(layer.get_used_cells().size(), expected_counts[type_name])
+		assert_eq(layer.texture_filter, CanvasItem.TEXTURE_FILTER_PARENT_NODE)
+		assert_not_null(layer.material)
+		var atlas := layer.tile_set.get_source(ZoneView.ATLAS_SOURCE_ID) as TileSetAtlasSource
+		assert_true(atlas.use_texture_padding)
+		assert_eq(atlas.texture_region_size, Vector2i(64, 64))
+		assert_eq(layer.scale, Vector2(0.5, 0.5))
 
 	for y: int in range(zone.height):
 		for x: int in range(zone.width):
 			var t := Vector2i(x, y)
-			var expected_type: String = zone.tile_type(t)
-			if expected_type == "grass":
-				grass_count += 1
-				var coords: Array[Vector2i] = ts.terrain_sources["grass"]["variants"]
-				assert_eq(meadow.get_cell_atlas_coords(t), coords[TilesetData.variant_index(t, coords.size())])
-				assert_eq(meadow.get_cell_source_id(t), ZoneView.ATLAS_SOURCE_ID)
-				assert_eq(zv.get_cell_source_id(t), -1)
-				continue
-			var atlas_coords: Vector2i = zv.get_cell_atlas_coords(t)
-			assert_eq(zv.get_cell_source_id(t), ZoneView.ATLAS_SOURCE_ID)
-			assert_eq(meadow.get_cell_source_id(t), -1)
-			# Cells use the type's base coord or one of its listed variants (JGT-80).
-			var allowed: Array = ts.variants.get(expected_type, [ts.tiles.get(expected_type, ts.fallback)])
-			assert_true(allowed.has(atlas_coords), "Tile %s (%s) got unlisted coords %s" % [str(t), expected_type, str(atlas_coords)])
-			assert_eq(atlas_coords, ts.coords_for(expected_type, t))
-
-			match expected_type:
-				"wall":
-					wall_count += 1
-				"floor":
-					floor_count += 1
-				_:
-					fail_test("Unexpected tile type %s at %s" % [expected_type, str(t)])
-
-	assert_gt(wall_count, 0, "Should have walls")
-	assert_gt(floor_count, 0, "Should have floors")
-	assert_eq(grass_count, 1, "test_small has exactly 1 grass tile")
-	assert_eq(wall_count + floor_count + grass_count, expected_total)
+			var type_name := zone.tile_type(t)
+			assert_true(expected_counts.has(type_name), "Unexpected tile type %s at %s" % [type_name, t])
+			var layer := zv.get_node("Terrain_" + type_name) as TileMapLayer
+			var coords: Array[Vector2i] = zv.tileset.terrain_sources[type_name]["variants"]
+			assert_true(coords.has(layer.get_cell_atlas_coords(t)), "Unlisted %s variant at %s" % [type_name, t])
+			_assert_ground_cell(layers, layer, t, coords[TilesetData.variant_index(t, coords.size())])
+			assert_eq(layer.transform * layer.map_to_local(t), zv.tile_to_world(t))
+			assert_eq(zone.is_walkable(t), type_name != "wall")
 
 
 func test_unknown_tile_type_gets_fallback_colour() -> void:
@@ -122,14 +118,29 @@ func test_unknown_tile_type_gets_fallback_colour() -> void:
 		},
 		"entry": [1, 1]
 	}
-	var zone: Zone = Zone.load_from_strings(custom_map, custom_json)
+	var zone := Zone.load_from_strings(custom_map, custom_json)
 	assert_true(zone.is_valid())
 
-	var zv: ZoneView = autofree(ZoneView.new())
-	zv.build(zone)
+	for fallback: bool in [false, true]:
+		var zv: ZoneView = autofree(ZoneView.new())
+		if fallback:
+			zv.tileset = TilesetData.make_default()
+		zv.build(zone)
 
-	var fallback_coords: Vector2i = zv.get_cell_atlas_coords(Vector2i(1, 1))
-	assert_eq(fallback_coords, Vector2i(3, 0), "Unknown tile type must receive fallback atlas coords (3, 0)")
+		var cell := Vector2i(1, 1)
+		var layer := zv.get_node("TerrainFallback") as TileMapLayer
+		assert_eq(layer.get_used_cells(), [cell])
+		_assert_ground_cell(_ground_layers(zv), layer, cell, Vector2i(3, 0))
+		var atlas := layer.tile_set.get_source(ZoneView.ATLAS_SOURCE_ID) as TileSetAtlasSource
+		assert_eq(atlas.texture.resource_path, "res://assets/tiles/stonework.png")
+		assert_eq(layer.transform * layer.map_to_local(cell), Vector2(48, 48))
+		assert_eq(zone.tile_type(cell), "mystery_biome")
+		assert_true(zone.is_walkable(cell))
+		zv.tileset.terrain_sources.erase(TilesetData.FALLBACK_TERRAIN)
+		zv.tile_set = null
+		zv.build(zone)
+		assert_false(zv.has_node("TerrainFallback"))
+		_assert_ground_cell(_ground_layers(zv), zv, cell, Vector2i(3, 0))
 
 
 func _floor1_zone() -> Zone:
@@ -147,9 +158,11 @@ func test_gorvak_arena_ground_is_framed_without_covering_walls_or_decor() -> voi
 	assert_eq(zv.get_cell_atlas_coords(Vector2i(45, 29)), Vector2i(1, 0))
 	assert_eq(zv.get_cell_atlas_coords(Vector2i(40, 33)), Vector2i(2, 0))
 	assert_eq(zv.get_cell_atlas_coords(Vector2i(40, 29)), Vector2i(3, 0))
-	assert_eq(zv.get_cell_source_id(Vector2i(48, 33)), ZoneView.ATLAS_SOURCE_ID)
-	assert_eq(zv.get_cell_source_id(Vector2i(56, 29)), ZoneView.ATLAS_SOURCE_ID)
-	assert_eq(zv.get_cell_source_id(Vector2i(39, 33)), ZoneView.ATLAS_SOURCE_ID)
+	for cell: Vector2i in [Vector2i(48, 33), Vector2i(56, 29), Vector2i(39, 33)]:
+		var type_name := zone.tile_type(cell)
+		var layer := zv.get_node("Terrain_" + type_name) as TileMapLayer
+		var coords: Array[Vector2i] = zv.tileset.terrain_sources[type_name]["variants"]
+		_assert_ground_cell(_ground_layers(zv), layer, cell, coords[TilesetData.variant_index(cell, coords.size())])
 	assert_eq(zv.decor_layer.get_cell_atlas_coords(Vector2i(42, 30)), zv.tileset.decor_coords("bones"))
 	zv.build(Zone.load_files(MAP_PATH, JSON_PATH))
 	assert_eq(zv.get_cell_source_id(Vector2i(52, 33)), -1)
@@ -172,16 +185,22 @@ func test_variants_are_deterministic_for_same_coord() -> void:
 		assert_eq(coord, other_meadow.get_cell_atlas_coords(t), str(t))
 		assert_eq(meadow.get_cell_source_id(t), other_meadow.get_cell_source_id(t), str(t))
 		seen[["meadow", coord]] = true
+	var layers := _ground_layers(a)
+	assert_eq(layers.size(), _ground_layers(b).size())
 	for y: int in range(zone.height):
 		for x: int in range(zone.width):
 			var t := Vector2i(x, y)
-			var coord := a.get_cell_atlas_coords(t)
-			assert_eq(coord, b.get_cell_atlas_coords(t), "cell %s differs between builds" % str(t))
-			var source := a.get_cell_source_id(t)
-			assert_eq(source, b.get_cell_source_id(t), str(t))
-			assert_ne(source >= 0, meadow.get_cell_source_id(t) >= 0, "one ground cell at %s" % str(t))
-			if source >= 0:
-				seen[[source, coord]] = true
+			var owners := 0
+			for layer: TileMapLayer in layers:
+				var other: TileMapLayer = b if layer == a else b.get_node(NodePath(str(layer.name)))
+				var source := layer.get_cell_source_id(t)
+				var coord := layer.get_cell_atlas_coords(t)
+				assert_eq(source, other.get_cell_source_id(t), str(t))
+				assert_eq(coord, other.get_cell_atlas_coords(t), str(t))
+				if source >= 0:
+					owners += 1
+					seen[[layer.name, source, coord]] = true
+			assert_eq(owners, 1, "one ground cell at %s" % str(t))
 	# floor1 really shows variety: more ground coords than the 4 base types.
 	assert_gt(seen.size(), 4, "floor1 should use tile variants")
 
@@ -250,7 +269,7 @@ func test_missing_decor_id_is_skipped_safely() -> void:
 	zv.build(zone)
 	assert_eq(zv.decor_layer.get_cell_atlas_coords(Vector2i(1, 1)), zv.tileset.decor_coords("bones"))
 	assert_eq(zv.decor_layer.get_cell_source_id(Vector2i(2, 1)), -1, "unknown decor id draws nothing")
-	assert_eq(zv.get_cell_source_id(Vector2i(2, 1)), ZoneView.ATLAS_SOURCE_ID, "ground still drawn under unknown decor")
+	assert_eq((zv.get_node("Terrain_floor") as TileMapLayer).get_cell_source_id(Vector2i(2, 1)), ZoneView.ATLAS_SOURCE_ID, "ground still drawn under unknown decor")
 	# Decor never changes logic: both tiles stay walkable as the legend says.
 	assert_true(zone.is_walkable(Vector2i(1, 1)))
 	assert_true(zone.is_walkable(Vector2i(2, 1)))
@@ -262,8 +281,14 @@ func test_default_tileset_without_decor_draws_no_decor() -> void:
 	zv.load_tileset("user://does_not_exist_tileset.json")
 	zv.build(zone)
 	assert_eq(zv.decor_layer.get_used_cells().size(), 0)
-	var meadow := zv.get_node("Terrain_grass") as TileMapLayer
-	assert_eq(zv.get_used_cells().size() + meadow.get_used_cells().size(), zone.width * zone.height, "ground fully drawn")
+	var layers := _ground_layers(zv)
+	var covered: Dictionary = {}
+	for layer: TileMapLayer in layers:
+		for cell: Vector2i in layer.get_used_cells():
+			assert_true(zone.is_in_bounds(cell), str(cell))
+			assert_false(covered.has(cell), "one ground owner at %s" % str(cell))
+			covered[cell] = true
+	assert_eq(covered.size(), zone.width * zone.height, "ground fully drawn")
 
 
 func test_rebuild_clears_old_decor() -> void:
@@ -286,7 +311,8 @@ func test_rebuild_clears_old_decor() -> void:
 		zv.build(zone)
 		assert_eq(zv.decor_layer, decor)
 		assert_eq(zv.get_node("DecorLayer/Foliage"), foliage)
-		assert_eq(zv.get_child_count(), 2, "ground and decor layers are reused")
+		var expected_children := 4 if zone == small else 2
+		assert_eq(zv.get_child_count(), expected_children, "only current ground layers and decor remain")
 		assert_eq(zv.get_node("Terrain_grass"), meadow)
 		assert_eq(meadow.get_used_cells().size(), 1)
 		_assert_rebuild_decor(zone, zv.tileset, decor, foliage)
@@ -582,3 +608,50 @@ func test_meadow_variants_follow_world_cells_across_chunk_layouts() -> void:
 		var expected := variants[TilesetData.variant_index(origin + cell + Vector2i(8, 0), variants.size())]
 		assert_eq(meadow.get_cell_atlas_coords(cell + Vector2i(8, 0)), expected)
 		assert_eq(other.get_cell_atlas_coords(cell), expected)
+
+
+func test_stonework_variants_and_aliases_keep_world_alignment() -> void:
+	var legend := {
+		"#": {"type": "wall", "walkable": false},
+		"f": {"type": "floor", "walkable": true},
+		"t": {"type": "town_floor", "walkable": true},
+		"h": {"type": "hub_floor", "walkable": true},
+		"c": {"type": "court_floor", "walkable": true},
+		"r": {"type": "road", "walkable": true},
+	}
+	var whole := Zone.load_from_strings("f#f#\nttth\ncrch", {"legend": legend, "entry": [0, 0]})
+	var split := Zone.load_from_strings("f#\nth\nch", {"legend": legend, "entry": [0, 0]})
+	assert_true(whole.is_valid())
+	assert_true(split.is_valid())
+	for fallback: bool in [false, true]:
+		var full_view: ZoneView = autofree(ZoneView.new())
+		var split_view: ZoneView = autofree(ZoneView.new())
+		if fallback:
+			full_view.tileset = TilesetData.make_default()
+			split_view.tileset = TilesetData.make_default()
+		var origin := Vector2i(30, 62)
+		full_view.build(whole, Callable(), origin)
+		split_view.build(split, Callable(), origin + Vector2i(2, 0))
+		var full_layers := _ground_layers(full_view)
+		var split_layers := _ground_layers(split_view)
+		for y in range(whole.height):
+			for x in range(whole.width):
+				var cell := Vector2i(x, y)
+				var type_name := whole.tile_type(cell)
+				var layer := full_view.get_node("Terrain_" + type_name) as TileMapLayer
+				var coords: Array[Vector2i] = full_view.tileset.terrain_sources[type_name]["variants"]
+				var coord := coords[TilesetData.variant_index(origin + cell, coords.size())]
+				_assert_ground_cell(full_layers, layer, cell, coord)
+				assert_eq(whole.is_walkable(cell), type_name != "wall")
+				if x >= 2:
+					var local := Vector2i(x - 2, y)
+					var other := split_view.get_node("Terrain_" + type_name) as TileMapLayer
+					_assert_ground_cell(split_layers, other, local, coord)
+					assert_eq(split.is_walkable(local), whole.is_walkable(cell))
+					assert_eq(other.transform * other.map_to_local(local) + Vector2(64, 0), full_view.tile_to_world(cell))
+		assert_eq(full_view.tileset.coords_for("road", Vector2i.ZERO), Vector2i(3, 3))
+		assert_eq(full_view.tileset.coords_for("court_floor", Vector2i.ZERO), Vector2i(3, 3))
+		var court := full_view.get_node("Terrain_court_floor") as TileMapLayer
+		var road := full_view.get_node("Terrain_road") as TileMapLayer
+		assert_eq(court.get_cell_atlas_coords(Vector2i(0, 2)), Vector2i(5, 1))
+		assert_eq(road.get_cell_atlas_coords(Vector2i(1, 2)), Vector2i.ZERO)

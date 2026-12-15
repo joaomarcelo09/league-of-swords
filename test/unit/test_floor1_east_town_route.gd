@@ -19,6 +19,7 @@ func test_route_preserves_collision_and_shows_paving() -> void:
 		assert_true(baseline.is_valid(), str(baseline.errors))
 		var view: ZoneView = autofree(ZoneView.new())
 		view.build(zone)
+		var court_layer := view.get_node("Terrain_court_floor") as TileMapLayer
 		for y: int in range(32):
 			for x: int in range(32):
 				var tile := Vector2i(x, y)
@@ -28,7 +29,9 @@ func test_route_preserves_collision_and_shows_paving() -> void:
 					assert_true(zone.is_walkable(tile), str(tile))
 					assert_true(zone.is_safe(tile), str(tile))
 					assert_eq(zone.tile_type(tile), "court_floor", str(tile))
-					assert_eq(view.get_cell_atlas_coords(tile), Vector2i(3, 3), str(tile))
+					assert_eq(court_layer.get_cell_atlas_coords(tile), Vector2i(5, 1), str(tile))
+					assert_eq(court_layer.get_cell_source_id(tile), ZoneView.ATLAS_SOURCE_ID, str(tile))
+					assert_eq(view.get_cell_source_id(tile), -1, str(tile))
 					assert_eq(zone.decor_at(tile), "", str(tile))
 				else:
 					assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str(tile))

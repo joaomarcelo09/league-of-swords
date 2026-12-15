@@ -31,18 +31,23 @@ func test_northwest_court_preserves_baseline_and_connects_streets() -> void:
 	assert_true(zone.spawns.is_empty())
 	var view: ZoneView = autofree(ZoneView.new())
 	view.build(zone)
+	var court_layer := view.get_node("Terrain_court_floor") as TileMapLayer
 	for y in range(20, 26):
 		for x in range(17, 25):
 			var tile := Vector2i(x, y)
 			assert_true(zone.is_walkable(tile), str(tile))
 			assert_eq(zone.decor_at(tile), "", str(tile))
-			assert_eq(view.get_cell_atlas_coords(tile), Vector2i(3, 3), str(tile))
+			assert_eq(court_layer.get_cell_atlas_coords(tile), Vector2i(5, 1), str(tile))
+			assert_eq(court_layer.get_cell_source_id(tile), ZoneView.ATLAS_SOURCE_ID, str(tile))
+			assert_eq(view.get_cell_source_id(tile), -1, str(tile))
 	for tile: Vector2i in [Vector2i(19, 18), Vector2i(20, 18), Vector2i(21, 18), Vector2i(22, 18), Vector2i(23, 18), Vector2i(24, 18), Vector2i(25, 18), Vector2i(26, 18), Vector2i(27, 18), Vector2i(28, 18), Vector2i(20, 19), Vector2i(21, 19)]:
 		assert_true(zone.is_walkable(tile), str(tile))
 		assert_true(zone.is_safe(tile), str(tile))
 		assert_eq(zone.tile_type(tile), "court_floor", str(tile))
 		assert_eq(zone.decor_at(tile), "", str(tile))
-		assert_eq(view.get_cell_atlas_coords(tile), Vector2i(3, 3), str(tile))
+		assert_eq(court_layer.get_cell_atlas_coords(tile), Vector2i(5, 1), str(tile))
+		assert_eq(court_layer.get_cell_source_id(tile), ZoneView.ATLAS_SOURCE_ID, str(tile))
+		assert_eq(view.get_cell_source_id(tile), -1, str(tile))
 	var chunked := ChunkedWorld.load_file(DIR + "/world.json", DIR)
 	chunked.update(chunked.start_entry())
 	var field := ChunkedZone.new(chunked)

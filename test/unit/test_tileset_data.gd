@@ -66,23 +66,7 @@ func test_default_tileset_renders_test_arena_as_before() -> void:
 	var zv: ZoneView = autofree(ZoneView.new())
 	zv.build(zone)
 	var ts: TilesetData = zv.tileset
-	var meadow := zv.get_node("Terrain_grass") as TileMapLayer
-	assert_eq(zv.get_used_cells().size() + meadow.get_used_cells().size(), zone.width * zone.height)
-	for y: int in range(zone.height):
-		for x: int in range(zone.width):
-			var t := Vector2i(x, y)
-			var type_name := zone.tile_type(t)
-			if type_name == "grass":
-				var coords: Array[Vector2i] = ts.terrain_sources["grass"]["variants"]
-				assert_eq(meadow.get_cell_atlas_coords(t), coords[TilesetData.variant_index(t, coords.size())])
-				assert_eq(meadow.get_cell_source_id(t), ZoneView.ATLAS_SOURCE_ID)
-				assert_eq(zv.get_cell_source_id(t), -1)
-				continue
-			var allowed: Array = ts.variants.get(type_name, [ts.tiles.get(type_name, ts.fallback)])
-			assert_true(allowed.has(zv.get_cell_atlas_coords(t)), "cell %s" % str(t))
-			assert_eq(zv.get_cell_atlas_coords(t), ts.coords_for(type_name, t))
-			assert_eq(zv.get_cell_source_id(t), ZoneView.ATLAS_SOURCE_ID)
-			assert_eq(meadow.get_cell_source_id(t), -1)
+	_assert_arena_ground(zv, zone)
 	var src := zv.tile_set.get_source(ZoneView.ATLAS_SOURCE_ID) as TileSetAtlasSource
 	assert_eq(src.get_tiles_count(), ts.all_coords().size(), "one atlas tile per referenced coord")
 
@@ -103,7 +87,8 @@ func test_load_tileset_after_build_rebuilds_tiles() -> void:
 	var zone: Zone = Zone.load_files(MAP_PATH, JSON_PATH)
 	var zv: ZoneView = autofree(ZoneView.new())
 	zv.build(zone)
-	assert_eq(zv.get_cell_atlas_coords(Vector2i(0, 0)), zv.tileset.coords_for("wall", Vector2i(0, 0)))
+	var wall := zv.get_node("Terrain_wall") as TileMapLayer
+	assert_eq(wall.get_cell_atlas_coords(Vector2i.ZERO), zv.tileset.coords_for("wall", Vector2i.ZERO))
 
 	var d := _base_dict()
 	d["tiles"]["wall"] = [2, 0]
@@ -187,15 +172,16 @@ func test_missing_file_falls_back_to_default() -> void:
 	var zv: ZoneView = autofree(ZoneView.new())
 	zv.load_tileset("user://does_not_exist_tileset.json")
 	zv.build(_mixed_zone())
-	assert_eq(zv.get_cell_atlas_coords(Vector2i(0, 0)), Vector2i(0, 0))
-	assert_eq(zv.get_cell_atlas_coords(Vector2i(1, 1)), Vector2i(1, 0))
+	assert_eq((zv.get_node("Terrain_wall") as TileMapLayer).get_cell_atlas_coords(Vector2i.ZERO), Vector2i(0, 0))
+	assert_eq(ts.coords_for("floor", Vector2i(1, 1)), Vector2i(1, 0))
+	assert_eq((zv.get_node("Terrain_floor") as TileMapLayer).get_cell_atlas_coords(Vector2i(1, 1)), Vector2i(6, 0))
 	var meadow := zv.get_node("Terrain_grass") as TileMapLayer
 	var coords: Array[Vector2i] = ts.terrain_sources["grass"]["variants"]
 	assert_eq(meadow.get_cell_source_id(Vector2i(2, 2)), ZoneView.ATLAS_SOURCE_ID)
 	assert_eq(meadow.get_cell_atlas_coords(Vector2i(2, 2)), coords[TilesetData.variant_index(Vector2i(2, 2), coords.size())])
 	assert_eq(meadow.get_used_cells().size(), 1)
 	assert_eq(zv.get_cell_source_id(Vector2i(2, 2)), -1)
-	assert_eq(zv.get_cell_atlas_coords(Vector2i(3, 1)), Vector2i(3, 0))
+	assert_eq((zv.get_node("TerrainFallback") as TileMapLayer).get_cell_atlas_coords(Vector2i(3, 1)), Vector2i(3, 0))
 
 
 func test_invalid_json_falls_back_to_default() -> void:
@@ -372,19 +358,29 @@ func test_dungeon_presentation_preserves_arena_walkability() -> void:
 			before[cell] = zone.is_walkable(cell)
 	var zv: ZoneView = autofree(ZoneView.new())
 	zv.build(zone)
-	var meadow := zv.get_node("Terrain_grass") as TileMapLayer
-	var grass_coords: Array[Vector2i] = zv.tileset.terrain_sources["grass"]["variants"]
-	assert_eq(zv.get_used_cells().size() + meadow.get_used_cells().size(), before.size())
+	_assert_arena_ground(zv, zone)
 	for cell: Vector2i in before:
-		var label := str(cell)
-		assert_eq(zone.is_walkable(cell), before[cell], "walkability at " + label)
-		var type_name := zone.tile_type(cell)
-		if type_name == "grass":
-			var expected := grass_coords[TilesetData.variant_index(cell, grass_coords.size())]
-			assert_eq(meadow.get_cell_source_id(cell), ZoneView.ATLAS_SOURCE_ID, label)
-			assert_eq(meadow.get_cell_atlas_coords(cell), expected, label)
-			assert_eq(zv.get_cell_source_id(cell), -1, label)
-		else:
-			assert_eq(zv.get_cell_source_id(cell), ZoneView.ATLAS_SOURCE_ID, label)
-			assert_eq(zv.get_cell_atlas_coords(cell), zv.tileset.coords_for(type_name, cell), label)
-			assert_eq(meadow.get_cell_source_id(cell), -1, label)
+		assert_eq(zone.is_walkable(cell), before[cell], "walkability at " + str(cell))
+
+
+func _assert_arena_ground(zv: ZoneView, zone: Zone) -> void:
+	var layers := {"base": zv}
+	var total := zv.get_used_cells().size()
+	for type_name: String in ["wall", "floor", "grass"]:
+		var layer := zv.get_node("Terrain_" + type_name) as TileMapLayer
+		layers[type_name] = layer
+		total += layer.get_used_cells().size()
+	assert_eq(total, zone.width * zone.height)
+	for y in range(zone.height):
+		for x in range(zone.width):
+			var cell := Vector2i(x, y)
+			var type_name := zone.tile_type(cell)
+			var coords: Array[Vector2i] = zv.tileset.terrain_sources[type_name]["variants"]
+			var owner: TileMapLayer = layers[type_name]
+			assert_true(coords.has(owner.get_cell_atlas_coords(cell)), str(cell))
+			assert_eq(owner.get_cell_atlas_coords(cell), coords[TilesetData.variant_index(cell, coords.size())], str(cell))
+			if type_name != "grass":
+				assert_eq(owner.get_cell_atlas_coords(cell), zv.tileset.coords_for(type_name, cell), str(cell))
+			for family: String in layers:
+				var layer: TileMapLayer = layers[family]
+				assert_eq(layer.get_cell_source_id(cell), ZoneView.ATLAS_SOURCE_ID if family == type_name else -1, str(cell))
