@@ -297,7 +297,7 @@ func test_town_figures_keep_names_positions_and_interaction() -> void:
 	assert_eq(views[1].label.text, "Neighbor")
 	assert_eq(views[0].position, ZoneView.tile_to_world_coords(Vector2i(5, 2)))
 	assert_eq(views[1].position, ZoneView.tile_to_world_coords(Vector2i(7, 2)))
-	assert_gt(NpcView.TOWN_APRON.size.x, NpcView.TOWN_BODY.size.x)
+	_assert_town_figure_bounds(views[0].figure, views[1].figure)
 	var sim := WorldSim.new(zone, _registry)
 	var player := _player(sim, WorldSim.tile_center(Vector2i(5, 2)))
 	var input := PlayerInput.new(player.id, sim, null, _registry)
@@ -1796,3 +1796,122 @@ func test_ruin_cache_claim_is_independent_and_atomic_after_death() -> void:
 	main.inventory = after_death.inventory
 	assert_false(main._claim_supply_cache(owner, flag))
 	assert_eq(after_death.inventory.to_dict()["items"].size(), 2)
+
+
+func test_authored_npc_identities_use_profession_figures_at_two_tile_range() -> void:
+	var fixtures: Dictionary[String, Array] = {
+		"tavi_house": ["floor1_city_merchant", "Merchant Tavi", "tavi"],
+		"orrin_workshop": ["floor1_smith", "Smith Orrin", "orrin"],
+		"apothecary_house": ["floor1_apothecary", "Apothecary Elowen", "elowen"],
+		"watchkeeper_house": ["floor1_watchkeeper", "Watchkeeper Mara", "mara"],
+		"cartographer_house": ["floor1_cartographer", "Cartographer Neris", "neris"],
+		"floor1": ["floor1_smith", "Smith Orrin", "orrin"],
+	}
+	assert_eq(_range, 2.0)
+	for stem: String in fixtures:
+		var expected: Array = fixtures[stem]
+		var path := "res://data/zones/floor1/".path_join(stem)
+		var zone := Zone.load_files(path + ".map", path + ".json")
+		assert_true(zone.is_valid(), stem)
+		assert_eq(zone.npcs.size(), 1, stem)
+		if zone.npcs.size() != 1:
+			continue
+		var view := NpcView.new(zone.npcs[0])
+		autofree(view)
+		assert_eq(view.npc_id, expected[0], stem)
+		assert_eq(view.label.text, expected[1], stem)
+		assert_eq(view.figure.resource_path, "res://assets/characters/npc/%s.png" % expected[2])
+		assert_eq(NpcView.figure_for(view.npc_id, "resident"), view.figure)
+		var sim := WorldSim.new(zone, _registry)
+		var player := sim.spawn("player", zone.entry, 0.0)
+		var center := WorldSim.tile_center(view.tile)
+		player.pos = center + Vector2(2.0, 0.0)
+		assert_true(sim.npc_in_range(player.id, view.npc_id), stem)
+		player.pos = center + Vector2(2.01, 0.0)
+		assert_false(sim.npc_in_range(player.id, view.npc_id), stem)
+
+
+func test_fallback_figures_keep_town_and_field_names_and_tiles() -> void:
+	var kinds: Dictionary[String, Texture2D] = {
+		"merchant": NpcView.MERCHANT_FIGURE,
+		"resident": NpcView.RESIDENT_FIGURE,
+		"": NpcView.RESIDENT_FIGURE,
+	}
+	assert_ne(NpcView.MERCHANT_FIGURE, NpcView.RESIDENT_FIGURE)
+	var zone_view := ZoneView.new()
+	autofree(zone_view)
+	zone_view.tile_px = 48
+	for visual: String in ["town", ""]:
+		for kind: String in kinds:
+			var fixture: Dictionary = {
+				"id": "unknown_npc", "kind": kind, "name": "  A Name With Many Letters  ",
+				"tile": Vector2i(3, 2), "visual": visual,
+			}
+			var view := NpcView.new(fixture)
+			autofree(view)
+			view.place(zone_view)
+			assert_eq(view.town_visual, visual == "town")
+			assert_eq(view.figure, kinds[kind])
+			assert_eq(view.label.text, "A Name With Many Letters")
+			assert_eq(view.position, Vector2(168, 120))
+			assert_eq(view.label.position.y, NpcView.LABEL_Y)
+			assert_gte(view.label.size.x, view.label.get_combined_minimum_size().x)
+
+
+func test_idle_figure_sources_have_distinct_footed_pixel_silhouettes() -> void:
+	var bounds: Dictionary[String, Rect2i] = {
+		"tavi": Rect2i(34, 27, 59, 93),
+		"orrin": Rect2i(13, 32, 83, 88),
+		"elowen": Rect2i(27, 29, 62, 91),
+		"mara": Rect2i(36, 24, 72, 96),
+		"neris": Rect2i(26, 27, 66, 93),
+		"merchant": Rect2i(33, 29, 59, 91),
+		"resident": Rect2i(35, 32, 56, 88),
+	}
+	var silhouettes: Array[PackedByteArray] = []
+	for figure_name: String in bounds:
+		var path := "res://assets/characters/npc/%s.png" % figure_name
+		var texture: Texture2D = load(path)
+		assert_not_null(texture, path)
+		assert_eq(texture.get_size(), Vector2(128, 128), path)
+		var source := Image.new()
+		var error := source.load_png_from_buffer(FileAccess.get_file_as_bytes(path))
+		assert_eq(error, OK, path)
+		if error != OK:
+			continue
+		assert_eq(source.get_size(), Vector2i(128, 128), path)
+		var used := source.get_used_rect()
+		assert_eq(used, bounds[figure_name], path)
+		assert_eq(used.end.y, 120, path)
+		assert_eq(source.get_pixel(64, 119).a, 0.0, path)
+		var pixels := source.get_data()
+		var mask := PackedByteArray()
+		var colors: Dictionary[int, bool] = {}
+		var hard_alpha := true
+		for index: int in range(0, pixels.size(), 4):
+			var alpha := pixels[index + 3]
+			mask.append(alpha)
+			hard_alpha = hard_alpha and (alpha == 0 or alpha == 255)
+			if alpha == 255:
+				var rgb := (pixels[index] << 16) | (pixels[index + 1] << 8) | pixels[index + 2]
+				colors[rgb] = true
+		assert_true(hard_alpha, path)
+		assert_gte(colors.size(), 15, path)
+		assert_false(silhouettes.has(mask), path)
+		silhouettes.append(mask)
+		var sole := source.get_region(Rect2i(0, 119, 128, 1))
+		assert_lt(sole.get_used_rect().position.x, 64, path)
+		assert_gt(sole.get_used_rect().end.x, 64, path)
+
+
+func _assert_town_figure_bounds(merchant: Texture2D, resident: Texture2D) -> void:
+	var merchant_art := Image.new()
+	var resident_art := Image.new()
+	assert_eq(merchant_art.load_png_from_buffer(FileAccess.get_file_as_bytes(merchant.resource_path)), OK)
+	assert_eq(resident_art.load_png_from_buffer(FileAccess.get_file_as_bytes(resident.resource_path)), OK)
+	var merchant_bounds := merchant_art.get_used_rect()
+	var resident_bounds := resident_art.get_used_rect()
+	assert_gt(merchant_bounds.size.x, resident_bounds.size.x)
+	for bounds: Rect2i in [merchant_bounds, resident_bounds]:
+		assert_gt(bounds.size.y, 0)
+		assert_eq(NpcView.FIGURE_RECT.position.y + bounds.end.y * NpcView.WORLD_SCALE, 0.0)

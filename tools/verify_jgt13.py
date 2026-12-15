@@ -52,12 +52,12 @@ LOAD_ERROR = re.compile(r"Parse Error|Failed to (?:load|compile) script|(?:SCRIP
 XVFB_VSYNC_WARNING = "WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver."
 
 
-def compare_gut(output):
-    for suite in SUITES:
+def compare_gut(output, *, suites=SUITES, added_cases=ADDITIONS, baseline_totals=(1208, 1230)):
+    for suite in suites:
         before, old_failures, old_diagnostics = read_gut(output / f"before-{suite}")
         after, failures, diagnostics = read_gut(output / f"after-{suite}")
         additions = {(f"test/unit/test_{name}.gd", case)
-                     for name, cases in ADDITIONS.items() if suite in (name, "full") for case in cases}
+                     for name, cases in added_cases.items() if suite in (name, "full") for case in cases}
         check(after.keys() == before.keys() | additions, f"{suite}: changed test identities")
         for case, (status, assertions) in before.items():
             check(after[case][0] == status, f"{suite}: changed status for {case}")
@@ -71,7 +71,7 @@ def compare_gut(output):
                   f"{suite}: added {kind} {diagnostics[kind] - entries}, removed {entries - diagnostics[kind]}")
         if suite == "full":
             passed = sum(status == "pass" for status, _ in before.values())
-            check((passed, len(before)) == (1208, 1230), "Unexpected full baseline totals")
+            check((passed, len(before)) == baseline_totals, "Unexpected full baseline totals")
             check(tuple(sum(entries.values()) for entries in old_diagnostics.values()) == (238, 197),
                   "Unexpected full baseline diagnostic totals")
         for script, case in sorted({(script, case) for script, case, _ in old_failures}):
