@@ -819,3 +819,186 @@ func test_invalid_armor_art_clears_active_overlay_and_caches_failure() -> void:
 	assert_false(design.outfit_detail_sprite.visible)
 	assert_eq(design.pose_action, "attack")
 	assert_eq(design.current_frame, 4)
+
+
+class WeaponInventorySpy extends Inventory:
+	var owner_scans := 0
+	var definition_reads := 0
+
+	func items_of(owner: String) -> Array[int]:
+		owner_scans += 1
+		return super.items_of(owner)
+
+	func def_id_of(uid: int) -> String:
+		definition_reads += 1
+		return super.def_id_of(uid)
+
+
+func test_weapon_outfit_and_armor_matrix_preserves_grip_and_layer_order() -> void:
+	var appearances := CharacterAppearance.load_json(CharacterAppearance.DEFAULT_APPEARANCES_PATH)
+	var atlas_cache := {}
+	var texture_cache := {}
+	var count := 0
+	for outfit: String in ["default", "wayfarer", "workshop", "surveyor"]:
+		var design := Candidate.new()
+		autofree(design)
+		design.weapon_atlases = atlas_cache
+		design.textures = texture_cache
+		var loaded := design.setup_candidate(appearances["player_" + outfit]["candidate_128"])
+		assert_true(loaded, outfit)
+		if not loaded:
+			return
+		for id: String in [Candidate.DEFAULT_WEAPON] + Candidate.WEAPON_IDS:
+			design.select_weapon(id)
+			assert_eq(design.weapon_id, id)
+			assert_true(design.weapon_texture is CompressedTexture2D, id)
+			if design.weapon_texture == null:
+				return
+			for armor: String in [""] + Candidate.ARMOR_IDS:
+				design.select_armor(armor, outfit)
+				count += _assert_equipped_weapon_poses(design, "%s %s %s" % [outfit, id, armor])
+	assert_eq(count, 12000)
+	assert_eq(atlas_cache.size(), 6)
+
+
+func _assert_equipped_weapon_poses(design: Candidate, label: String) -> int:
+	var count := 0
+	var blade: Sprite2D = design.pose_layers["sword"]
+	var hand: Sprite2D = design.pose_layers["grip"]
+	var sockets: Image = design.weapon_texture.get_meta("socket_image")
+	for action: String in Candidate.FRAME_COUNTS:
+		for direction: String in Candidate.DIRECTIONS:
+			var poses: Array = design.data[action][Candidate.DIRECTIONS[direction]]["frames"]
+			for index in range(poses.size()):
+				var pose: Dictionary = poses[index]
+				var context := "%s %s %s %d" % [label, action, direction, index]
+				design._draw_pose(action, direction, index)
+				assert_eq(blade.texture, design.weapon_texture, context)
+				assert_eq(blade.region_rect, pose["armor_region"], context)
+				assert_eq(blade.position, hand.position, context)
+				var grip_point: Vector2i = pose["grip"]
+				var socket := Vector2i(blade.region_rect.position) + grip_point
+				assert_eq(sockets.get_pixelv(socket).a, 1.0, context)
+				var order: Array = []
+				for child: Sprite2D in design.get_children():
+					if child.visible:
+						order.append(str(child.name))
+				var expected: Array = pose["order"].duplicate()
+				if not design.armor_id.is_empty():
+					var tee_index := expected.find("tee")
+					expected.insert(tee_index + 1, "Armor")
+					if not design.armor_outfit.is_empty():
+						expected.insert(tee_index + 2, "OutfitDetail")
+				assert_eq(order, expected, context)
+				count += 1
+	return count
+
+
+func test_weapon_refresh_preserves_phase_and_reuses_inventory_invalidation() -> void:
+	var view := MainView.new()
+	autofree(view)
+	view.character_128_candidate = true
+	view.character_state = CharacterState.new()
+	view.player = Entity.new(1, "player", Vector2.ZERO, 0.0, 100.0)
+	var registry := DataRegistry.new()
+	registry.load_dir("res://data")
+	var db := ItemDB.new(registry)
+	var source := WeaponInventorySpy.new()
+	source.item_db = db
+	var owner := "character:1"
+	var uid := source.create("iron_sword", owner)
+	assert_true(source.equip(owner, uid))
+	view.inventory = source
+	view.entities_root = Node2D.new()
+	view.add_child(view.entities_root)
+	view._create_player_marker()
+	var design := view.player_sprite as Candidate
+	assert_not_null(design)
+	if design == null:
+		return
+	assert_eq(design.weapon_id, "iron_sword")
+	assert_eq(source.changed.get_connections().size(), 1)
+	_assert_stable_weapon_reads(view, source, 1, 1)
+	design._draw_pose("walk", "left", 3)
+	var snapshot := source.to_dict()
+	snapshot["items"][uid]["def_id"] = "training_sword"
+	source.restore(snapshot)
+	view._apply_player_armor()
+	assert_eq(design.weapon_id, "training_sword")
+	assert_eq([design.pose_action, design.current_dir, design.current_frame], ["walk", "left", 3])
+	_assert_stable_weapon_reads(view, source, 2, 2)
+
+	source.changed.disconnect(view._invalidate_player_equipment)
+	snapshot["items"][uid]["def_id"] = "stalker_fang"
+	source.restore(snapshot)
+	design._draw_pose("attack", "right", 2)
+	view._apply_player_armor()
+	assert_eq(source.changed.get_connections().size(), 1)
+	assert_eq(design.weapon_id, "stalker_fang")
+	_assert_stable_weapon_reads(view, source, 3, 3)
+
+	view.character_state.selected_outfit = "wayfarer"
+	view._apply_player_outfit()
+	design = view.player_sprite as Candidate
+	assert_not_null(design)
+	if design == null:
+		return
+	assert_eq(design.weapon_id, "stalker_fang")
+	assert_eq([design.pose_action, design.current_dir, design.current_frame], ["attack", "right", 2])
+	_assert_stable_weapon_reads(view, source, 3, 3)
+
+	var replacement := WeaponInventorySpy.new()
+	replacement.item_db = db
+	var replacement_uid := replacement.create("wardens_edge", owner)
+	assert_eq(replacement_uid, uid)
+	assert_true(replacement.equip(owner, replacement_uid))
+	view.inventory = replacement
+	view._apply_player_armor()
+	assert_eq(source.changed.get_connections().size(), 0)
+	assert_eq(replacement.changed.get_connections().size(), 1)
+	assert_eq(design.weapon_id, "wardens_edge")
+	_assert_stable_weapon_reads(view, replacement, 1, 1)
+	assert_true(replacement.unequip(owner, "weapon"))
+	view._apply_player_armor()
+	assert_eq(design.weapon_id, Candidate.DEFAULT_WEAPON)
+	assert_eq([design.pose_action, design.current_dir, design.current_frame], ["attack", "right", 2])
+	_assert_stable_weapon_reads(view, replacement, 1, 1)
+
+	assert_true(replacement.equip(owner, replacement_uid))
+	view._apply_player_armor()
+	view.player = Entity.new(2, "player", Vector2.ZERO, 0.0, 100.0)
+	view._apply_player_armor()
+	assert_eq(design.weapon_id, Candidate.DEFAULT_WEAPON)
+	_assert_stable_weapon_reads(view, replacement, 2, 2)
+	view.inventory = null
+	view._apply_player_armor()
+	assert_eq(replacement.changed.get_connections().size(), 0)
+
+
+func _assert_stable_weapon_reads(view: MainView, spy: WeaponInventorySpy, scans: int, definitions: int) -> void:
+	for _frame in range(600):
+		view._apply_player_armor()
+	assert_eq(spy.owner_scans, scans)
+	assert_eq(spy.definition_reads, definitions)
+
+
+func test_missing_weapon_art_uses_default_without_reloading_or_resetting_pose() -> void:
+	var design := Candidate.new()
+	autofree(design)
+	assert_true(design.setup_candidate())
+	design._draw_pose("recovery", "up", 1)
+	var region: Rect2 = design.data["recovery"]["north"]["frames"][1]["armor_region"]
+	var path := Candidate.WEAPON_ROOT + "iron_sword.png"
+	design.textures[path] = ImageTexture.create_from_image(Image.create(128, 128, false, Image.FORMAT_RGBA8))
+	design.select_weapon("iron_sword")
+	assert_null(design.weapon_atlases["iron_sword"])
+	assert_eq(design.weapon_id, Candidate.DEFAULT_WEAPON)
+	assert_eq(design.weapon_texture, design.weapon_atlases[Candidate.DEFAULT_WEAPON])
+	assert_eq(design.pose_layers["sword"].region_rect, region)
+	design.textures.erase(path)
+	design.select_weapon("wardens_edge")
+	assert_eq(design.weapon_id, "wardens_edge")
+	design.select_weapon("iron_sword")
+	assert_eq(design.weapon_id, Candidate.DEFAULT_WEAPON)
+	assert_null(design.weapon_atlases["iron_sword"])
+	assert_eq([design.pose_action, design.current_dir, design.current_frame], ["recovery", "up", 1])

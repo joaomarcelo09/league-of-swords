@@ -441,3 +441,77 @@ func _assert_jgt5_pose(pose: Dictionary, sheets: Dictionary, direction: String) 
 			_assert_jgt5_padding(bounds, 125 if layer == "shadow" else 121, direction + "/" + layer)
 		if layer in ["right_arm", "grip", "sword"]:
 			assert_eq(image.get_pixelv(grip).a, 1.0, direction + "/" + layer)
+
+
+func test_candidate_weapon_sources_follow_all_authored_grips_and_directions() -> void:
+	var candidate = preload("res://src/view/player_design_candidate.gd")
+	var appearances := CharacterAppearance.load_json(CharacterAppearance.DEFAULT_APPEARANCES_PATH)
+	var manifests: Dictionary = appearances["player_default"]["candidate_128"]
+	var ready := CharacterAppearance.load_json(manifests["action"])
+	var silhouettes := {}
+	for id: String in [candidate.DEFAULT_WEAPON] + candidate.WEAPON_IDS:
+		var sheet := Image.new()
+		var path: String = candidate.WEAPON_ROOT + id + ".png"
+		assert_eq(sheet.load(ProjectSettings.globalize_path(path)), OK, id)
+		if sheet.is_empty():
+			return
+		assert_eq(sheet.get_size(), Vector2i(3200, 512), id)
+		var poses := 0
+		for group: String in candidate.GROUPS:
+			var manifest := CharacterAppearance.load_json(manifests[group])
+			for direction: String in manifest["directions"]:
+				var rest: Dictionary = ready["directions"][direction]["recovery"][2]
+				for action: String in manifest["directions"][direction]:
+					var frames: Array = manifest["directions"][direction][action]
+					for index in range(frames.size()):
+						var pose: Dictionary = frames[index]
+						var col: int = int(pose["cell"][0]) + candidate.ARMOR_COLUMNS[group]
+						var cell := Vector2i(col, int(pose["cell"][1]))
+						var art := sheet.get_region(Rect2i(cell * 128, Vector2i(128, 128)))
+						var label := "%s %s %s %d" % [id, direction, action, index]
+						var axis := _jgt5_point(pose["sword_tip"]) - _jgt5_point(pose["grip"]) if pose.has("sword_tip") else _jgt5_point(rest["sword_tip"]) - _jgt5_point(rest["grip"])
+						_assert_candidate_blade(art, _jgt5_point(pose["grip"]), Vector2(axis).normalized(), label)
+						if (action == "idle" and direction == "south" and index == 0) or (action == "attack" and direction == "east" and index == 2):
+							var key := action
+							var mask := _candidate_blade_mask(art)
+							var previous: Array = silhouettes.get(key, [])
+							assert_false(previous.has(mask), label + " distinct silhouette")
+							previous.append(mask)
+							silhouettes[key] = previous
+						poses += 1
+		assert_eq(poses, 100, id)
+	assert_eq(silhouettes["idle"].size(), 6)
+	assert_eq(silhouettes["attack"].size(), 6)
+
+
+func _assert_candidate_blade(art: Image, grip: Vector2i, axis: Vector2, label: String) -> void:
+	var bounds := art.get_used_rect()
+	assert_true(Rect2i(3, 3, 122, 122).encloses(bounds), label)
+	assert_gt(art.get_pixelv(grip).a, 0.0, label + " socket")
+	assert_true(art.get_region(Rect2i(40, 14, 49, 14)).is_invisible(), label + " gameplay HP clearance")
+	var forward := 0.0
+	var cross := 0.0
+	var hard_alpha := true
+	for y in range(bounds.position.y, bounds.end.y):
+		for x in range(bounds.position.x, bounds.end.x):
+			var alpha := art.get_pixel(x, y).a
+			hard_alpha = hard_alpha and (alpha == 0.0 or alpha == 1.0)
+			if alpha == 0.0:
+				continue
+			var offset := Vector2(Vector2i(x, y) - grip)
+			var along := offset.dot(axis)
+			if along > forward:
+				forward = along
+				cross = absf(offset.cross(axis))
+	assert_true(hard_alpha, label + " hard alpha")
+	assert_gte(forward, 17.0, label + " authored reach")
+	assert_lte(cross, 14.0, label + " authored direction")
+
+
+func _candidate_blade_mask(art: Image) -> PackedByteArray:
+	var bounds := art.get_used_rect()
+	var mask := PackedByteArray()
+	for y in range(bounds.position.y, bounds.end.y):
+		for x in range(bounds.position.x, bounds.end.x):
+			mask.append(255 if art.get_pixel(x, y).a > 0.0 else 0)
+	return mask
