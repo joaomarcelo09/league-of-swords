@@ -2,6 +2,8 @@ extends GutTest
 ## JGT-105: player outfit (long coat over clothes, hair, sword). Checks the player_default
 ## layers point at our own placeholder sheets, the draw order, and that every layer loads.
 
+const PlayerDesignSprite = preload("res://src/view/player_design_sprite.gd")
+const PlayerDesignCandidate = preload("res://src/view/player_design_candidate.gd")
 const LAYOUT_PATH: String = "res://data/sprites/layout.json"
 const APPEARANCES_PATH: String = "res://data/appearances.json"
 const SHEET_DIR: String = "res://assets/characters/placeholder/"
@@ -65,42 +67,93 @@ func test_flagged_outfit_swaps_keep_pose_and_in_flight_strike() -> void:
 	view.add_child(view.entities_root)
 	view._create_player_marker()
 	assert_eq(view.player_sprite_source, "player_design_128")
-	var candidate = view.player_sprite
-	var cached: Texture2D = candidate.pose_layers["tee"].texture
+	var candidate := view.player_sprite as PlayerDesignCandidate
+	assert_not_null(candidate)
+	if candidate == null:
+		return
+	var authored_shadow: Texture2D = candidate.textures[candidate.data["attack"]["west"]["paths"]["shadow"]]
 	var world := WorldSim.new(null, null)
+	world.tick_count = 10
 	var player := Entity.new(1, "player", Vector2.ZERO, 0.0, 100.0)
 	player.swing_phase = "attack"
 	player.swing_facing = "left"
+	var elapsed := world._swing_attack_s * 0.6
+	var swing_ticks := floori(elapsed / world.tick_length)
+	player.swing_start_tick = world.tick_count - swing_ticks
+	world._accumulator = elapsed - swing_ticks * world.tick_length
 	var events: Array[Dictionary] = [{"type": "swing_strike", "entity": 1, "swing_id": 14, "facing": "left"}]
-	candidate.sync_player(player, world, events, 0.0)
+	candidate.sync_player(player, world, events, elapsed)
+	assert_eq(candidate.extra_slashes.size(), 1)
+	if candidate.extra_slashes.is_empty():
+		return
 	var strike: Sprite2D = candidate.extra_slashes[0]["sprite"]
+	var strike_until: float = candidate.extra_slashes[0]["until"]
 	var strike_origin: Vector2 = strike.position * candidate.scale
 	var strike_scale: Vector2 = strike.scale * candidate.scale
 	var marker := view.player_marker
 	var shadow := marker.get_node("Shadow") as Polygon2D
 	assert_false(shadow.visible)
+	view.player_flash = HitFlash.attach(marker, candidate, null)
+	view.player_flash.duration_s = 0.2
+	view.player_flash.tint = Color(1.6, 1.4, 1.2)
+	view.player_flash.trigger()
+	view.player_flash.advance(0.05)
+	var tint := candidate.modulate
+	var appearances := CharacterAppearance.load_json(APPEARANCES_PATH)
 	for outfit: String in ["wayfarer", "default", "workshop", "default", "surveyor", "default"]:
 		view.character_state.selected_outfit = outfit
 		view._apply_player_outfit()
-		var design = view.player_sprite
+		var design := view.player_sprite as PlayerDesignSprite
+		assert_not_null(design)
+		if design == null:
+			return
 		assert_eq(view.player_marker, marker)
 		assert_eq(design.current_anim, "attack")
 		assert_eq(design.current_dir, "left")
-		assert_eq(design.current_frame, 0)
+		assert_eq(design.current_frame, 3)
+		assert_eq(design.idle_time, elapsed)
+		assert_eq(design.extra_slashes.size(), 1)
+		if design.extra_slashes.is_empty():
+			return
 		assert_eq(design.extra_slashes[0]["sprite"], strike)
+		assert_eq(strike.get_parent(), design)
+		assert_eq(design.extra_slashes[0]["until"], strike_until)
 		assert_eq(strike.position * design.scale, strike_origin)
 		assert_eq(strike.scale * design.scale, strike_scale)
+		assert_eq(view.player_flash.target, design)
+		assert_true(view.player_flash.active)
+		assert_eq(view.player_flash.elapsed, 0.05)
+		assert_eq(design.modulate, tint)
 		design.sync_player(player, world, events, 0.0)
 		assert_eq(design.extra_slashes.size(), 1)
-		if outfit == "default":
+		var appearance: Dictionary = appearances["player_" + outfit]
+		if outfit in ["default", "wayfarer"]:
+			var layered := design as PlayerDesignCandidate
+			assert_not_null(layered)
+			if layered == null:
+				return
 			assert_eq(view.player_sprite_source, "player_design_128")
-			assert_eq(design.textures[design.data["idle"]["south"]["paths"]["tee"]], cached)
+			assert_eq(design.scale, Vector2(0.625, 0.625))
 			assert_false(shadow.visible)
+			var sprite_shadow: Sprite2D = layered.pose_layers["shadow"]
+			assert_true(sprite_shadow.visible)
+			assert_eq(sprite_shadow.texture, authored_shadow)
+			assert_eq(sprite_shadow.get_index(), 0)
+			for slot: String in ["tee", "pants"]:
+				var path: String = appearance["candidate_128"]["action"].get_base_dir().path_join(slot + ".png")
+				if outfit == "wayfarer":
+					path = appearance["candidate_128"]["slots"][slot]["action"]
+				var layer: Sprite2D = layered.pose_layers[slot]
+				assert_eq(layer.texture, design.textures[path])
+				assert_eq(layer.region_rect, Rect2(384, 384, 128, 128))
 		else:
+			assert_false(appearance.has("candidate_128"))
 			assert_eq(view.player_sprite_source, "player_design")
-			var appearance: Dictionary = CharacterAppearance.load_json(APPEARANCES_PATH)["player_" + outfit]
 			var sheet: String = appearance["sheet_root"] + "/action/attack/west.png"
 			assert_eq(design.body.texture, design.textures[sheet])
 			assert_true(shadow.visible)
 		view._apply_player_outfit()
 		assert_eq(view.player_sprite, design)
+	view.player_flash.advance(0.2)
+	assert_false(view.player_flash.active)
+	assert_eq(view.player_sprite.modulate, Color.WHITE)

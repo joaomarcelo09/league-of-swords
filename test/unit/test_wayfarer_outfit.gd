@@ -1,7 +1,11 @@
 extends GutTest
 
 const DESIGN = preload("res://src/view/player_design_sprite.gd")
+const CANDIDATE = preload("res://src/view/player_design_candidate.gd")
 const ROOT := "assets/characters/player_design/wayfarer"
+
+
+var resume_root := ""
 
 
 class OutfitStore extends SaveStore:
@@ -117,3 +121,121 @@ func test_tavi_controls_show_claim_and_selector() -> void:
 	row = panel.outfit_box.get_child(1)
 	assert_eq((row.get_child(0) as Button).text, "Wear Default")
 	assert_eq((row.get_child(1) as Button).text, "Wear Wayfarer")
+
+
+func after_each() -> void:
+	LaunchRequest.reset()
+	if not resume_root.is_empty():
+		SaveStore.new(resume_root).delete_slot("slot")
+		DirAccess.remove_absolute(resume_root)
+		resume_root = ""
+
+
+func test_tavi_wayfarer_art_persists_on_reentry_and_continue() -> void:
+	resume_root = "user://test_wayfarer_resume_%d" % Time.get_ticks_usec()
+	LaunchRequest.reset()
+	LaunchRequest.mode = "new"
+	var view := _resume_view()
+	assert_eq(view.load_error, "")
+	assert_not_null(view.player)
+	if view.player == null:
+		return
+	assert_gt(view.player.hp, 0.0)
+	var entrance := view.chunked_world.map.chunk_to_world("floor1_x1_y1", Vector2i(30, 25))
+	var entered := _travel_to(view, entrance, "tavi_house")
+	assert_true(entered)
+	if not entered:
+		return
+	var panel := _open_tavi(view)
+	assert_true(panel.is_shown())
+	assert_true(_press_outfit(panel, "Claim Wayfarer outfit"))
+	assert_true(_press_outfit(panel, "Wear Wayfarer"))
+	_assert_candidate_tee(view, "wayfarer")
+	assert_true(_press_outfit(panel, "Wear Default"))
+	_assert_candidate_tee(view, "default")
+	assert_true(_press_outfit(panel, "Wear Wayfarer"))
+	panel.close()
+	assert_true(_travel_to(view, Vector2i(5, 6), "floor1"))
+	entered = _travel_to(view, entrance, "tavi_house")
+	assert_true(entered)
+	if not entered:
+		return
+	panel = _open_tavi(view)
+	assert_true(panel.is_shown())
+	var selected := _outfit_button(panel, "Wear Wayfarer")
+	assert_not_null(selected)
+	if selected != null:
+		assert_true(selected.disabled)
+	_assert_candidate_tee(view, "wayfarer")
+	panel.close()
+	LaunchRequest.mode = "continue"
+	LaunchRequest.character_id = view.character_state.id
+	var resumed := _resume_view()
+	assert_eq(resumed.load_error, "")
+	assert_not_null(resumed.character_state)
+	if resumed.character_state == null:
+		return
+	assert_eq(resumed.character_state.id, view.character_state.id)
+	assert_eq(resumed.character_state.unlocked_outfits, ["wayfarer"])
+	_assert_candidate_tee(resumed, "wayfarer")
+
+
+func _resume_view() -> MainView:
+	var view: MainView = autofree(MainView.new())
+	view.save_root = resume_root
+	view.save_slot = "slot"
+	view.character_128_candidate = true
+	view._ready()
+	return view
+
+
+func _travel_to(view: MainView, tile: Vector2i, destination: String) -> bool:
+	if view.in_chunked_mode():
+		view.session.update_chunks(tile)
+	view.player.pos = WorldSim.tile_center(tile)
+	var travel := view.session.check_world_travel(view.player.id)
+	view._handle_travel(travel)
+	return travel.get("ok", false) and view.session.zone_id == destination
+
+
+func _open_tavi(view: MainView) -> MerchantPanel:
+	view.player.pos = WorldSim.tile_center(Vector2i(5, 3))
+	var npc := view.world.get_npc("floor1_city_merchant")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	view.player_input.handle_input(click, WorldSim.npc_center(npc))
+	return view.hud.get_merchant_panel()
+
+
+func _outfit_button(panel: MerchantPanel, label: String) -> Button:
+	if panel.outfit_box.get_child_count() < 2:
+		return null
+	var buttons := panel.outfit_box.get_child(1)
+	for node: Node in buttons.get_children():
+		var button := node as Button
+		if button != null and button.text == label:
+			return button
+	return null
+
+
+func _press_outfit(panel: MerchantPanel, label: String) -> bool:
+	var button := _outfit_button(panel, label)
+	if button == null or button.disabled:
+		return false
+	button.pressed.emit()
+	return panel.outfit_error.is_empty()
+
+
+func _assert_candidate_tee(view: MainView, outfit: String) -> void:
+	assert_eq(view.character_state.selected_outfit, outfit)
+	assert_eq(view.player_rendered_outfit, outfit)
+	assert_eq(view.player_sprite_source, "player_design_128")
+	var design := view.player_sprite as CANDIDATE
+	assert_not_null(design)
+	if design == null:
+		return
+	var path := "res://assets/characters/player_design/staged_locomotion/jgt2/tee.png"
+	if outfit == "wayfarer":
+		path = "res://" + ROOT + "/candidate/locomotion/tee.png"
+	assert_eq(design.pose_layers["tee"].texture, load(path))
