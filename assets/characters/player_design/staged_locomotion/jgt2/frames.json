@@ -1,0 +1,2860 @@
+{
+  "canvas": [
+    128,
+    128
+  ],
+  "ground_anchor": [
+    64,
+    120
+  ],
+  "world_scale": 0.625,
+  "sampling": "nearest",
+  "weapon_hand": "right",
+  "walk_step_source_px": 6.8,
+  "sheets": {
+    "shadow": "shadow.png",
+    "left_leg": "left_leg.png",
+    "right_leg": "right_leg.png",
+    "pants": "pants.png",
+    "left_arm": "left_arm.png",
+    "right_arm": "right_arm.png",
+    "tee": "tee.png",
+    "head": "head.png",
+    "sword": "sword.png",
+    "grip": "grip.png"
+  },
+  "directions": {
+    "south": {
+      "idle": [
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            45,
+            87
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                55,
+                120
+              ],
+              "ground": [
+                55,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                73,
+                120
+              ],
+              "ground": [
+                73,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            0,
+            0
+          ]
+        },
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            45,
+            88
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                55,
+                120
+              ],
+              "ground": [
+                55,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                73,
+                120
+              ],
+              "ground": [
+                73,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            1,
+            0
+          ]
+        },
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            45,
+            87
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                55,
+                120
+              ],
+              "ground": [
+                55,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                73,
+                120
+              ],
+              "ground": [
+                73,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            2,
+            0
+          ]
+        },
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            45,
+            89
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                55,
+                120
+              ],
+              "ground": [
+                55,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                73,
+                120
+              ],
+              "ground": [
+                73,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            3,
+            0
+          ]
+        },
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            45,
+            88
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                55,
+                120
+              ],
+              "ground": [
+                55,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                73,
+                120
+              ],
+              "ground": [
+                73,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            4,
+            0
+          ]
+        }
+      ],
+      "walk": [
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            45,
+            87
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                55,
+                125
+              ],
+              "ground": [
+                55,
+                125
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                73,
+                98
+              ],
+              "ground": [
+                73,
+                98
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            5,
+            0
+          ]
+        },
+        {
+          "hip": [
+            63,
+            88
+          ],
+          "grip": [
+            44,
+            85
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                55,
+                119
+              ],
+              "ground": [
+                55,
+                119
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                73,
+                99
+              ],
+              "ground": [
+                73,
+                104
+              ],
+              "planted": false
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            6,
+            0
+          ]
+        },
+        {
+          "hip": [
+            63,
+            87
+          ],
+          "grip": [
+            44,
+            82
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                55,
+                112
+              ],
+              "ground": [
+                55,
+                112
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                73,
+                106
+              ],
+              "ground": [
+                73,
+                114
+              ],
+              "planted": false
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            7,
+            0
+          ]
+        },
+        {
+          "hip": [
+            63,
+            87
+          ],
+          "grip": [
+            44,
+            83
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                55,
+                105
+              ],
+              "ground": [
+                55,
+                105
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                73,
+                118
+              ],
+              "ground": [
+                73,
+                122
+              ],
+              "planted": false
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            8,
+            0
+          ]
+        },
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            45,
+            87
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                55,
+                98
+              ],
+              "ground": [
+                55,
+                98
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                73,
+                125
+              ],
+              "ground": [
+                73,
+                125
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            9,
+            0
+          ]
+        },
+        {
+          "hip": [
+            65,
+            88
+          ],
+          "grip": [
+            46,
+            89
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                55,
+                99
+              ],
+              "ground": [
+                55,
+                104
+              ],
+              "planted": false
+            },
+            "left": {
+              "sole": [
+                73,
+                119
+              ],
+              "ground": [
+                73,
+                119
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            10,
+            0
+          ]
+        },
+        {
+          "hip": [
+            65,
+            87
+          ],
+          "grip": [
+            46,
+            90
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                55,
+                106
+              ],
+              "ground": [
+                55,
+                114
+              ],
+              "planted": false
+            },
+            "left": {
+              "sole": [
+                73,
+                112
+              ],
+              "ground": [
+                73,
+                112
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            11,
+            0
+          ]
+        },
+        {
+          "hip": [
+            65,
+            87
+          ],
+          "grip": [
+            46,
+            89
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                55,
+                118
+              ],
+              "ground": [
+                55,
+                122
+              ],
+              "planted": false
+            },
+            "left": {
+              "sole": [
+                73,
+                105
+              ],
+              "ground": [
+                73,
+                105
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            12,
+            0
+          ]
+        }
+      ]
+    },
+    "north": {
+      "idle": [
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            83,
+            87
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                73,
+                120
+              ],
+              "ground": [
+                73,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                55,
+                120
+              ],
+              "ground": [
+                55,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            0,
+            1
+          ]
+        },
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            83,
+            88
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                73,
+                120
+              ],
+              "ground": [
+                73,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                55,
+                120
+              ],
+              "ground": [
+                55,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            1,
+            1
+          ]
+        },
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            83,
+            87
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                73,
+                120
+              ],
+              "ground": [
+                73,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                55,
+                120
+              ],
+              "ground": [
+                55,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            2,
+            1
+          ]
+        },
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            83,
+            89
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                73,
+                120
+              ],
+              "ground": [
+                73,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                55,
+                120
+              ],
+              "ground": [
+                55,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            3,
+            1
+          ]
+        },
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            83,
+            88
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                73,
+                120
+              ],
+              "ground": [
+                73,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                55,
+                120
+              ],
+              "ground": [
+                55,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            4,
+            1
+          ]
+        }
+      ],
+      "walk": [
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            83,
+            87
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                73,
+                99
+              ],
+              "ground": [
+                73,
+                99
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                55,
+                126
+              ],
+              "ground": [
+                55,
+                126
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            5,
+            1
+          ]
+        },
+        {
+          "hip": [
+            63,
+            88
+          ],
+          "grip": [
+            82,
+            89
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                73,
+                105
+              ],
+              "ground": [
+                73,
+                105
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                55,
+                115
+              ],
+              "ground": [
+                55,
+                120
+              ],
+              "planted": false
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            6,
+            1
+          ]
+        },
+        {
+          "hip": [
+            63,
+            87
+          ],
+          "grip": [
+            82,
+            90
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                73,
+                112
+              ],
+              "ground": [
+                73,
+                112
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                55,
+                102
+              ],
+              "ground": [
+                55,
+                110
+              ],
+              "planted": false
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            7,
+            1
+          ]
+        },
+        {
+          "hip": [
+            63,
+            87
+          ],
+          "grip": [
+            82,
+            89
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                73,
+                119
+              ],
+              "ground": [
+                73,
+                119
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                55,
+                98
+              ],
+              "ground": [
+                55,
+                102
+              ],
+              "planted": false
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            8,
+            1
+          ]
+        },
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            83,
+            87
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                73,
+                126
+              ],
+              "ground": [
+                73,
+                126
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                55,
+                99
+              ],
+              "ground": [
+                55,
+                99
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            9,
+            1
+          ]
+        },
+        {
+          "hip": [
+            65,
+            88
+          ],
+          "grip": [
+            84,
+            85
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                73,
+                115
+              ],
+              "ground": [
+                73,
+                120
+              ],
+              "planted": false
+            },
+            "left": {
+              "sole": [
+                55,
+                105
+              ],
+              "ground": [
+                55,
+                105
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            10,
+            1
+          ]
+        },
+        {
+          "hip": [
+            65,
+            87
+          ],
+          "grip": [
+            84,
+            82
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                73,
+                102
+              ],
+              "ground": [
+                73,
+                110
+              ],
+              "planted": false
+            },
+            "left": {
+              "sole": [
+                55,
+                112
+              ],
+              "ground": [
+                55,
+                112
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            11,
+            1
+          ]
+        },
+        {
+          "hip": [
+            65,
+            87
+          ],
+          "grip": [
+            84,
+            83
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                73,
+                98
+              ],
+              "ground": [
+                73,
+                102
+              ],
+              "planted": false
+            },
+            "left": {
+              "sole": [
+                55,
+                119
+              ],
+              "ground": [
+                55,
+                119
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            12,
+            1
+          ]
+        }
+      ]
+    },
+    "east": {
+      "idle": [
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            79,
+            87
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                75,
+                120
+              ],
+              "ground": [
+                75,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                61,
+                120
+              ],
+              "ground": [
+                61,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            0,
+            2
+          ]
+        },
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            79,
+            88
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                75,
+                120
+              ],
+              "ground": [
+                75,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                61,
+                120
+              ],
+              "ground": [
+                61,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            1,
+            2
+          ]
+        },
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            79,
+            87
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                75,
+                120
+              ],
+              "ground": [
+                75,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                61,
+                120
+              ],
+              "ground": [
+                61,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            2,
+            2
+          ]
+        },
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            79,
+            89
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                75,
+                120
+              ],
+              "ground": [
+                75,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                61,
+                120
+              ],
+              "ground": [
+                61,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            3,
+            2
+          ]
+        },
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            79,
+            88
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                75,
+                120
+              ],
+              "ground": [
+                75,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                61,
+                120
+              ],
+              "ground": [
+                61,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            4,
+            2
+          ]
+        }
+      ],
+      "walk": [
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            79,
+            87
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                79,
+                120
+              ],
+              "ground": [
+                79,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                52,
+                117
+              ],
+              "ground": [
+                52,
+                117
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            5,
+            2
+          ]
+        },
+        {
+          "hip": [
+            63,
+            88
+          ],
+          "grip": [
+            76,
+            87
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                73,
+                120
+              ],
+              "ground": [
+                73,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                58,
+                112
+              ],
+              "ground": [
+                58,
+                117
+              ],
+              "planted": false
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            6,
+            2
+          ]
+        },
+        {
+          "hip": [
+            63,
+            87
+          ],
+          "grip": [
+            74,
+            86
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                66,
+                120
+              ],
+              "ground": [
+                66,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                68,
+                109
+              ],
+              "ground": [
+                68,
+                117
+              ],
+              "planted": false
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            7,
+            2
+          ]
+        },
+        {
+          "hip": [
+            63,
+            87
+          ],
+          "grip": [
+            75,
+            86
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                59,
+                120
+              ],
+              "ground": [
+                59,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                76,
+                113
+              ],
+              "ground": [
+                76,
+                117
+              ],
+              "planted": false
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            8,
+            2
+          ]
+        },
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            79,
+            87
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                52,
+                120
+              ],
+              "ground": [
+                52,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                79,
+                117
+              ],
+              "ground": [
+                79,
+                117
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            9,
+            2
+          ]
+        },
+        {
+          "hip": [
+            65,
+            88
+          ],
+          "grip": [
+            82,
+            87
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                58,
+                115
+              ],
+              "ground": [
+                58,
+                120
+              ],
+              "planted": false
+            },
+            "left": {
+              "sole": [
+                73,
+                117
+              ],
+              "ground": [
+                73,
+                117
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            10,
+            2
+          ]
+        },
+        {
+          "hip": [
+            65,
+            87
+          ],
+          "grip": [
+            84,
+            86
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                68,
+                112
+              ],
+              "ground": [
+                68,
+                120
+              ],
+              "planted": false
+            },
+            "left": {
+              "sole": [
+                66,
+                117
+              ],
+              "ground": [
+                66,
+                117
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            11,
+            2
+          ]
+        },
+        {
+          "hip": [
+            65,
+            87
+          ],
+          "grip": [
+            83,
+            86
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                76,
+                116
+              ],
+              "ground": [
+                76,
+                120
+              ],
+              "planted": false
+            },
+            "left": {
+              "sole": [
+                59,
+                117
+              ],
+              "ground": [
+                59,
+                117
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "left_leg",
+            "right_leg",
+            "pants",
+            "left_arm",
+            "tee",
+            "right_arm",
+            "head",
+            "sword",
+            "grip"
+          ],
+          "cell": [
+            12,
+            2
+          ]
+        }
+      ]
+    },
+    "west": {
+      "idle": [
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            49,
+            87
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                53,
+                120
+              ],
+              "ground": [
+                53,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                67,
+                120
+              ],
+              "ground": [
+                67,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            0,
+            3
+          ]
+        },
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            49,
+            88
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                53,
+                120
+              ],
+              "ground": [
+                53,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                67,
+                120
+              ],
+              "ground": [
+                67,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            1,
+            3
+          ]
+        },
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            49,
+            87
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                53,
+                120
+              ],
+              "ground": [
+                53,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                67,
+                120
+              ],
+              "ground": [
+                67,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            2,
+            3
+          ]
+        },
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            49,
+            89
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                53,
+                120
+              ],
+              "ground": [
+                53,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                67,
+                120
+              ],
+              "ground": [
+                67,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            3,
+            3
+          ]
+        },
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            49,
+            88
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                53,
+                120
+              ],
+              "ground": [
+                53,
+                120
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                67,
+                120
+              ],
+              "ground": [
+                67,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            4,
+            3
+          ]
+        }
+      ],
+      "walk": [
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            49,
+            87
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                49,
+                117
+              ],
+              "ground": [
+                49,
+                117
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                76,
+                120
+              ],
+              "ground": [
+                76,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            5,
+            3
+          ]
+        },
+        {
+          "hip": [
+            63,
+            88
+          ],
+          "grip": [
+            50,
+            87
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                55,
+                117
+              ],
+              "ground": [
+                55,
+                117
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                70,
+                115
+              ],
+              "ground": [
+                70,
+                120
+              ],
+              "planted": false
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            6,
+            3
+          ]
+        },
+        {
+          "hip": [
+            63,
+            87
+          ],
+          "grip": [
+            52,
+            86
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                62,
+                117
+              ],
+              "ground": [
+                62,
+                117
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                60,
+                112
+              ],
+              "ground": [
+                60,
+                120
+              ],
+              "planted": false
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            7,
+            3
+          ]
+        },
+        {
+          "hip": [
+            63,
+            87
+          ],
+          "grip": [
+            51,
+            86
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                69,
+                117
+              ],
+              "ground": [
+                69,
+                117
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                52,
+                116
+              ],
+              "ground": [
+                52,
+                120
+              ],
+              "planted": false
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            8,
+            3
+          ]
+        },
+        {
+          "hip": [
+            64,
+            88
+          ],
+          "grip": [
+            49,
+            87
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                76,
+                117
+              ],
+              "ground": [
+                76,
+                117
+              ],
+              "planted": true
+            },
+            "left": {
+              "sole": [
+                49,
+                120
+              ],
+              "ground": [
+                49,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            9,
+            3
+          ]
+        },
+        {
+          "hip": [
+            65,
+            88
+          ],
+          "grip": [
+            48,
+            87
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                70,
+                112
+              ],
+              "ground": [
+                70,
+                117
+              ],
+              "planted": false
+            },
+            "left": {
+              "sole": [
+                55,
+                120
+              ],
+              "ground": [
+                55,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            10,
+            3
+          ]
+        },
+        {
+          "hip": [
+            65,
+            87
+          ],
+          "grip": [
+            46,
+            86
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                60,
+                109
+              ],
+              "ground": [
+                60,
+                117
+              ],
+              "planted": false
+            },
+            "left": {
+              "sole": [
+                62,
+                120
+              ],
+              "ground": [
+                62,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            11,
+            3
+          ]
+        },
+        {
+          "hip": [
+            65,
+            87
+          ],
+          "grip": [
+            47,
+            86
+          ],
+          "feet": {
+            "right": {
+              "sole": [
+                52,
+                113
+              ],
+              "ground": [
+                52,
+                117
+              ],
+              "planted": false
+            },
+            "left": {
+              "sole": [
+                69,
+                120
+              ],
+              "ground": [
+                69,
+                120
+              ],
+              "planted": true
+            }
+          },
+          "shadow_origin": [
+            64,
+            120
+          ],
+          "order": [
+            "shadow",
+            "sword",
+            "right_leg",
+            "left_leg",
+            "pants",
+            "right_arm",
+            "grip",
+            "tee",
+            "left_arm",
+            "head"
+          ],
+          "cell": [
+            12,
+            3
+          ]
+        }
+      ]
+    }
+  }
+}

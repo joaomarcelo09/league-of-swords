@@ -2,6 +2,9 @@ extends GutTest
 ## JGT-73: AnimState picks animation + 4-way direction from entity state; CharacterAnimator
 ## uses it and adds a view-side hurt reaction.
 
+const CurrentPlayer = preload("res://src/view/player_design_sprite.gd")
+const Jgt2Preview = preload("res://src/view/debug/jgt2_preview.gd")
+const StagedArt = preload("res://src/view/debug/jgt2_art.gd")
 const LAYOUT_PATH := "res://data/sprites/layout.json"
 const P := Vector2(5, 5)
 
@@ -212,3 +215,84 @@ func test_animator_scream_without_the_anim_falls_back_to_idle() -> void:
 	assert_false(sprite.has_animation(AnimState.ANIM_SCREAM), "the shared layout has no scream")
 	anim.update(sprite, P, false, null, 0, 0.0, true)
 	assert_eq(sprite.current_anim, AnimState.ANIM_IDLE, "no scream row -> idle, not a frozen sprite")
+
+
+func test_staged_walk_stop_and_reverse_keep_production_facing() -> void:
+	var current: CurrentPlayer = autofree(CurrentPlayer.new())
+	assert_true(current.setup())
+	if current.body == null:
+		return
+	var staged: StagedArt = autofree(StagedArt.new())
+	assert_true(staged.setup())
+	if staged.metadata.is_empty():
+		return
+	var registry := DataRegistry.new()
+	registry.load_dir("res://data")
+	var world := WorldSim.new(null, registry)
+	var speed := float(registry.get_balance("player.move_speed_tiles_per_s"))
+	var entity := Entity.new(0, "player", P, speed, 1.0)
+	var step := speed * world.tick_length
+	assert_false(entity.dead)
+
+	current.sync_player(entity, world, [], 0.0)
+	assert_eq(current.current_anim, "idle")
+	assert_eq(current.current_dir, "down")
+	for tick in range(1, 10):
+		world.tick_count = tick
+		entity.walking_tick = tick
+		entity.walking_direction = Vector2.RIGHT
+		entity.walking_distance += step
+		current.sync_player(entity, world, [], world.tick_length)
+		assert_eq(current.current_anim, "walk")
+		assert_eq(current.current_dir, "right")
+		assert_eq(staged.walk_frame("east", entity.walking_distance * 32.0), (tick - 1) % 8)
+
+	world.tick_count = 10
+	current.sync_player(entity, world, [], world.tick_length)
+	assert_eq(current.current_anim, "idle")
+	assert_eq(current.current_dir, "right")
+
+	world.tick_count = 11
+	entity.walking_tick = 11
+	entity.walking_direction = Vector2.LEFT
+	entity.walking_distance += step
+	current.sync_player(entity, world, [], world.tick_length)
+	assert_eq(current.current_anim, "walk")
+	assert_eq(current.current_dir, "left")
+	var east_phase: int = staged.walk_frame("east", entity.walking_distance * 32.0)
+	var west_phase: int = staged.walk_frame("west", entity.walking_distance * 32.0)
+	assert_eq(west_phase, (east_phase + 4) % 8, "side reversal exchanges the support phase")
+	var pose: Dictionary = staged.draw_pose("west", "walk", west_phase)
+	assert_lt(pose["order"].find("grip"), pose["order"].find("left_arm"))
+	assert_true(staged.draw_pose("west", "death", 0).is_empty())
+	assert_true(staged.draw_pose("west", "walk", 8).is_empty())
+
+
+class CaptureProbe extends Jgt2Preview:
+	var error_message := ""
+
+	func _fail(message: String) -> void:
+		error_message = message
+
+
+func test_jgt2_capture_uses_live_player_and_rejects_unexpected_action() -> void:
+	var preview := autofree(CaptureProbe.new()) as CaptureProbe
+	preview.registry.load_dir("res://data")
+	preview.replay = Jgt2Preview.Replay.new(preview.registry)
+	preview.world = WorldSim.new(null, preview.registry)
+	preview.center = P
+	preview.marker = Node2D.new()
+	preview.add_child(preview.marker)
+	preview.current = CurrentPlayer.new()
+	preview.marker.add_child(preview.current)
+	var ready := preview.current.setup()
+	assert_true(ready)
+	if not ready:
+		return
+	preview._begin_route("east-west")
+	assert_false(preview.entity.dead)
+	assert_eq(preview.entity.pos, P)
+	assert_eq(preview._apply_tick("east-west", 0, 119).get("action"), "idle")
+	preview.entity.dead = true
+	assert_true(preview._apply_tick("east-west", 37, 119).is_empty())
+	assert_string_contains(preview.error_message, "expected east/walk but got east/death")
