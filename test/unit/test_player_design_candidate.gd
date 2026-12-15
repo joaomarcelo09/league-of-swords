@@ -697,3 +697,125 @@ func _assert_surveyor_pose(design: Candidate, base: Candidate, sheets: Dictionar
 	var original_art := _composite(base, false)
 	assert_true(_same_clothing_coverage(art, original_art), label + " composite alpha")
 	assert_false(_same_visible_ink(art, original_art), label + " composite ink")
+
+
+func test_armor_and_outfit_matrix_uses_all_pose_cells_in_authored_order() -> void:
+	var appearances := CharacterAppearance.load_json(CharacterAppearance.DEFAULT_APPEARANCES_PATH)
+	var cache := {}
+	var checked := {}
+	var combinations := 0
+	for outfit: String in ["default", "wayfarer", "workshop", "surveyor"]:
+		var design := Candidate.new()
+		design.armor_atlases = cache
+		autofree(design)
+		var loaded := design.setup_candidate(appearances["player_" + outfit]["candidate_128"])
+		assert_true(loaded, outfit)
+		if not loaded:
+			return
+		for id: String in ["leather_vest", "trail_vest", "reinforced_vest", "iron_plate"]:
+			design.select_armor(id, outfit)
+			var armor := design.armor_sprite
+			assert_not_null(armor, id)
+			if armor == null:
+				return
+			assert_not_null(armor.texture, id)
+			if armor.texture == null:
+				return
+			assert_eq(armor.texture, cache[id], id)
+			assert_eq(armor.position, Vector2(-64, -120))
+			assert_true(armor.region_filter_clip_enabled)
+			assert_eq(design.outfit_detail_sprite.visible, outfit != "default")
+			_assert_armor_source(id, armor.texture, checked)
+			if design.outfit_detail_sprite.visible:
+				_assert_armor_source(outfit, design.outfit_detail_sprite.texture, checked)
+			var poses := 0
+			for group: String in Candidate.GROUPS:
+				poses += _assert_armor_pose_group(design, group, outfit + " " + id)
+			assert_eq(poses, 100)
+			combinations += 1
+		design._draw_pose("death", "right", 0)
+		design.select_armor("", outfit)
+		assert_false(design.armor_sprite.visible)
+		assert_false(design.outfit_detail_sprite.visible)
+		assert_eq(design.pose_action, "death")
+	assert_eq(combinations, 16)
+	assert_eq(checked.size(), 7)
+
+
+func _assert_armor_source(id: String, texture: Texture2D, checked: Dictionary) -> void:
+	if checked.has(id):
+		return
+	var source := _raw_png(Candidate.ARMOR_ROOT + id + ".png")
+	if source == null:
+		return
+	var imported := texture.get_image()
+	imported.convert(Image.FORMAT_RGBA8)
+	for row in range(4):
+		for column in range(25):
+			var region := Rect2i(column * 128, row * 128, 128, 128)
+			assert_true(_same_visible_ink(source.get_region(region), imported.get_region(region)),
+				"%s cell (%d, %d)" % [id, column, row])
+	checked[id] = true
+
+
+func _assert_armor_pose_group(design: Candidate, group: String, label: String) -> int:
+	var count := 0
+	var tee: Sprite2D = design.pose_layers["tee"]
+	var armor := design.armor_sprite
+	var detail := design.outfit_detail_sprite
+	var offset := Vector2(Candidate.ARMOR_COLUMNS[group] * 128, 0)
+	for action: String in Candidate.GROUPS[group]:
+		for direction: String in Candidate.DIRECTIONS:
+			var poses: Array = design.data[action][Candidate.DIRECTIONS[direction]]["frames"]
+			for frame in range(poses.size()):
+				design._draw_pose(action, direction, frame)
+				var context := "%s %s %s %d" % [label, action, direction, frame]
+				var order: Array[String] = []
+				for sprite: Sprite2D in design.get_children():
+					if sprite.visible and sprite != armor and sprite != detail:
+						order.append(str(sprite.name))
+				assert_eq(order, poses[frame]["order"], context)
+				assert_eq(armor.region_rect.position, tee.region_rect.position + offset, context)
+				assert_eq(armor.get_index(), tee.get_index() + 1, context)
+				if detail.visible:
+					assert_eq(detail.get_index(), armor.get_index() + 1, context)
+					assert_eq(detail.region_rect, armor.region_rect, context)
+				count += 1
+	return count
+
+
+func test_invalid_armor_art_clears_active_overlay_and_caches_failure() -> void:
+	var design := Candidate.new()
+	autofree(design)
+	assert_true(design.setup_candidate())
+	design._draw_pose("attack", "left", 4)
+	var unarmored := _composite(design, true)
+	design.select_armor("leather_vest", "default")
+	assert_not_null(design.armor_sprite)
+	if design.armor_sprite == null:
+		return
+	assert_true(design.armor_sprite.visible)
+	assert_false(_same_visible_ink(unarmored, _composite(design, true)))
+	var path := Candidate.ARMOR_ROOT + "iron_plate.png"
+	design.textures[path] = ImageTexture.create_from_image(Image.create(128, 128, false, Image.FORMAT_RGBA8))
+	design.select_armor("iron_plate", "default")
+	assert_null(design.armor_atlases["iron_plate"])
+	assert_false(design.armor_sprite.visible)
+	assert_true(_same_visible_ink(unarmored, _composite(design, true)))
+	design.textures.erase(path)
+	design.select_armor("trail_vest", "default")
+	assert_true(design.armor_sprite.visible)
+	design.select_armor("iron_plate", "default")
+	assert_false(design.armor_sprite.visible)
+	var incomplete := Image.create(25 * 128, 4 * 128, false, Image.FORMAT_RGBA8)
+	incomplete.set_pixel(64, 64, Color.WHITE)
+	design.textures[Candidate.ARMOR_ROOT + "reinforced_vest.png"] = ImageTexture.create_from_image(incomplete)
+	design.select_armor("reinforced_vest", "default")
+	assert_null(design.armor_atlases["reinforced_vest"])
+	assert_false(design.armor_sprite.visible)
+	design.armor_atlases["wayfarer"] = null
+	design.select_armor("leather_vest", "wayfarer")
+	assert_false(design.armor_sprite.visible)
+	assert_false(design.outfit_detail_sprite.visible)
+	assert_eq(design.pose_action, "attack")
+	assert_eq(design.current_frame, 4)
