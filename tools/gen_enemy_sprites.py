@@ -66,15 +66,6 @@ def stroke_poly(canvas: PixelCanvas, points: list, color: tuple, thickness: int 
         canvas.draw_line(int(x1), int(y1), int(x2), int(y2), *color, thickness=thickness)
 
 
-def stride_cycle(frame: int) -> float:
-    """One full walk cycle over the layout's 9 walk frames (0..1..0..-1..0)."""
-    return math.sin(frame * math.pi / 4.0)
-
-
-def side_of(direction: str) -> int:
-    return -1 if direction == "left" else 1
-
-
 # --- ash stalker ----------------------------------------------------------------------
 
 ASH_OUTLINE = (35, 29, 42, 255)
@@ -97,9 +88,10 @@ ASH_HURT = ((-4, 2), (-10, 0), (-13, 5), (-8, 8), (-4, 4), (-1, 2))
 ASH_DEATH = ((-6, 5), (-8, 13), (2, 25), (12, 39), (23, 51), (26, 52))
 
 
-class AshStalkerCanvas(PixelCanvas):
-    def __init__(self, width: int, height: int, frame_w: int, frame_h: int) -> None:
+class BoundedPoseCanvas(PixelCanvas):
+    def __init__(self, width: int, height: int, frame_w: int, frame_h: int, drawer) -> None:
         super().__init__(width, height)
+        self.drawer = drawer
         self.frame_w = frame_w
         self.frame_h = frame_h
         self.frame_x = 0
@@ -109,8 +101,8 @@ class AshStalkerCanvas(PixelCanvas):
     def draw_pose(self, x: int, y: int, anim: str, direction: str, frame: int) -> None:
         self.frame_x = x
         self.frame_y = y
-        self.pose = f"ash_stalker {anim} {direction} frame {frame}"
-        draw_ash_stalker_frame(self, x, y, anim, direction, frame)
+        self.pose = f"{self.drawer.__name__} {anim} {direction} frame {frame}"
+        self.drawer(self, x, y, anim, direction, frame)
 
     def _check_pixel(self, x: int, y: int) -> None:
         local_x, local_y = x - self.frame_x, y - self.frame_y
@@ -409,190 +401,127 @@ def _draw_bog_slime_puddle(canvas: PixelCanvas, cx: int, ground: int, face_x: in
 
 # --- cinder bat -----------------------------------------------------------------------
 
-BAT_OUTLINE = (44, 18, 14, 255)
-BAT_DARK = (116, 42, 26, 255)
-BAT_MID = (186, 74, 36, 255)
-BAT_LIGHT = (232, 124, 48, 255)
-BAT_EMBER = (255, 190, 86, 255)
-BAT_MEMBRANE = (150, 50, 30, 255)
-BAT_MEMBRANE_DARK = (100, 32, 22, 255)
-BAT_EYE = (255, 226, 120, 255)
-BAT_EYE_DARK = (46, 18, 10, 255)
-BAT_FANG = (252, 244, 226, 255)
+BAT_OUTLINE = (38, 21, 29, 255)
+BAT_DARK = (95, 37, 42, 255)
+BAT_FUR = (170, 61, 40, 255)
+BAT_RUFF = (233, 119, 62, 255)
+BAT_COAL = (116, 45, 54, 255)
+BAT_MEMBRANE = (173, 65, 61, 255)
+BAT_RIB = (230, 108, 68, 255)
+BAT_GLOW = (255, 201, 109, 255)
+BAT_FANG = (251, 223, 176, 255)
+BAT_SHADOW = (29, 19, 30, 110)
+
+BAT_FACING = {"up": (0, -1), "left": (-1, 0), "down": (0, 1), "right": (1, 0)}
+BAT_POSES = {
+    "idle": ((0, 72, 43, -10, 15), (0, 76, 26, -37, 12)),
+    "walk": (
+        (0, 73, 45, -8, 16), (0, 70, 39, -17, 13), (0, 67, 29, -27, 9),
+        (0, 69, 35, -20, 11), (0, 74, 47, -4, 16), (0, 78, 40, 10, 18),
+        (0, 79, 27, 20, 12), (0, 77, 25, 8, 10), (0, 75, 35, -4, 14),
+    ),
+    "slash": (
+        (-4, 70, 34, -20, 14), (-7, 67, 27, -29, 13), (7, 75, 39, -15, 12),
+        (12, 79, 46, 0, 14), (5, 78, 36, 9, 16), (1, 74, 32, -10, 13),
+    ),
+    "hurt": (
+        (-2, 72, 42, -3, 17), (-6, 77, 34, 4, 16), (-8, 82, 21, -6, 12),
+        (-5, 87, 25, 3, 13), (-2, 82, 29, -14, 12), (0, 77, 37, -12, 14),
+    ),
+    "death": (
+        (-2, 76, 39, -10, 14), (-4, 85, 32, 3, 17), (-3, 95, 24, 10, 12),
+        (0, 105, 31, 4, 9), (0, 112, 37, 1, 6), (0, 115, 34, -1, 5),
+    ),
+}
+
+
+def _bat_patch(canvas, x, y, side, points, color):
+    canvas.fill_poly([(x + side * dx, y + dy) for dx, dy in points], *color)
+
+
+def _draw_bat_wing(canvas, x, y, side, reach, lift, fan, far):
+    hand = (reach * 3 // 5, lift * 3 // 4 - fan // 2)
+    tip = (reach, lift)
+    outer = (reach - fan // 2, lift + fan)
+    inner = (reach * 5 // 8, lift // 3 + fan)
+    root = (2, fan // 3)
+    points = (
+        (2, -5), (reach // 4, -8), hand, tip,
+        (reach - fan // 2 - 2, lift + fan // 2), outer,
+        (reach * 3 // 4 - 3, lift // 2 + fan // 2), inner,
+        (reach // 3, fan // 2), root,
+    )
+    membrane = BAT_COAL if far else BAT_MEMBRANE
+    rib = BAT_FUR if far else BAT_RIB
+    _bat_patch(canvas, x, y, side, points, membrane)
+    stroke_poly(canvas, [(x + side * dx, y + dy) for dx, dy in points], BAT_OUTLINE)
+    _bat_patch(canvas, x, y, side, (root, hand, inner, (reach // 3, fan // 2)), BAT_DARK)
+    _bat_patch(canvas, x, y, side, ((5, -3), hand, (tip[0] - 3, tip[1]), (hand[0], hand[1] + 3)), rib)
+    _bat_patch(canvas, x, y, side, (hand, (hand[0] + 3, hand[1] + 2), (outer[0] - 2, outer[1] - 3)), rib)
+
+
+def _draw_bat_body(canvas, x, y, facing, striking):
+    dx, dy = facing
+    side = dx if dx else 1
+    for foot in (-1, 1):
+        paw_x = x + 4 * foot + dx * (7 if striking else 2)
+        paw_y = y + 10 + dy * (5 if striking else 1)
+        canvas.draw_line(x + 3 * foot, y + 4, paw_x, paw_y, *BAT_OUTLINE, thickness=3)
+        canvas.set_pixel(paw_x, paw_y, *BAT_FANG)
+    canvas.fill_ellipse(x, y, 9, 10, *BAT_OUTLINE)
+    canvas.fill_ellipse(x, y, 7, 8, *BAT_FUR)
+    ruff = BAT_DARK if dy < 0 else BAT_RUFF
+    _bat_patch(canvas, x, y, side, ((-7, -3), (5, -5), (7, 1), (4, 6), (2, 3), (-1, 7), (-5, 3)), ruff)
+    _draw_bat_head(canvas, x + 6 * dx, y - 10 + 3 * dy, facing, striking)
+
+
+def _draw_bat_head(canvas, x, y, facing, striking):
+    dx, dy = facing
+    for side in (-1, 1):
+        height = 12 + 2 * side * dx
+        _bat_patch(canvas, x, y, side, ((2, -3), (6, -height), (9, -height + 1), (10, -3), (8, 2)), BAT_OUTLINE)
+        _bat_patch(canvas, x, y, side, ((4, -4), (7, 2 - height), (8, -4), (7, -2)), BAT_RUFF)
+    canvas.fill_ellipse(x, y, 9, 7, *BAT_OUTLINE)
+    canvas.fill_ellipse(x, y - 1, 7, 5, *BAT_FUR)
+    if dy < 0:
+        _bat_patch(canvas, x, y, 1, ((-6, -3), (-2, -5), (4, -4), (6, -2), (1, 2)), BAT_RUFF)
+        return
+    canvas.fill_ellipse(x + 5 * dx, y + 2, 4, 3, *BAT_DARK)
+    eyes = (dx * 5,) if dx else (-4, 4)
+    for eye in eyes:
+        canvas.fill_rect(x + eye - 1, y - 2, 3, 2, *BAT_GLOW)
+        canvas.set_pixel(x + eye, y + 3 + int(striking), *BAT_FANG)
+    canvas.set_pixel(x + 6 * dx, y + 1, *BAT_OUTLINE)
+
+
+def _draw_bat_fallen(canvas, x, y, facing, frame):
+    dx, dy = facing
+    canvas.fill_ellipse(x, y - 1, 11, 6 + (5 - frame), *BAT_OUTLINE)
+    canvas.fill_ellipse(x - 2 * dx, y - 2, 8, 4 + (5 - frame), *BAT_FUR)
+    head_x = x + 9 * dx
+    head_y = y - 2 + 2 * dy
+    canvas.fill_ellipse(head_x, head_y, 7, 4, *BAT_OUTLINE)
+    canvas.fill_ellipse(head_x, head_y - 1, 5, 2, *BAT_DARK)
+    if dy >= 0:
+        canvas.draw_line(head_x + 2 * dx - 1, head_y, head_x + 2 * dx + 1, head_y, *BAT_RUFF)
 
 
 def draw_cinder_bat_frame(canvas: PixelCanvas, fx: int, fy: int, anim: str, direction: str, frame: int) -> None:
-    cx = fx + 32
-    ground = fy + 59
-    side = side_of(direction)
-
-    if anim == "hurt" and frame >= 4:
-        _draw_cinder_bat_grounded(canvas, cx, ground, frame)
-        return
-
-    body_cy = fy + 33
-    spread = 20
-    wing_dy = 0
-    body_shift_y = 0
-    sweep = False
-    if anim == "walk":
-        flap = stride_cycle(frame)
-        wing_dy = int(round(-flap * 7))
-        body_shift_y = int(round(-flap * 2))
-    elif anim == "slash":
-        if frame <= 1:
-            wing_dy = -8
-            body_shift_y = -4
-        elif frame <= 3:
-            spread = 15
-            sweep = True
-            body_shift_y = 5
-        else:
-            wing_dy = 4
-    elif anim == "hurt":
-        spread = 11 - frame
-        wing_dy = 4
-        body_shift_y = frame * 3
-
-    body_cy += body_shift_y
-
-    if direction in ("left", "right"):
-        _draw_bat_wing(canvas, cx, body_cy, side, spread - 2, wing_dy + 2, sweep, far=True)
-        _draw_bat_body(canvas, cx, body_cy, direction, anim, frame)
-        _draw_bat_wing(canvas, cx, body_cy, -side, spread, wing_dy, sweep, far=False)
+    cx, ground = fx + 64, fy + 120
+    travel, height, reach, lift, fan = BAT_POSES[anim][frame]
+    facing = BAT_FACING[direction]
+    dx, dy = facing
+    x, y = cx + dx * travel, fy + height + dy * travel // 2
+    canvas.fill_ellipse(cx, ground, 20, 5, *BAT_SHADOW)
+    for side in (-1, 1):
+        far = side == dx
+        wing_reach = reach - 10 if far else reach
+        wing_lift = lift - 6 if far else lift
+        _draw_bat_wing(canvas, x + side * 3, y - 2, side, wing_reach, wing_lift, fan, far)
+    if anim == "death" and frame >= 4:
+        _draw_bat_fallen(canvas, x, y, facing, frame)
     else:
-        _draw_bat_wing(canvas, cx, body_cy, -1, spread, wing_dy, sweep, far=False)
-        _draw_bat_wing(canvas, cx, body_cy, 1, spread, wing_dy, sweep, far=False)
-        _draw_bat_body(canvas, cx, body_cy, direction, anim, frame)
-
-    _draw_bat_attack_claws(canvas, cx, body_cy, direction, anim, frame)
-    _draw_bat_embers(canvas, cx, body_cy, frame, 3 if anim != "hurt" else 5)
-
-
-def _draw_bat_wing(canvas: PixelCanvas, cx: int, cy: int, s: int, spread: int, tip_dy: int, sweep: bool, far: bool) -> None:
-    membrane = BAT_MEMBRANE_DARK if far else BAT_MEMBRANE
-    bone = BAT_MID if far else BAT_LIGHT
-    if sweep:
-        tip = (cx + s * (spread + 1), cy - 2)
-        tip2 = (cx + s * (spread - 5), cy + 6)
-    else:
-        tip = (cx + s * spread, cy - 8 + tip_dy)
-        tip2 = (cx + s * (spread - 3), cy + 2 + tip_dy // 2)
-    points = [
-        (cx + s * 4, cy - 4),
-        (cx + s * 7, cy - 7),
-        tip,
-        tip2,
-        (cx + s * 3, cy + 3),
-    ]
-    canvas.fill_poly(points, *membrane)
-    stroke_poly(canvas, points, BAT_OUTLINE)
-    canvas.draw_line(cx + s * 6, cy - 5, tip[0], tip[1], *bone)
-    canvas.draw_line(cx + s * 6, cy - 5, tip2[0], tip2[1], *bone)
-
-
-def _draw_bat_body(canvas: PixelCanvas, cx: int, cy: int, direction: str, anim: str, frame: int) -> None:
-    side = side_of(direction)
-    # Feet.
-    canvas.draw_line(cx - 2, cy + 6, cx - 3, cy + 9, *BAT_OUTLINE)
-    canvas.draw_line(cx + 2, cy + 6, cx + 3, cy + 9, *BAT_OUTLINE)
-
-    canvas.fill_ellipse(cx, cy, 5, 6, *BAT_OUTLINE)
-    canvas.fill_ellipse(cx, cy, 4, 5, *BAT_MID)
-    canvas.fill_ellipse(cx, cy + 1, 3, 3, *BAT_LIGHT)
-    if direction == "up":
-        canvas.draw_line(cx, cy - 3, cx, cy + 3, *BAT_DARK, thickness=2)
-
-    # Head with pointed ears.
-    head_cy = cy - 7
-    for s in (-1, 1):
-        ear = [(cx + s * 2, head_cy - 2), (cx + s * 4, head_cy - 10), (cx + s * 5, head_cy - 1)]
-        canvas.fill_poly(ear, *BAT_MID)
-        stroke_poly(canvas, ear, BAT_OUTLINE)
-    canvas.fill_ellipse(cx, head_cy, 4, 4, *BAT_OUTLINE)
-    canvas.fill_ellipse(cx, head_cy, 3, 3, *BAT_MID)
-    canvas.fill_ellipse(cx, head_cy + 1, 2, 2, *BAT_LIGHT)
-
-    if direction == "up":
-        canvas.draw_line(cx, head_cy - 2, cx, head_cy + 2, *BAT_DARK)
-        canvas.set_pixel(cx, cy + 4, *BAT_DARK)
-        return
-
-    eye_xs = [-2, 1] if direction == "down" else [side * 2]
-    for eye_x in eye_xs:
-        canvas.fill_rect(cx + eye_x, head_cy - 1, 1, 2, *BAT_EYE)
-        canvas.set_pixel(cx + eye_x, head_cy, *BAT_EYE_DARK)
-    if direction == "down":
-        canvas.set_pixel(cx - 2, head_cy + 3, *BAT_FANG)
-        canvas.set_pixel(cx + 1, head_cy + 3, *BAT_FANG)
-    else:
-        canvas.set_pixel(cx + side * 3, head_cy + 2, *BAT_FANG)
-    if anim == "slash" and frame <= 3:
-        canvas.set_pixel(cx - 3, head_cy + 4, *BAT_EMBER)
-        canvas.set_pixel(cx + 3, head_cy + 4, *BAT_EMBER)
-
-
-def _draw_bat_attack_claws(canvas: PixelCanvas, cx: int, cy: int, direction: str, anim: str, frame: int) -> None:
-    if anim != "slash" or not (2 <= frame <= 3):
-        return
-    side = side_of(direction)
-    if direction == "down":
-        for i in (-2, 0, 2):
-            canvas.draw_line(cx + i, cy + 7, cx + i, cy + 9, *BAT_FANG)
-    elif direction == "up":
-        for i in (-2, 0, 2):
-            canvas.draw_line(cx + i, cy - 15, cx + i, cy - 17, *BAT_FANG)
-    else:
-        for i in (-2, 0, 2):
-            canvas.draw_line(cx + side * 7, cy - 2 + i, cx + side * 9, cy - 2 + i, *BAT_FANG)
-    # Swoosh streaks behind the dive.
-    trail = BAT_EMBER[0], BAT_EMBER[1], BAT_EMBER[2], 170
-    if direction == "down":
-        canvas.draw_line(cx - 8, cy - 14, cx - 11, cy - 18, *trail)
-        canvas.draw_line(cx + 7, cy - 13, cx + 10, cy - 17, *trail)
-    elif direction == "up":
-        canvas.draw_line(cx - 8, cy + 8, cx - 10, cy + 12, *trail)
-        canvas.draw_line(cx + 7, cy + 8, cx + 9, cy + 12, *trail)
-    else:
-        canvas.draw_line(cx - side * 12, cy - 5, cx - side * 17, cy - 7, *trail)
-        canvas.draw_line(cx - side * 12, cy + 3, cx - side * 16, cy + 5, *trail)
-
-
-def _draw_bat_embers(canvas: PixelCanvas, cx: int, cy: int, frame: int, count: int) -> None:
-    drift = frame % 3
-    for i in range(count):
-        ox = (i * 5) % 7 - 3 + drift - 1
-        oy = 10 + i * 3
-        color = BAT_EMBER if i == 0 else BAT_LIGHT
-        alpha = 220 - i * 45
-        canvas.set_pixel(cx + ox, cy + oy, color[0], color[1], color[2], alpha)
-
-
-def _draw_cinder_bat_grounded(canvas: PixelCanvas, cx: int, ground: int, frame: int) -> None:
-    if frame == 4:
-        # Wings folding as the body hits the floor.
-        body_y = ground - 7
-        _draw_bat_wing(canvas, cx, body_y, -1, 11, 3, False, far=False)
-        _draw_bat_wing(canvas, cx, body_y, 1, 11, 3, False, far=False)
-        canvas.fill_ellipse(cx, body_y, 6, 4, *BAT_OUTLINE)
-        canvas.fill_ellipse(cx, body_y, 5, 3, *BAT_MID)
-        canvas.fill_ellipse(cx - 3, body_y - 3, 4, 3, *BAT_OUTLINE)
-        canvas.fill_ellipse(cx - 3, body_y - 3, 3, 2, *BAT_MID)
-        canvas.set_pixel(cx - 4, body_y - 3, *BAT_EYE)
-        _draw_bat_embers(canvas, cx, body_y, frame, 3)
-        return
-
-    # Crumpled on the dungeon floor, used as the held death frame.
-    canvas.fill_ellipse(cx, ground - 3, 11, 4, *BAT_OUTLINE)
-    canvas.fill_ellipse(cx, ground - 3, 10, 3, *BAT_MEMBRANE_DARK)
-    canvas.fill_ellipse(cx, ground - 4, 4, 3, *BAT_MID)
-    canvas.draw_line(cx - 9, ground - 4, cx - 16, ground - 2, *BAT_OUTLINE)
-    canvas.draw_line(cx + 9, ground - 4, cx + 16, ground - 2, *BAT_OUTLINE)
-    canvas.fill_ellipse(cx - 8, ground - 5, 4, 3, *BAT_OUTLINE)
-    canvas.fill_ellipse(cx - 8, ground - 5, 3, 2, *BAT_MID)
-    canvas.set_pixel(cx - 9, ground - 5, *BAT_EYE_DARK)
-    for ox, oy in ((-16, -7), (14, -10), (2, -11), (-4, -15)):
-        canvas.set_pixel(cx + ox, ground + oy, *BAT_EMBER)
+        _draw_bat_body(canvas, x, y, facing, anim == "slash" and frame in (2, 3))
 
 
 # --- sheet generation -----------------------------------------------------------------
@@ -615,12 +544,13 @@ def generate_sheet(layout: dict, drawer) -> PixelCanvas:
     frame_h = int(layout.get("frame_height", 64))
     animations = layout.get("animations", {})
     sheet_rows = SHEET_ROWS
-    if drawer in (draw_ash_stalker_frame, draw_bog_slime_frame):
+    bounded = drawer in (draw_ash_stalker_frame, draw_cinder_bat_frame)
+    if bounded or drawer == draw_bog_slime_frame:
         sheet_rows = 1 + max(row for info in animations.values() for row in info["rows"].values())
     sheet_cols = SHEET_COLS
-    if drawer == draw_ash_stalker_frame:
+    if bounded:
         sheet_cols = max(info["frame_count"] for info in animations.values())
-        canvas = AshStalkerCanvas(sheet_cols * frame_w, sheet_rows * frame_h, frame_w, frame_h)
+        canvas = BoundedPoseCanvas(sheet_cols * frame_w, sheet_rows * frame_h, frame_w, frame_h, drawer)
     else:
         canvas = PixelCanvas(sheet_cols * frame_w, sheet_rows * frame_h)
 
@@ -636,7 +566,7 @@ def generate_sheet(layout: dict, drawer) -> PixelCanvas:
             fy = row_idx * frame_h
             for frame in range(frame_count):
                 fx = frame * frame_w
-                if isinstance(canvas, AshStalkerCanvas):
+                if isinstance(canvas, BoundedPoseCanvas):
                     canvas.draw_pose(fx, fy, anim_name, direction, frame)
                 else:
                     drawer(canvas, fx, fy, anim_name, direction, frame)
@@ -655,16 +585,11 @@ def main() -> None:
 
     script_dir = os.path.dirname(os.path.abspath(__file__))
     root_dir = os.path.dirname(script_dir)
-    with open(os.path.join(root_dir, "data", "sprites", "layout.json"), "r", encoding="utf-8") as f:
-        layout = json.load(f)
-
     for enemy_id, drawer in DRAWERS.items():
         if only and enemy_id not in only:
             continue
-        enemy_layout = layout
-        if enemy_id in ("ash_stalker", "bog_slime"):
-            with open(os.path.join(root_dir, "data", "sprites", f"layout_{enemy_id}.json"), "r", encoding="utf-8") as f:
-                enemy_layout = json.load(f)
+        with open(os.path.join(root_dir, "data", "sprites", f"layout_{enemy_id}.json"), "r", encoding="utf-8") as f:
+            enemy_layout = json.load(f)
         canvas = generate_sheet(enemy_layout, drawer)
         out_path = os.path.join(root_dir, "assets", "characters", enemy_id, "body.png")
         write_png(out_path, canvas.width, canvas.height, canvas.data)

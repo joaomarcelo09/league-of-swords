@@ -274,3 +274,91 @@ func test_ash_stalker_sheet_has_complete_directional_poses() -> void:
 			if not active_cells.has(origin):
 				var padding := sheet.get_region(Rect2i(origin, frame_size))
 				assert_false(_has_art(padding), "Unused cell (%d, %d) must be transparent" % [x, y])
+
+
+func test_cinder_bat_sheet_has_complete_directional_poses() -> void:
+	var layout := CharacterAppearance.load_json(EntityView.layout_path_for("cinder_bat"))
+	var sheet := CharacterAppearance.load_image(SHEET_DIR + "cinder_bat/body.png")
+	assert_not_null(sheet)
+	if sheet == null:
+		return
+	var frame_size := CharacterAppearance.frame_size(layout)
+	var grid := CharacterAppearance.stacked_grid(layout)
+	assert_eq(frame_size, Vector2i(128, 128))
+	assert_eq(sheet.get_size(), Vector2i(1152, 2560))
+	assert_eq(sheet.get_size(), frame_size * grid)
+	var active_cells: Dictionary = {}
+	var animations: Dictionary = layout["animations"]
+	for anim: String in animations:
+		var info: Dictionary = animations[anim]
+		assert_false(info.has("fallback"), anim)
+		assert_false(info.has("source_anim"), anim)
+		var first_poses: Array[PackedByteArray] = []
+		for direction: String in ["up", "left", "down", "right"]:
+			assert_true(info["rows"].has(direction), anim)
+			var previous := PackedByteArray()
+			for index: int in range(int(info["frame_count"])):
+				var rect := Rect2i(LayeredSprite.region_for(layout, anim, direction, index))
+				var label := "%s %s %d" % [anim, direction, index]
+				assert_true(Rect2i(Vector2i.ZERO, sheet.get_size()).encloses(rect), label)
+				assert_false(active_cells.has(rect.position), label)
+				active_cells[rect.position] = true
+				var pose := sheet.get_region(rect)
+				var pixels := pose.get_data()
+				assert_true(Rect2i(2, 2, 124, 124).encloses(pose.get_used_rect()), label)
+				var opaque := 0
+				for i: int in range(3, pixels.size(), 4):
+					opaque += int(pixels[i] == 255)
+				assert_gt(opaque, 100, "Opaque artwork for " + label)
+				assert_ne(pixels, previous, label)
+				previous = pixels
+				if index == 0:
+					assert_false(first_poses.has(pixels), label)
+					first_poses.append(pixels)
+				if anim == "death" and index == 5:
+					assert_eq(pose.get_pixel(64, 120).a, 1.0, label)
+	assert_eq(active_cells.size(), 116)
+	for row: int in range(grid.y):
+		for col: int in range(grid.x):
+			var origin := Vector2i(col, row) * frame_size
+			if not active_cells.has(origin):
+				assert_eq(sheet.get_region(Rect2i(origin, frame_size)).get_used_rect(), Rect2i(), str(origin))
+
+
+func _cinder_bat_wing_rib_top(pose: Image) -> int:
+	for y: int in range(pose.get_height()):
+		for x: int in range(pose.get_width()):
+			if x >= 48 and x <= 80:
+				continue
+			var pixel := pose.get_pixel(x, y)
+			if pixel.a > 0.0 and pixel.r8 == 230 and pixel.g8 == 108 and pixel.b8 == 68:
+				return y
+	return -1
+
+
+func test_cinder_bat_hover_and_flight_have_distinct_wing_spans() -> void:
+	var layout := CharacterAppearance.load_json(EntityView.layout_path_for("cinder_bat"))
+	var sheet := CharacterAppearance.load_image(SHEET_DIR + "cinder_bat/body.png")
+	assert_not_null(sheet)
+	if sheet == null:
+		return
+	for direction: String in ["up", "left", "down", "right"]:
+		for anim: String in ["idle", "walk"]:
+			var open := Rect2i(LayeredSprite.region_for(layout, anim, direction, 0))
+			var folded_index := 1 if anim == "idle" else 2
+			var folded := Rect2i(LayeredSprite.region_for(layout, anim, direction, folded_index))
+			open.size.y = 110
+			folded.size.y = 110
+			var open_pose := sheet.get_region(open)
+			var folded_pose := sheet.get_region(folded)
+			var wide := open_pose.get_used_rect()
+			var narrow := folded_pose.get_used_rect()
+			var label := "%s %s" % [anim, direction]
+			assert_gt(wide.size.x - narrow.size.x, 18, label)
+			var open_rib := _cinder_bat_wing_rib_top(open_pose)
+			var folded_rib := _cinder_bat_wing_rib_top(folded_pose)
+			assert_gte(open_rib, 0, "Visible open wing rib for " + label)
+			assert_gte(folded_rib, 0, "Visible folded wing rib for " + label)
+			if open_rib >= 0 and folded_rib >= 0:
+				var minimum_lift := 6 if anim == "idle" else 19
+				assert_gte(open_rib - folded_rib, minimum_lift, "Wing lift for " + label)

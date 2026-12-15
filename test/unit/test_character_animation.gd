@@ -793,3 +793,30 @@ func test_jgt5_death_holds_facing_after_walk_and_strike() -> void:
 				assert_eq(design.hurt_until, -1.0, facing)
 				assert_false(design.slash.visible, facing)
 				assert_eq(design.extra_slashes.size(), 0, facing)
+
+
+func test_cinder_bat_preserves_pose_rates_and_windup_duration() -> void:
+	var layout := CharacterAppearance.load_json(EntityView.layout_path_for("cinder_bat"))
+	var sprite := LayeredSprite.new(EntityView.layout_path_for("cinder_bat"))
+	autofree(sprite)
+	var timing := {"idle": [2, 2.0, true], "walk": [9, 8.0, true], "slash": [6, 12.0, false],
+		"hurt": [6, 10.0, false], "death": [6, 8.0, false]}
+	for anim: String in timing:
+		var info: Dictionary = layout["animations"][anim]
+		assert_eq(int(info["frame_count"]), timing[anim][0], anim)
+		assert_eq(float(info["fps"]), timing[anim][1], anim)
+		assert_eq(bool(info["loop"]), timing[anim][2], anim)
+	assert_true(layout["animations"]["death"]["hold_last"])
+	assert_eq(CharacterAnimator.hurt_seconds_from_layout(layout), 0.4)
+	assert_eq(LayeredSprite.anim_seconds(layout, "death"), 0.75)
+	var animator := CharacterAnimator.new()
+	animator.reset(Vector2.ZERO)
+	var windup := 0.35
+	animator.update(sprite, Vector2.ZERO, false, Vector2.UP, 0, windup)
+	assert_eq(sprite.current_anim, "slash")
+	assert_eq(sprite.current_dir, "up")
+	sprite.advance(windup - 0.001)
+	assert_true(sprite.is_playing)
+	assert_eq(sprite.current_frame, 5)
+	sprite.advance(0.002)
+	assert_false(sprite.is_playing)
