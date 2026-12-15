@@ -15,5 +15,35 @@
     "atlas": "res://assets/tiles/routes.png",
     "source_tile_px": 64,
     "variants": [[1, 0], [2, 0], [3, 0], [4, 0]]
+  },
+  "wall": {
+    "atlas": "res://assets/tiles/stonework.png",
+    "source_tile_px": 64,
+    "variants": [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [4, 0], [5, 0]]
+  },
+  "floor": {
+    "atlas": "res://assets/tiles/stonework.png",
+    "source_tile_px": 64,
+    "variants": [[1, 0], [1, 0], [1, 0], [1, 0], [1, 0], [1, 0], [1, 0], [6, 0], [7, 0]]
+  },
+  "town_floor": {
+    "atlas": "res://assets/tiles/stonework.png",
+    "source_tile_px": 64,
+    "variants": [[2, 1], [2, 1], [3, 1], [4, 1]]
+  },
+  "hub_floor": {
+    "atlas": "res://assets/tiles/stonework.png",
+    "source_tile_px": 64,
+    "variants": [[2, 3]]
+  },
+  "court_floor": {
+    "atlas": "res://assets/tiles/stonework.png",
+    "source_tile_px": 64,
+    "variants": [[5, 1]]
+  },
+  "": {
+    "atlas": "res://assets/tiles/stonework.png",
+    "source_tile_px": 64,
+    "variants": [[3, 0]]
   }
 }

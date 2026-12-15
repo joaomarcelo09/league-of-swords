@@ -22,10 +22,14 @@ const DEFAULT_ATLAS: String = "res://assets/tiles/world_tiles.png"
 const DEFAULT_TERRAIN_SOURCES: String = "res://data/tilesets/terrain_sources.json"
 const DEFAULT_TILE_PX: int = 32
 const MAX_SOURCE_TILE_PX: int = 1024
+const FALLBACK_TERRAIN: String = ""
 const DEFAULT_TILES: Dictionary = {
 	"wall": Vector2i(0, 0),
 	"floor": Vector2i(1, 0),
 	"grass": Vector2i(2, 0),
+	"town_floor": Vector2i(2, 1),
+	"hub_floor": Vector2i(2, 3),
+	"court_floor": Vector2i(3, 3),
 	"road": Vector2i(3, 3),
 	"path": Vector2i(5, 1),
 }

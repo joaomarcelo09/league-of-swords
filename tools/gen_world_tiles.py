@@ -172,11 +172,7 @@ class Canvas:
 # Ground tiles (opaque)
 # ---------------------------------------------------------------------------
 
-WALL_MORTAR = rgba(40, 40, 48)
-WALL_BRICK = rgba(96, 96, 108)
-FLOOR_GROUT = rgba(84, 84, 92)
-FLOOR_SLAB = rgba(126, 126, 134)
-COBBLE_GROUT = rgba(104, 94, 80)
+STONE_PX = 64
 ROAD_BASE = rgba(125, 118, 104)
 DIRT_BASE = rgba(157, 128, 86)
 ROUTE_PX = 64
@@ -184,109 +180,82 @@ PATH_VARIANTS = 4
 PATH_EDGE_MASKS = 15
 
 
+def _stone(cv: Canvas, x: int, y: int, w: int, h: int, color: Color, rng: random.Random, relief: int) -> None:
+    cv.rect(x + 2, y, w - 4, h, shade(color, -relief))
+    cv.rect(x, y + 2, w, h - 4, shade(color, -relief))
+    cv.rect(x + 2, y + 2, w - 4, h - 5, color)
+    cv.rect(x + 2, y, w - 5, 2, shade(color, relief))
+    cv.rect(x, y + 2, 2, h - 6, shade(color, relief // 2))
+    cv.rect(x + 3, y + h - 3, w - 6, 1, shade(color, -relief // 2))
+    for _ in range(w * h // 55):
+        px = x + rng.randrange(3, w - 5)
+        py = y + rng.randrange(3, h - 4)
+        tint = shade(color, rng.choice((-12, -7, 7, 12)))
+        cv.rect(px, py, rng.randrange(2, 5), 2, tint)
+        cv.set(px + 1, py + 2, tint)
+
+
 def draw_wall(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    """Staggered stone bricks with lit top edges and shaded bottom edges."""
-    cv.rect(ox, oy, TILE_PX, TILE_PX, WALL_MORTAR)
-    for row in range(4):
-        y = oy + row * 8
-        shift = 0 if row % 2 == 0 else 8
-        for col in range(-1, 3):
-            x = ox + col * 16 + shift
-            x0 = max(ox, x + 1)
-            x1 = min(ox + TILE_PX, x + 16)
-            if x1 - x0 < 3:
-                continue
-            brick = shade(WALL_BRICK, rng.randint(-9, 9))
-            cv.rect(x0, y + 1, x1 - x0, 6, brick)
-            cv.rect(x0, y + 1, x1 - x0, 1, shade(brick, 24))
-            cv.rect(x0, y + 6, x1 - x0, 1, shade(brick, -26))
-            for _ in range(4):
-                cv.set(
-                    rng.randrange(x0, x1),
-                    y + 2 + rng.randrange(4),
-                    shade(brick, rng.choice([-20, -14, 14, 20])),
-                )
+    cv.rect(ox, oy, STONE_PX, STONE_PX, rgba(39, 42, 51))
+    for row, (top, height) in enumerate(((0, 21), (21, 22), (43, 21))):
+        shift = (0, 16, 7)[row]
+        for col in range(-1, 2):
+            x = ox + shift + col * 32
+            brick = shade(rgba(73, 78, 91), rng.randint(-8, 8))
+            _stone(cv, x + 1, oy + top + 1, 30, height - 2, brick, rng, 26)
+            cv.rect(x + 3, oy + top + 3, 24, 1, shade(brick, 32))
+
+
+def _fissure(cv: Canvas, ox: int, oy: int, points: tuple, dark: Color, rim: Color) -> None:
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        cv.line(ox + x0 + 2, oy + y0, ox + x1 + 2, oy + y1, rim)
+        cv.line(ox + x0, oy + y0, ox + x1, oy + y1, dark, thickness=2)
 
 
 def draw_wall_cracked(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
     draw_wall(cv, ox, oy, rng)
-    crack = rgba(18, 18, 22)
-    points = [(21, 1), (18, 7), (22, 12), (19, 18), (23, 24), (20, 31)]
-    for (x0, y0), (x1, y1) in zip(points, points[1:]):
-        cv.line(ox + x0, oy + y0, ox + x1, oy + y1, crack)
-        cv.line(ox + x0 + 1, oy + y0, ox + x1 + 1, oy + y1, rgba(148, 148, 160))
-    cv.line(ox + 22, oy + 12, ox + 13, oy + 19, crack)
-    cv.line(ox + 23, oy + 24, ox + 29, oy + 21, crack)
-    # Chipped hole at the main junction
-    cv.circle(ox + 22, oy + 12, 2, crack)
-    cv.set(ox + 21, oy + 11, rgba(166, 166, 178))
+    dark, rim = rgba(30, 31, 41), rgba(115, 119, 131)
+    _fissure(cv, ox, oy, ((41, 5), (37, 14), (41, 23), (35, 33), (40, 43), (33, 57)), dark, rim)
+    _fissure(cv, ox, oy, ((35, 33), (26, 37), (21, 42)), dark, rim)
+    cv.rect(ox + 37, oy + 21, 5, 4, dark)
 
 
 def draw_wall_mossy(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
     draw_wall(cv, ox, oy, rng)
-    moss_dark = rgba(48, 92, 46)
-    moss_light = rgba(78, 128, 58)
-    for _ in range(11):
-        cx = ox + rng.randrange(2, 30)
-        cy = oy + rng.randrange(16, 31)
-        radius = rng.randint(1, 3)
-        cv.circle(cx, cy, radius, moss_dark)
-        cv.circle(cx - 1, cy - 1, max(1, radius - 1), moss_light)
-    # Drips running up the mortar lines
-    for x, top in ((9, 11), (24, 14), (17, 18)):
-        for y in range(top, 30):
-            if rng.random() < 0.65:
-                cv.set(ox + x, oy + y, moss_dark if y % 2 == 0 else moss_light)
-    for _ in range(6):
-        cv.set(
-            ox + rng.randrange(1, 31),
-            oy + rng.randrange(1, 31),
-            shade(moss_light, rng.randint(-16, 16)),
-        )
+    for x, y in ((13, 41), (19, 41), (23, 44), (27, 48), (30, 51), (36, 55),
+                 (44, 40), (49, 42), (53, 46), (16, 23), (19, 26)):
+        cv.ellipse(ox + x, oy + y, rng.randint(3, 6), 3, rgba(43, 62, 50))
+        cv.rect(ox + x - 2, oy + y - 2, 5, 3, rgba(71, 94, 62))
+        cv.rect(ox + x, oy + y - 3, 3, 2, rgba(98, 117, 70))
+
+
+def _flagstones(cv: Canvas, ox: int, oy: int, rng: random.Random, base: Color, grout: Color) -> None:
+    cv.rect(ox, oy, STONE_PX, STONE_PX, grout)
+    for y, height, shift in ((0, 32, 0), (32, 32, 16)):
+        for col in range(-1, 2):
+            x = ox + shift + col * 32
+            slab = shade(base, rng.randint(-7, 7))
+            _stone(cv, x + 1, oy + y + 1, 30, height - 2, slab, rng, 13)
 
 
 def draw_floor(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    """Dungeon flagstones: 2x2 slabs, lit top edges and a hairline crack."""
-    cv.rect(ox, oy, TILE_PX, TILE_PX, FLOOR_GROUT)
-    for sy in (0, 16):
-        for sx in (0, 16):
-            slab = shade(FLOOR_SLAB, rng.randint(-6, 6))
-            cv.rect(ox + sx + 1, oy + sy + 1, 14, 14, slab)
-            cv.rect(ox + sx + 1, oy + sy + 1, 14, 1, shade(slab, 14))
-            cv.rect(ox + sx + 1, oy + sy + 14, 14, 1, shade(slab, -20))
-            cv.rect(ox + sx + 14, oy + sy + 1, 1, 14, shade(slab, -10))
-            for _ in range(11):
-                cv.set(
-                    ox + sx + 2 + rng.randrange(12),
-                    oy + sy + 2 + rng.randrange(12),
-                    shade(slab, rng.choice([-18, -10, 10, 16])),
-                )
-    cv.line(ox + 10, oy + 3, ox + 13, oy + 9, rgba(104, 104, 112))
-    cv.line(ox + 13, oy + 9, ox + 12, oy + 13, rgba(104, 104, 112))
+    _flagstones(cv, ox, oy, rng, rgba(142, 143, 151), rgba(103, 105, 117))
 
 
 def draw_floor_cracked(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
     draw_floor(cv, ox, oy, rng)
-    dark = rgba(62, 62, 70)
-    light = rgba(158, 158, 166)
-    path = [(6, 2), (11, 7), (9, 13), (16, 17), (14, 24), (21, 28), (27, 30)]
-    for (x0, y0), (x1, y1) in zip(path, path[1:]):
-        cv.line(ox + x0, oy + y0, ox + x1, oy + y1, dark)
-        cv.line(ox + x0 + 1, oy + y0, ox + x1 + 1, oy + y1, light)
-    cv.line(ox + 16, oy + 17, ox + 24, oy + 14, dark)
-    cv.line(ox + 14, oy + 24, ox + 6, oy + 22, dark)
-    # Broken-out corner
-    cv.circle(ox + 9, oy + 13, 2, dark)
-    cv.set(ox + 8, oy + 12, light)
+    dark, rim = rgba(87, 88, 101), rgba(162, 164, 173)
+    _fissure(cv, ox, oy, ((11, 7), (18, 14), (16, 22), (25, 29), (21, 38), (32, 46), (39, 49)), dark, rim)
+    _fissure(cv, ox, oy, ((21, 38), (13, 41), (9, 47)), dark, rim)
 
 
 def draw_floor_stained(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
     draw_floor(cv, ox, oy, rng)
-    cv.ellipse(ox + 21, oy + 12, 7, 5, rgba(98, 104, 92))
-    cv.ellipse(ox + 20, oy + 13, 5, 3, rgba(84, 92, 82))
-    cv.ellipse(ox + 18, oy + 11, 2, 1, rgba(146, 150, 142))
-    cv.set(ox + 25, oy + 8, rgba(70, 78, 70))
-    cv.set(ox + 27, oy + 15, rgba(70, 78, 70))
+    cv.ellipse(ox + 44, oy + 18, 11, 7, rgba(129, 126, 127))
+    cv.ellipse(ox + 45, oy + 19, 8, 5, rgba(118, 115, 119))
+    cv.ellipse(ox + 44, oy + 20, 5, 3, rgba(109, 109, 116))
+    cv.rect(ox + 35, oy + 24, 4, 2, rgba(126, 123, 126))
+    cv.rect(ox + 54, oy + 12, 3, 2, rgba(126, 123, 126))
 
 
 MEADOW_PX = 64
@@ -347,91 +316,60 @@ def draw_legacy_grass(cv: Canvas, ox: int, oy: int, rng: random.Random, variant:
 
 
 def draw_fallback(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    for y in range(4):
-        for x in range(4):
-            col = rgba(255, 0, 255) if (x + y) % 2 == 0 else rgba(20, 20, 20)
-            cv.rect(ox + x * 8, oy + y * 8, 8, 8, col)
+    cv.rect(ox, oy, STONE_PX, STONE_PX, rgba(42, 35, 54))
+    _stone(cv, ox + 4, oy + 4, 56, 56, rgba(71, 55, 86), rng, 22)
+    for x, y, w, h in ((24, 15, 17, 5), (19, 19, 7, 7), (39, 19, 7, 11),
+                       (33, 26, 10, 6), (29, 31, 8, 8), (29, 44, 8, 7)):
+        cv.rect(ox + x + 1, oy + y + 2, w, h, rgba(44, 31, 53))
+        cv.rect(ox + x, oy + y, w, h, rgba(224, 179, 120))
 
 
-def _cobble(cv: Canvas, x: int, y: int, w: int, h: int, col: Color, rng: random.Random) -> None:
-    """One packed cobblestone with a lit top-left and a shaded bottom-right."""
-    cv.rect(x + 1, y, w - 2, h, col)
-    cv.rect(x, y + 1, w, h - 2, col)
-    cv.rect(x + 1, y, w - 2, 1, shade(col, 22))
-    cv.rect(x, y + 1, 1, h - 2, shade(col, 16))
-    cv.rect(x + 1, y + h - 1, w - 2, 1, shade(col, -28))
-    cv.rect(x + w - 1, y + 1, 1, h - 2, shade(col, -20))
-    for _ in range(2):
-        cv.set(
-            x + 2 + rng.randrange(max(1, w - 4)),
-            y + 2 + rng.randrange(max(1, h - 4)),
-            shade(col, rng.choice([-16, 12])),
-        )
-
-
-def _cobble_field(
-    cv: Canvas, ox: int, oy: int, rng: random.Random, base: Color, weed: bool, puddle: bool
-) -> None:
-    cv.rect(ox, oy, TILE_PX, TILE_PX, COBBLE_GROUT)
-    row_height = 8
-    for row in range(4):
-        y = oy + row * row_height
-        x = ox
-        while x < ox + TILE_PX - 3:
-            remaining = ox + TILE_PX - x
-            width = rng.choice([6, 7, 8, 9, 10, 11])
-            if remaining - width <= 1:
-                width = remaining - 1
-                if width < 4:
-                    break
-                _cobble(cv, x, y, width, row_height - 1, shade(base, rng.randint(-10, 10)), rng)
-                break
-            _cobble(cv, x, y, width, row_height - 1, shade(base, rng.randint(-10, 10)), rng)
-            x += width + 1
-    if weed:
-        wx, wy = ox + rng.randrange(4, 28), oy + rng.randrange(4, 28)
-        for dx, dy in ((0, 0), (-1, -2), (1, -3), (2, -1), (-2, -1), (0, -4)):
-            cv.set(wx + dx, wy + dy, rgba(70, 132, 58))
-        cv.set(wx, wy - 4, rgba(104, 168, 76))
-    if puddle:
-        px, py = ox + 19, oy + 21
-        cv.ellipse(px, py, 5, 3, rgba(76, 104, 128))
-        cv.ellipse(px - 1, py - 1, 3, 1, rgba(128, 166, 194))
-        cv.set(px - 2, py - 1, rgba(176, 204, 224))
-
-
-def draw_town_cobble(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    _cobble_field(cv, ox, oy, rng, rgba(176, 160, 134), weed=False, puddle=False)
-
-
-def draw_town_cobble_b(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    _cobble_field(cv, ox, oy, rng, rgba(164, 160, 150), weed=True, puddle=False)
-
-
-def draw_town_cobble_c(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    _cobble_field(cv, ox, oy, rng, rgba(184, 166, 138), weed=False, puddle=True)
+def draw_town_cobble(cv: Canvas, ox: int, oy: int, rng: random.Random, variant: int = 0) -> None:
+    cv.rect(ox, oy, STONE_PX, STONE_PX, rgba(118, 105, 94))
+    colors = (rgba(165, 148, 130), rgba(168, 153, 136), rgba(160, 147, 135))
+    rows = ((0, (16, 19, 13, 16)), (9, (15, 16, 18, 15)),
+            (3, (17, 14, 16, 17)), (12, (18, 15, 17, 14)))
+    for row, (shift, widths) in enumerate(rows):
+        y = oy + row * 16
+        x = ox + shift - STONE_PX
+        for w in widths * 2:
+            if x + w > ox:
+                cobble = shade(colors[variant], rng.randint(-9, 9))
+                _stone(cv, x + 1, y + 1, w - 2, 14, cobble, rng, 14)
+            x += w
+    if variant == 1:
+        for x, y in ((25, 32), (22, 31), (27, 30), (47, 47)):
+            cv.rect(ox + x, oy + y, 3, 2, rgba(106, 119, 75))
+    if variant == 2:
+        cv.ellipse(ox + 39, oy + 42, 8, 4, rgba(110, 119, 124))
+        cv.rect(ox + 36, oy + 40, 7, 2, rgba(142, 151, 152))
 
 
 def draw_hub_floor(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    """Central plaza: pale dressed flagstones with a small inlaid bronze diamond."""
-    cv.rect(ox, oy, TILE_PX, TILE_PX, rgba(112, 104, 92))
-    for sy in (0, 16):
-        for sx in (0, 16):
-            slab = shade(rgba(208, 196, 168), rng.randint(-6, 6))
-            cv.rect(ox + sx + 1, oy + sy + 1, 15, 15, slab)
-            cv.rect(ox + sx + 1, oy + sy + 1, 15, 1, shade(slab, 16))
-            cv.rect(ox + sx + 1, oy + sy + 15, 15, 1, shade(slab, -20))
-    for _ in range(16):
-        cv.set(
-            ox + rng.randrange(TILE_PX),
-            oy + rng.randrange(TILE_PX),
-            shade(rgba(208, 196, 168), rng.randint(-14, 8)),
-        )
-    # Inlaid diamond over the slab seam, centred on the tile.
-    for row, half in enumerate([1, 2, 3, 4, 3, 2, 1]):
-        cv.rect(ox + 16 - half, oy + 12 + row, half * 2 + 1, 1, rgba(158, 126, 76))
-    for row, half in enumerate([1, 2, 3, 2, 1]):
-        cv.rect(ox + 16 - half, oy + 13 + row, half * 2 + 1, 1, rgba(210, 176, 112))
+    _flagstones(cv, ox, oy, rng, rgba(193, 180, 155), rgba(137, 123, 108))
+    for y in range(-7, 8):
+        half = 7 - abs(y)
+        cv.rect(ox + 32 - half, oy + 32 + y, half * 2 + 1, 1, rgba(126, 103, 77))
+        if half > 1:
+            cv.rect(ox + 34 - half, oy + 32 + y, half * 2 - 3, 1, rgba(181, 143, 91))
+    cv.rect(ox + 30, oy + 30, 4, 4, rgba(211, 178, 113))
+
+
+def draw_court_floor(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
+    cv.rect(ox, oy, STONE_PX, STONE_PX, rgba(125, 111, 101))
+    for row in range(4):
+        for col in range(4):
+            color = rgba(173, 151, 133)
+            if (row + col) % 2 == 1:
+                color = rgba(153, 132, 118)
+            _stone(cv, ox + col * 16 + 1, oy + row * 16 + 1, 14, 14,
+                   shade(color, rng.randint(-5, 5)), rng, 12)
+
+
+def draw_legacy_stone(cv: Canvas, ox: int, oy: int, rng: random.Random, drawer) -> None:
+    art = Canvas(STONE_PX, STONE_PX)
+    drawer(art, 0, 0, rng)
+    _legacy_cell(cv, ox, oy, art)
 
 
 def draw_road(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
@@ -1222,21 +1160,28 @@ def draw_gate_post(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
         cv.rect(ox + 1, oy + by + 3, 30, 1, rgba(96, 66, 30))
 
 
-# (col, row) -> drawer. The layout is mirrored in data/tilesets/floor1.json.
-TILE_DRAWERS = {
+STONE_DRAWERS = {
     (0, 0): draw_wall,
     (1, 0): draw_floor,
-    (2, 0): partial(draw_legacy_grass, variant=0),
     (3, 0): draw_fallback,
     (4, 0): draw_wall_cracked,
     (5, 0): draw_wall_mossy,
     (6, 0): draw_floor_cracked,
     (7, 0): draw_floor_stained,
+    (2, 1): draw_town_cobble,
+    (3, 1): partial(draw_town_cobble, variant=1),
+    (4, 1): partial(draw_town_cobble, variant=2),
+    (2, 3): draw_hub_floor,
+}
+
+COURT_CELL = (5, 1)
+
+
+# (col, row) -> drawer. The layout is mirrored in data/tilesets/floor1.json.
+TILE_DRAWERS = {
+    (2, 0): partial(draw_legacy_grass, variant=0),
     (0, 1): partial(draw_legacy_grass, variant=2),
     (1, 1): partial(draw_legacy_grass, variant=3),
-    (2, 1): draw_town_cobble,
-    (3, 1): draw_town_cobble_b,
-    (4, 1): draw_town_cobble_c,
     (6, 1): partial(draw_legacy_prop, drawer=draw_decor_tree),
     (7, 1): partial(draw_legacy_prop, drawer=draw_decor_rock),
     (0, 2): partial(draw_legacy_prop, drawer=draw_decor_grass_tuft),
@@ -1249,7 +1194,6 @@ TILE_DRAWERS = {
     (7, 2): draw_decor_rubble,
     (0, 3): draw_gate_floor,
     (1, 3): draw_gate_post,
-    (2, 3): draw_hub_floor,
     (4, 3): draw_decor_tower,
     # Shop parts (JGT-136), layout mirrored in data/tilesets/floor1.json.
     (5, 3): partial(draw_shop_parapet, palette=SHOP_PALETTES["m"], edge="l"),
@@ -1283,6 +1227,17 @@ TILE_DRAWERS = {
 }
 
 TILE_DRAWERS.update({(col, row): partial(draw_legacy_route, drawer=drawer) for col, row, drawer in ROUTE_DRAWERS})
+
+TILE_DRAWERS.update({cell: partial(draw_legacy_stone, drawer=drawer) for cell, drawer in STONE_DRAWERS.items()})
+
+
+def generate_stonework(tiles_dir: str, seed: int) -> None:
+    canvas = Canvas(ATLAS_COLS * STONE_PX, 4 * STONE_PX)
+    for (col, row), drawer in {**STONE_DRAWERS, COURT_CELL: draw_court_floor}.items():
+        ox, oy = col * STONE_PX, row * STONE_PX
+        canvas.clip = (ox, oy, ox + STONE_PX, oy + STONE_PX)
+        drawer(canvas, ox, oy, random.Random(seed + row * ATLAS_COLS + col))
+    write_png(os.path.join(tiles_dir, "stonework.png"), canvas.width, canvas.height, canvas.data)
 
 
 def generate(out_path: str, seed: int = DEFAULT_SEED, floor1_base: str | None = None) -> None:
@@ -1357,11 +1312,14 @@ def main() -> None:
     )
     parser.add_argument("--meadow-dir", help="Also write the native meadow and foliage atlases.")
     parser.add_argument("--routes-dir", help="Also write the native road and path atlas.")
+    parser.add_argument("--stonework-dir", help="Also write the native stonework atlas.")
     parser.add_argument("--floor1-base", help="Preserve the dungeon cells from this Floor 1 PNG.")
     args = parser.parse_args()
     generate(args.out, args.seed, args.floor1_base)
     if args.meadow_dir:
         generate_meadow(args.meadow_dir, args.seed)
+    if args.stonework_dir:
+        generate_stonework(args.stonework_dir, args.seed)
     if args.routes_dir:
         generate_routes(args.routes_dir, args.seed)
 

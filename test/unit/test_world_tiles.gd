@@ -297,6 +297,51 @@ func test_native_path_variants_and_shoulder_masks() -> void:
 				assert_eq(shoulder.get_pixelv(inside).a, 0.0)
 
 
+func test_native_stonework_cells_are_opaque_and_inside_the_atlas() -> void:
+	var configured := _tileset()
+	var fallback := TilesetData.make_default()
+	var expected := {
+		"wall": [Vector2i(0, 0), Vector2i(4, 0), Vector2i(5, 0)],
+		"floor": [Vector2i(1, 0), Vector2i(6, 0), Vector2i(7, 0)],
+		"town_floor": [Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1)],
+		"hub_floor": [Vector2i(2, 3)],
+		"court_floor": [Vector2i(5, 1)],
+		TilesetData.FALLBACK_TERRAIN: [Vector2i(3, 0)],
+	}
+	var image := CharacterAppearance.load_image("res://assets/tiles/stonework.png")
+	assert_not_null(image)
+	if image == null:
+		return
+	assert_eq(image.get_size(), Vector2i(512, 256))
+	var bounds := Rect2i(Vector2i.ZERO, image.get_size())
+	var seen: Array[PackedByteArray] = []
+	for family: String in expected:
+		var entry: Dictionary = configured.terrain_sources[family]
+		assert_eq(entry, fallback.terrain_sources[family])
+		assert_eq(entry["atlas"], "res://assets/tiles/stonework.png")
+		assert_eq(entry["source_tile_px"], 64)
+		var coords: Array[Vector2i] = entry["variants"]
+		assert_eq(coords.size(), {"wall": 9, "floor": 9, "town_floor": 4}.get(family, 1))
+		for coord: Vector2i in coords:
+			assert_true(expected[family].has(coord))
+		for coord: Vector2i in expected[family]:
+			assert_true(coords.has(coord))
+			var cell := Rect2i(coord * 64, Vector2i(64, 64))
+			assert_true(bounds.encloses(cell))
+			if bounds.encloses(cell):
+				var art := image.get_region(cell)
+				assert_eq(art.detect_alpha(), Image.ALPHA_NONE, "Fully opaque tile %s" % str(coord))
+				assert_false(seen.has(art.get_data()), "Distinct art at %s" % str(coord))
+				seen.append(art.get_data())
+	for family: String in ["wall", "floor", "town_floor"]:
+		assert_eq(configured.terrain_sources[family]["variants"], configured.variants[family])
+	for ts: TilesetData in [configured, fallback]:
+		assert_eq(ts.tiles["court_floor"], Vector2i(3, 3))
+		assert_eq(ts.tiles["road"], Vector2i(3, 3))
+		assert_eq(ts.terrain_sources["road"]["atlas"], "res://assets/tiles/routes.png")
+		assert_eq(ts.fallback, Vector2i(3, 0))
+
+
 func _tile_luminance(img: Image, cell: Vector2i) -> float:
 	var total := 0.0
 	for y: int in range(TILE_PX):

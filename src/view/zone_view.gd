@@ -225,13 +225,17 @@ func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector
 
 
 func _build_ground(tile: Vector2i, type_name: String, tile_offset: Vector2i, use_terrain_source: bool) -> void:
-	if use_terrain_source and _terrain_sets.has(type_name):
-		var layer: TileMapLayer = _terrain_layers.get(type_name)
+	var family := type_name
+	if not tileset.terrain_sources.has(type_name) and not tileset.tiles.has(type_name) and not tileset.variants.has(type_name):
+		family = TilesetData.FALLBACK_TERRAIN
+	if use_terrain_source and _terrain_sets.has(family):
+		var layer: TileMapLayer = _terrain_layers.get(family)
 		if layer == null:
-			layer = _source_layer(self, "Terrain_" + type_name, _terrain_sets[type_name])
+			var layer_name := "TerrainFallback" if family == TilesetData.FALLBACK_TERRAIN else "Terrain_" + family
+			layer = _source_layer(self, layer_name, _terrain_sets[family])
 			move_child(layer, _terrain_layers.size() + int(_base_ground != self))
-			_terrain_layers[type_name] = layer
-		var coords: Array[Vector2i] = tileset.terrain_sources[type_name]["variants"]
+			_terrain_layers[family] = layer
+		var coords: Array[Vector2i] = tileset.terrain_sources[family]["variants"]
 		var index := TilesetData.variant_index(tile_offset + tile, coords.size())
 		layer.set_cell(tile, ATLAS_SOURCE_ID, coords[index])
 		return
