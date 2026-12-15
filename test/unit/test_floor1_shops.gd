@@ -41,6 +41,7 @@ func test_storefront_cues_cover_existing_shops_without_covering_doors() -> void:
 	var signs := 0
 	var awnings := 0
 	var doors := 0
+	var profession_shops := 0
 	var watchkeeper_signs := 0
 	var cartographer_signs := 0
 	for chunk_id: String in world.chunk_ids():
@@ -48,6 +49,8 @@ func test_storefront_cues_cover_existing_shops_without_covering_doors() -> void:
 		var zone := Zone.load_files(zones_dir.path_join(stem + ".map"), zones_dir.path_join(stem + ".json"))
 		var view := ZoneView.new()
 		view.build(zone)
+		var generic := view.get_node("DecorLayer/GenericShopCues") as TileMapLayer
+		var architecture := view.get_node("DecorLayer/Architecture") as TileMapLayer
 		for y in range(zone.height):
 			for x in range(zone.width):
 				var tile := Vector2i(x, y)
@@ -55,17 +58,24 @@ func test_storefront_cues_cover_existing_shops_without_covering_doors() -> void:
 				var source := view.shop_cue_layer.get_cell_source_id(tile)
 				if decor == "shop_parapet_l":
 					signs += 1
-					assert_eq(source, ZoneView.SHOP_CUE_SOURCE_ID)
-					assert_eq(view.shop_cue_layer.get_cell_atlas_coords(tile), Vector2i.ZERO)
+					assert_eq(generic.get_cell_source_id(tile), ZoneView.SHOP_CUE_SOURCE_ID)
+					assert_eq(generic.get_cell_atlas_coords(tile), Vector2i.ZERO)
 				elif decor.begins_with("shop_awning_"):
 					awnings += 1
-					assert_eq(source, ZoneView.SHOP_CUE_SOURCE_ID)
-					assert_eq(view.shop_cue_layer.get_cell_atlas_coords(tile), Vector2i(1, 0))
+					assert_eq(generic.get_cell_source_id(tile), ZoneView.SHOP_CUE_SOURCE_ID)
+					assert_eq(generic.get_cell_atlas_coords(tile), Vector2i(1, 0))
 				if decor == "shop_door":
 					doors += 1
 					assert_eq(source, -1)
 					assert_true(zone.is_walkable(tile))
-					assert_eq(view.decor_layer.get_cell_atlas_coords(tile), view.tileset.decor_coords(decor))
+					assert_eq(generic.get_cell_source_id(tile), -1)
+					assert_eq(architecture.get_cell_atlas_coords(tile), view.tileset.decor_coords(decor))
+				elif decor in ["shop_wall_smith", "shop_wall_apothecary"]:
+					profession_shops += 1
+					var expected := ZoneView.SMITH_CUE_SOURCE_ID if decor == "shop_wall_smith" else ZoneView.APOTHECARY_CUE_SOURCE_ID
+					assert_eq(source, expected)
+					assert_eq(view.shop_cue_layer.get_cell_atlas_coords(tile), Vector2i.ZERO)
+					assert_eq(generic.get_cell_source_id(tile), -1)
 				elif decor == "house_b_wall_watchkeeper":
 					watchkeeper_signs += 1
 					assert_eq(chunk_id, "floor1_x1_y1")
@@ -83,6 +93,7 @@ func test_storefront_cues_cover_existing_shops_without_covering_doors() -> void:
 				elif decor.begins_with("house_"):
 					assert_eq(source, -1)
 		view.free()
+	assert_eq(profession_shops, 2)
 	assert_eq(watchkeeper_signs, 1)
 	assert_eq(cartographer_signs, 1)
 	assert_gt(signs, 0)
@@ -101,8 +112,13 @@ func test_storefront_cues_clear_when_view_is_rebuilt() -> void:
 	})
 	var view: ZoneView = autofree(ZoneView.new())
 	view.build(zone)
-	assert_eq(view.shop_cue_layer.get_used_cells().size(), 2)
+	var generic := view.get_node("DecorLayer/GenericShopCues") as TileMapLayer
+	var architecture := view.get_node("DecorLayer/Architecture") as TileMapLayer
+	assert_eq(generic.get_used_cells().size(), 2)
+	assert_eq(architecture.get_used_cells().size(), 3)
 	view.build(null)
+	assert_true(generic.get_used_cells().is_empty())
+	assert_true(architecture.get_used_cells().is_empty())
 	assert_true(view.shop_cue_layer.get_used_cells().is_empty())
 
 

@@ -195,7 +195,7 @@ func test_ruin_visual_layers_align_and_clear_on_reload() -> void:
 	var room_layers := [&"DecorLayer", &"RuinFoundation", &"RuinShadow", &"RuinStairs",
 		&"RuinWalls", &"RuinPillars", &"RuinDecoration", &"RuinEntrance"]
 	var exterior_layers := [&"Terrain_path", &"Terrain_grass", &"PathShoulders"] + room_layers
-	var decor_children := [&"ShopCueLayer", &"Foliage"]
+	var decor_children := [&"ShopCueLayer", &"GenericShopCues", &"Architecture", &"Foliage"]
 	var layer_name := func(layer: Node) -> StringName: return layer.name
 	view.build(zone)
 	assert_eq(view.get_children().map(layer_name), exterior_layers)

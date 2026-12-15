@@ -14,6 +14,7 @@ const ARENA_SOURCE_ID: int = 4
 const ARENA_TEXTURE_PATH: String = "res://assets/tiles/gorvak_arena.svg"
 const SHOP_CUE_SOURCE_ID: int = 5
 const SHOP_CUE_TEXTURE_PATH: String = "res://assets/tiles/shop_cues.svg"
+const ARCHITECTURE_TEXTURE_PATH: String = "res://assets/tiles/architecture.png"
 const ROAD_EDGE_SOURCE_ID: int = 6
 const ROAD_EDGE_TEXTURE_PATH: String = "res://assets/tiles/road_edges.svg"
 const ROUTE_TEXTURE_PATH: String = "res://assets/tiles/routes.png"
@@ -69,6 +70,9 @@ var _atlas_source: TileSetAtlasSource
 var _atlas_fallback: Vector2i
 var _base_ground: TileMapLayer
 var _base_decor: TileMapLayer
+var _architecture: TileMapLayer
+var _parapet_backing: TileMapLayer
+var _generic_shop_cues: TileMapLayer
 var _foliage: TileMapLayer
 var _road_edge_set: TileSet
 var _path_shoulder_set: TileSet
@@ -111,6 +115,12 @@ func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector
 	decor_layer.clear()
 	if _foliage != null:
 		_foliage.clear()
+	if _architecture != null:
+		_architecture.clear()
+	if _parapet_backing != null:
+		_parapet_backing.clear()
+	if _generic_shop_cues != null:
+		_generic_shop_cues.clear()
 	shop_cue_layer.clear()
 	if _base_ground != self:
 		_base_ground.clear()
@@ -150,11 +160,11 @@ func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector
 					_build_path_shoulder(zone, t, tile_offset, neighbor_type)
 			if type_name == "road" and tileset_path == TilesetData.DEFAULT_PATH:
 				_build_road_edges(zone, t, neighbor_type)
-			if tileset_path == TilesetData.DEFAULT_PATH:
+			if _generic_shop_cues != null:
 				if decor_id.begins_with("shop_awning_"):
-					shop_cue_layer.set_cell(t, SHOP_CUE_SOURCE_ID, Vector2i(1, 0))
+					_generic_shop_cues.set_cell(t, SHOP_CUE_SOURCE_ID, Vector2i(1, 0))
 				elif decor_id == "shop_parapet_l":
-					shop_cue_layer.set_cell(t, SHOP_CUE_SOURCE_ID, Vector2i.ZERO)
+					_generic_shop_cues.set_cell(t, SHOP_CUE_SOURCE_ID, Vector2i.ZERO)
 			if decor_id == "shop_wall_smith":
 				shop_cue_layer.set_cell(t, SMITH_CUE_SOURCE_ID, Vector2i.ZERO)
 			if decor_id == "shop_wall_apothecary":
@@ -211,10 +221,17 @@ func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector
 			if decor_id == "guardian_hole":
 				_build_ruin(t)
 			elif tileset.has_decor(decor_id):
+				if decor_id == "shop_parapet_m" and zone.decor_at(t + Vector2i.DOWN) == "house_b_door":
+					_place_parapet_backing(t)
 				if _foliage != null and FOLIAGE_COORDS.has(decor_id):
 					_foliage.set_cell(t, FOLIAGE_SOURCE_ID, FOLIAGE_COORDS[decor_id])
 				else:
 					var coord := tileset.decor_coords(decor_id)
+					if _architecture != null and is_architecture_decor(decor_id):
+						var source := _architecture.tile_set.get_source(ATLAS_SOURCE_ID) as TileSetAtlasSource
+						if source.has_tile(coord):
+							_architecture.set_cell(t, ATLAS_SOURCE_ID, coord)
+							continue
 					if _atlas_source.has_tile(coord):
 						_base_decor.set_cell(t, ATLAS_SOURCE_ID, coord)
 			elif not _warned_decor.has(decor_id):
@@ -500,12 +517,6 @@ func _ensure_tileset() -> void:
 	for x in range(4):
 		arena_source.create_tile(Vector2i(x, 0))
 	ts.add_source(arena_source, ARENA_SOURCE_ID)
-	var shop_cue_source := TileSetAtlasSource.new()
-	shop_cue_source.texture = load(SHOP_CUE_TEXTURE_PATH) as Texture2D
-	shop_cue_source.texture_region_size = Vector2i(32, 32)
-	shop_cue_source.create_tile(Vector2i.ZERO)
-	shop_cue_source.create_tile(Vector2i(1, 0))
-	ts.add_source(shop_cue_source, SHOP_CUE_SOURCE_ID)
 	var road_coords: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)]
 	var road_edge_source := _load_atlas(ROAD_EDGE_TEXTURE_PATH, 64, road_coords)
 	_road_edge_set = null
@@ -563,6 +574,7 @@ func _ensure_tileset() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_ensure_decor_layer()
 	_reset_terrain_layers(source_px)
+	_reset_architecture_layers()
 	if _foliage != null:
 		_foliage.free()
 		_foliage = null
@@ -573,6 +585,60 @@ func _ensure_tileset() -> void:
 		if source != null and source.get_tiles_count() == foliage_coords.size():
 			_foliage = _source_layer(decor_layer, "Foliage", _source_tileset(source, FOLIAGE_SOURCE_ID))
 			_foliage.show_behind_parent = true
+
+
+static func is_architecture_decor(decor_id: String) -> bool:
+	return decor_id == "house" or decor_id.begins_with("house_") or decor_id.begins_with("shop_")
+
+
+func _place_parapet_backing(tile: Vector2i) -> void:
+	if tileset_path != TilesetData.DEFAULT_PATH or not tileset.has_decor("house_b_wall"):
+		return
+	var owner := _architecture if _architecture != null else _base_decor
+	var source := owner.tile_set.get_source(ATLAS_SOURCE_ID) as TileSetAtlasSource
+	var coord := tileset.decor_coords("house_b_wall")
+	if not source.has_tile(coord):
+		return
+	if _parapet_backing == null:
+		_parapet_backing = _source_layer(decor_layer, "ParapetBacking", owner.tile_set)
+		_parapet_backing.show_behind_parent = true
+		var index := 0 if owner == decor_layer else owner.get_index()
+		decor_layer.move_child(_parapet_backing, index)
+	_parapet_backing.set_cell(tile, ATLAS_SOURCE_ID, coord)
+
+
+func _reset_architecture_layers() -> void:
+	if _parapet_backing != null:
+		_parapet_backing.free()
+		_parapet_backing = null
+	if _architecture != null:
+		_architecture.free()
+		_architecture = null
+	if _generic_shop_cues != null:
+		_generic_shop_cues.free()
+		_generic_shop_cues = null
+	if tileset_path != TilesetData.DEFAULT_PATH:
+		return
+
+	var cues: Array[Vector2i] = [Vector2i.ZERO, Vector2i(1, 0)]
+	var cue_source := _load_atlas(SHOP_CUE_TEXTURE_PATH, 64, cues)
+	if cue_source != null and cue_source.get_tiles_count() == cues.size():
+		_generic_shop_cues = _source_layer(decor_layer, "GenericShopCues", _source_tileset(cue_source, SHOP_CUE_SOURCE_ID))
+
+	if tileset.atlas_path not in [TilesetData.DEFAULT_ATLAS, "res://assets/tiles/floor1_tiles.png"]:
+		return
+	var coords: Array[Vector2i] = []
+	for decor_id: String in tileset.decor:
+		if is_architecture_decor(decor_id):
+			var coord := tileset.decor_coords(decor_id)
+			if not coords.has(coord):
+				coords.append(coord)
+	if coords.is_empty():
+		return
+	var source := _load_atlas(ARCHITECTURE_TEXTURE_PATH, 64, coords)
+	if source != null and source.get_tiles_count() == coords.size():
+		_architecture = _source_layer(decor_layer, "Architecture", _source_tileset(source))
+		_architecture.show_behind_parent = true
 
 
 static func tile_to_world_coords(t: Vector2i, p_tile_px: int = DEFAULT_TILE_PX) -> Vector2:

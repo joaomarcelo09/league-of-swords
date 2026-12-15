@@ -45,7 +45,11 @@ func test_workshop_layout_and_cues() -> void:
 	assert_false(shop.is_walkable(Vector2i(13, 8)))
 	assert_true(shop.is_walkable(Vector2i(14, 9)))
 	view.build(shop)
-	assert_eq(view.decor_layer.get_cell_atlas_coords(Vector2i(13, 8)), view.tileset.decor_coords("shop_wall"))
+	var architecture := view.decor_layer.get_node("Architecture") as TileMapLayer
+	var wall_tile := Vector2i(13, 8)
+	assert_eq(architecture.get_cell_atlas_coords(wall_tile), view.tileset.decor_coords("shop_wall"))
+	assert_eq(architecture.get_cell_source_id(wall_tile), ZoneView.ATLAS_SOURCE_ID)
+	assert_eq(view.decor_layer.get_cell_source_id(wall_tile), -1)
 	assert_eq(view.shop_cue_layer.get_cell_source_id(Vector2i(13, 8)), ZoneView.SMITH_CUE_SOURCE_ID)
 	view.build(zone)
 	assert_eq(view.shop_cue_layer.get_cell_source_id(Vector2i(5, 6)), ZoneView.SMITH_CUE_SOURCE_ID)
