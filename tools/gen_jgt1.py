@@ -284,9 +284,10 @@ def hero(direction, action, frame):
         blade(far, hand, (tip_x, tip_y))
     else:
         arm(body, free_shoulder, (free_x, free_y), -right, True, True)
-    tee(body, cx, 61 + breathe, direction)
+    foreground = Canvas(128, 128) if far_hand else body
+    tee(foreground, cx, 61 + breathe, direction)
     if far_hand:
-        arm(body, free_shoulder, (free_x, free_y), -right, False, True)
+        arm(foreground, free_shoulder, (free_x, free_y), -right, False, True)
     else:
         arm(body, sword_shoulder, hand, right, False, False)
         blade(near, hand, (tip_x, tip_y))
@@ -294,7 +295,12 @@ def hero(direction, action, frame):
               (hand_x + 6, hand_y), (hand_x + 3, hand_y + 5), (hand_x - 4, hand_y + 4))
     grip.rect(hand_x - 3, hand_y - 2, 7, 5, SKIN_DARK)
     grip.rect(hand_x - 3, hand_y - 2, 5, 2, SKIN if far_hand else SKIN_LIGHT)
-    head(body, direction, cx + (side * 2 if profile else 0), top)
+    head(foreground, direction, cx + (side * 2 if profile else 0), top)
+    if far_hand:
+        for start in range(0, len(foreground.pixels), 4):
+            if foreground.pixels[start + 3]:
+                body.pixels[start:start + 4] = foreground.pixels[start:start + 4]
+                grip.pixels[start:start + 4] = b"\0" * 4
     return far, body, near, grip
 
 

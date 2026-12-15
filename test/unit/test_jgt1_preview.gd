@@ -47,9 +47,34 @@ func test_layer_sheets_agree_on_frames_and_anatomical_right_grip() -> void:
 				assert_true(grip.has_area(), facing)
 				var blade := far_blade if far else near_blade
 				assert_true(blade.get_region(grip).get_used_rect().has_area(), facing)
+				if not far:
+					assert_eq(grip.size, Vector2i(11, 9), facing)
 				if action == "idle":
 					var hand_left := facing in ["south", "west"]
 					assert_eq(grip.get_center().x < Art.ANCHOR.x, hand_left, facing)
+
+
+func test_grip_respects_limb_depth_during_anticipation() -> void:
+	var body := CharacterAppearance.load_image(Art.BODY_PATH)
+	var grip := CharacterAppearance.load_image(Art.ROOT + "grip.png")
+	var blade := CharacterAppearance.load_image(Art.ROOT + "far_sword.png")
+	assert_not_null(body)
+	assert_not_null(grip)
+	assert_not_null(blade)
+	if body == null or grip == null or blade == null:
+		return
+	for facing: String in ["west", "north"]:
+		var origin := Art.frame_region(facing, "attack", 1).position
+		var covered := origin + (Vector2i(61, 63) if facing == "west" else Vector2i(74, 63))
+		var exposed := origin + (Vector2i(58, 63) if facing == "west" else Vector2i(75, 63))
+		assert_eq(body.get_pixelv(covered).to_html(false), "171c27", facing)
+		assert_eq(grip.get_pixelv(covered).a, 0.0, facing)
+		assert_eq(grip.get_pixelv(exposed).to_html(false), "a76252", facing)
+		assert_eq(blade.get_pixelv(exposed).a, 1.0, facing)
+	for facing: String in ["south", "east"]:
+		var origin := Art.frame_region(facing, "attack", 1).position
+		var highlight := origin + Vector2i(52 if facing == "south" else 67, 61)
+		assert_eq(grip.get_pixelv(highlight).to_html(false), "f2bb8c", facing)
 
 
 func test_both_heroes_share_layer_order_nearest_sampling_and_foot_origin() -> void:
