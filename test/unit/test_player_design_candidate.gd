@@ -4,72 +4,328 @@ const Candidate = preload("res://src/view/player_design_candidate.gd")
 const ROOT := "res://assets/characters/player_design/"
 
 
+func _manifests() -> Dictionary:
+	var appearances := CharacterAppearance.load_json(CharacterAppearance.DEFAULT_APPEARANCES_PATH)
+	return appearances["player_default"]["candidate_128"]
+
+
+func _composite(design: Node2D, include_shadow: bool) -> Image:
+	var composite := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	for sprite: Sprite2D in design.get_children():
+		if sprite.visible and (include_shadow or sprite.name != &"shadow"):
+			var region := _sprite_frame(sprite)
+			composite.blend_rect(region, Rect2i(0, 0, 128, 128), Vector2i.ZERO)
+	return composite
+
+
+func _sprite_frame(sprite: Sprite2D) -> Image:
+	var atlas := sprite.texture.get_image()
+	return atlas.get_region(Rect2i(sprite.region_rect))
+
+
 func test_candidate_loads_every_atlas_at_world_scale() -> void:
 	var design = autofree(Candidate.new())
-	assert_true(design.setup_candidate())
-	assert_eq(design.scale, Vector2(0.5, 0.5))
-	assert_eq(design.ground_anchor * design.scale, Vector2(32, 60))
+	assert_true(design.setup_candidate(_manifests()))
+	assert_eq(design.scale, Vector2(0.625, 0.625))
+	assert_eq(design.ground_anchor * design.scale, Vector2(40, 75))
 	assert_eq(design.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
-	assert_false(design.sword.visible)
-	assert_false(design.grip.visible)
-	for direction in design.DIRECTIONS:
-		for action in design.FRAME_COUNTS:
-			var entry: Dictionary = design.data[action][design.DIRECTIONS[direction]]
-			for frame in range(design.FRAME_COUNTS[action]):
-				design._draw_pose(action, direction, frame)
-				assert_eq(design.body.region_rect, Rect2(frame * 128, 0, 128, 128))
-				assert_eq(design.body.texture.get_size(), Vector2(design.FRAME_COUNTS[action] * 128, 128))
-				assert_eq(design.body.position, Vector2(-64, -120))
+	assert_false(design.textures.has("assets/characters/player_design/action/slash/south.png"))
+	var poses_checked := 0
+	var layers_checked := 0
+	for manifest: String in _manifests().values():
+		var authored := CharacterAppearance.load_json(manifest)
+		for direction: String in design.DIRECTIONS:
+			var frames: Dictionary = authored["directions"][design.DIRECTIONS[direction]]
+			for action: String in frames:
+				assert_eq(frames[action].size(), design.FRAME_COUNTS[action])
+				for frame in range(frames[action].size()):
+					var pose: Dictionary = frames[action][frame]
+					var cell: Array = pose["cell"]
+					var region := Rect2(Vector2(cell[0], cell[1]) * 128.0, Vector2(128, 128))
+					design._draw_pose(action, direction, frame)
+					assert_eq(design.current_anim, action)
+					assert_eq(design.current_dir, direction)
+					assert_eq(design.current_frame, frame)
+					var order: Array = []
+					for sprite: Sprite2D in design.get_children():
+						if sprite.visible:
+							var path := manifest.get_base_dir().path_join(authored["sheets"][str(sprite.name)])
+							assert_eq(sprite.texture, design.textures[path])
+							assert_true(sprite.texture is CompressedTexture2D)
+							assert_eq(sprite.region_rect, region)
+							assert_eq(sprite.position, Vector2(-64, -120))
+							assert_true(sprite.region_filter_clip_enabled)
+							order.append(str(sprite.name))
+							layers_checked += 1
+					assert_eq(order, pose["order"])
+					poses_checked += 1
+	assert_eq(poses_checked, 100)
+	assert_eq(layers_checked, 1004)
 
 
 func test_candidate_recovery_ends_at_idle() -> void:
 	var design = autofree(Candidate.new())
-	assert_true(design.setup_candidate())
-	for direction in design.DIRECTIONS.values():
-		var idle: Image = design.textures[design.data["idle"][direction]["sheet"]].get_image()
-		var recovery: Image = design.textures[design.data["recovery"][direction]["sheet"]].get_image()
-		assert_eq(recovery.get_region(Rect2i(256, 0, 128, 128)).get_data(), idle.get_region(Rect2i(0, 0, 128, 128)).get_data())
+	assert_true(design.setup_candidate(_manifests()))
+	for direction: String in design.DIRECTIONS:
+		design._draw_pose("idle", direction, 0)
+		var idle := _composite(design, true)
+		design._draw_pose("recovery", direction, 2)
+		assert_true(_composite(design, true).get_data() == idle.get_data(), direction)
 
 
 func test_candidate_composites_have_hard_alpha_and_ground_padding() -> void:
 	var design = autofree(Candidate.new())
-	assert_true(design.setup_candidate())
-	for action in design.FRAME_COUNTS:
-		for direction in design.DIRECTIONS.values():
-			var image: Image = design.textures[design.data[action][direction]["sheet"]].get_image()
+	assert_true(design.setup_candidate(_manifests()))
+	var locomotion := CharacterAppearance.load_json(_manifests()["locomotion"])
+	var death := CharacterAppearance.load_json(_manifests()["death"])
+	var checked := 0
+	for action: String in design.FRAME_COUNTS:
+		for direction: String in design.DIRECTIONS:
 			for frame in range(design.FRAME_COUNTS[action]):
-				var region := image.get_region(Rect2i(frame * 128, 0, 128, 128))
-				assert_true(region.get_region(Rect2i(0, 120, 128, 8)).is_invisible())
+				var label := "%s %s %d" % [action, direction, frame]
+				design._draw_pose(action, direction, frame)
+				var art := _composite(design, false)
+				var bounds := art.get_used_rect()
+				assert_gt(bounds.position.x, 0, label)
+				assert_gt(bounds.position.y, 0, label)
+				assert_lt(bounds.end.x, 128, label)
+				var shadow_row := 124
+				match action:
+					"walk":
+						var pose: Dictionary = locomotion["directions"][design.DIRECTIONS[direction]]["walk"][frame]
+						shadow_row = _check_walk_padding(design, art, pose["feet"], direction, label)
+					"death":
+						assert_eq(bounds.end.y, 121, label)
+						assert_true(art.get_region(Rect2i(0, 121, 128, 7)).is_invisible(), label)
+						var contact: Array = death["directions"][design.DIRECTIONS[direction]]["death"][frame]["ground_contact"]
+						assert_eq(art.get_pixel(int(contact[0]), 120).a, 1.0, label)
+					_:
+						assert_eq(bounds.end.y, 120, label)
+						assert_true(art.get_region(Rect2i(0, 120, 128, 8)).is_invisible(), label)
+				var pixels := art.get_data()
 				var hard := true
-				for y in range(128):
-					for x in range(128):
-						var alpha := region.get_pixel(x, y).a
-						hard = hard and (alpha == 0.0 or alpha == 1.0)
-				assert_true(hard, "%s %s %d" % [action, direction, frame])
+				for alpha in range(3, pixels.size(), 4):
+					var value := pixels[alpha]
+					hard = hard and (value == 0 or value == 255)
+				assert_true(hard, label)
+				var shadow: Sprite2D = design.pose_layers["shadow"]
+				var shadow_art := _sprite_frame(shadow)
+				assert_true(shadow.visible, label)
+				assert_eq(shadow.position, Vector2(-64, -120), label)
+				assert_eq(shadow_art.get_used_rect().end.y, shadow_row + 1, label)
+				checked += 1
+	assert_eq(checked, 100)
+
+
+func _check_walk_padding(design: Variant, art: Image, feet: Dictionary, direction: String, label: String) -> int:
+	var shadow_row := 124
+	var boot_row := 0
+	for side: String in ["left", "right"]:
+		var foot: Dictionary = feet[side]
+		var sole: Array = foot["sole"]
+		var y := int(sole[1]) - 1
+		var boot: Sprite2D = design.pose_layers[side + "_leg"]
+		var pixels := _sprite_frame(boot)
+		assert_eq(pixels.get_used_rect().end.y, y + 1, label + " " + side)
+		assert_eq(pixels.get_pixel(int(sole[0]), y).a, 1.0, label + " " + side)
+		boot_row = maxi(boot_row, y)
+		var ground_y := int(foot["ground"][1])
+		if direction in ["up", "down"] and ground_y > 123 and ground_y - int(sole[1]) <= 5:
+			shadow_row = 127
+	for sprite: Sprite2D in design.get_children():
+		if sprite.visible and sprite.name not in [&"left_leg", &"right_leg", &"shadow"]:
+			assert_true(_sprite_frame(sprite).get_region(Rect2i(0, 120, 128, 8)).is_invisible(), label + " " + str(sprite.name))
+	assert_between(boot_row, 111, 125, label)
+	assert_eq(art.get_used_rect().end.y, boot_row + 1, label)
+	assert_true(art.get_region(Rect2i(0, boot_row + 1, 128, 127 - boot_row)).is_invisible(), label)
+	return shadow_row
+
+
+func test_candidate_rejects_malformed_manifests() -> void:
+	var design = autofree(Candidate.new())
+	var path: String = _manifests()["action"]
+	var metadata := CharacterAppearance.load_json(path)
+	var root := path.get_base_dir()
+	var pose := ["directions", "south", "attack", 0]
+	var foot := pose + ["feet", "right"]
+	var fields := [
+		["canvas"], ["ground_anchor"], ["world_scale"], ["sampling"], ["weapon_hand"], ["sheets"], ["directions"],
+		["sheets", "tee"], ["directions", "south"], ["directions", "south", "attack"], pose,
+		pose + ["cell"], pose + ["order"], pose + ["grip"], pose + ["shadow_origin"], pose + ["sword_pivot"],
+		pose + ["feet"], foot, foot + ["sole"], foot + ["ground"], pose + ["order", 0], pose + ["order", 1],
+		["slash"], ["slash", "sheet"], ["slash", "directions"], ["slash", "directions", "south"],
+	]
+	var checked := 0
+	for field: Array in fields:
+		for value: Variant in [null, false, true, "", "bad", [], {}, [null]]:
+			_assert_bad_manifest(design, root, metadata, field, value)
+			checked += 1
+	var pairs := [
+		["canvas"], ["ground_anchor"], pose + ["cell"], pose + ["grip"],
+		pose + ["shadow_origin"], pose + ["sword_pivot"], foot + ["sole"], foot + ["ground"],
+	]
+	for pair: Array in pairs:
+		for index in range(2):
+			for value: Variant in [null, false, "", [], {}]:
+				_assert_bad_manifest(design, root, metadata, pair + [index], value)
+				checked += 1
+	var invalid_values := [
+		[["slash", "directions", "north"], metadata["slash"]["directions"]["south"]],
+		[["slash", "directions", "south"], 4],
+		[["slash", "directions", "south"], -1],
+		[["slash", "directions", "south"], 0.5],
+		[pose + ["cell"], [11, 0]],
+		[pose + ["cell"], [0, 4]],
+		[pose + ["cell"], [0.5, 0]],
+		[foot + ["planted"], null],
+		[foot + ["planted"], 1],
+		[pose + ["grip"], [-1, 87]],
+		[pose + ["grip"], [0.5, 87]],
+	]
+	for sample: Array in invalid_values:
+		_assert_bad_manifest(design, root, metadata, sample[0], sample[1])
+		checked += 1
+	assert_eq(checked, 299)
+	assert_eq(get_errors().size(), 0, "Malformed manifests emitted engine diagnostics")
+	assert_eq(design.get_child_count(), 0)
+	assert_true(design.data.is_empty())
+
+
+func _assert_bad_manifest(design: Variant, root: String, metadata: Dictionary, path: Array, value: Variant) -> void:
+	var bad := metadata.duplicate(true)
+	var parent: Variant = bad
+	for index in range(path.size() - 1):
+		parent = parent[path[index]]
+	parent[path.back()] = value
+	var loaded := {"slash": {}}
+	var label := "%s = %s" % [str(path), str(value)]
+	assert_false(design._load_group(loaded, root, "action", bad), label)
+	assert_eq(loaded, {"slash": {}}, label)
+
+
+func test_candidate_rejects_missing_or_partial_layers() -> void:
+	var design = autofree(Candidate.new())
+	var path: String = _manifests()["death"]
+	var root := path.get_base_dir()
+	var metadata := CharacterAppearance.load_json(path)
+	var missing := metadata.duplicate(true)
+	missing["sheets"]["tee"] = "missing.png"
+	assert_false(design._load_group({}, root, "death", missing))
+	var partial := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	design.textures[root.path_join("tee.png")] = ImageTexture.create_from_image(partial)
+	assert_false(design._load_group({}, root, "death", metadata))
+	partial = Image.create(128, 512, false, Image.FORMAT_RGBA8)
+	partial.fill_rect(Rect2i(0, 0, 128, 128), Color.WHITE)
+	design.textures[root.path_join("tee.png")] = ImageTexture.create_from_image(partial)
+	assert_false(design._load_group({}, root, "death", metadata))
+	assert_eq(design.get_child_count(), 0)
+
+
+func test_candidate_applies_only_complete_clothing_and_equipment_slots() -> void:
+	var design = autofree(Candidate.new())
+	var manifests := _manifests()
+	var slots := {"tee": {}, "sword": {}}
+	for group: String in design.GROUPS:
+		var manifest: String = manifests[group]
+		var folder := manifest.get_base_dir()
+		for layer: String in slots:
+			var texture_path := folder.path_join(layer + ".png")
+			var alternate := folder.path_join("alternate_" + layer + ".png")
+			var image := CharacterAppearance.load_image(texture_path)
+			design.textures[alternate] = ImageTexture.create_from_image(image)
+			slots[layer][group] = alternate
+	manifests["slots"] = slots.duplicate(true)
+	manifests["slots"]["tee"].erase("death")
+	assert_false(design.setup_candidate(manifests))
+	assert_eq(design.get_child_count(), 0)
+	manifests["slots"] = slots
+	assert_true(design.setup_candidate(manifests))
+	for sample: Array in [["idle", "locomotion"], ["attack", "action"], ["death", "death"]]:
+		design._draw_pose(sample[0], "down", 0)
+		for layer: String in slots:
+			assert_eq(design.pose_layers[layer].texture, design.textures[slots[layer][sample[1]]])
+
+
+func test_candidate_uses_reaction_and_death_layers_and_deduplicates_world_scale_slashes() -> void:
+	var design = autofree(Candidate.new())
+	assert_true(design.setup_candidate(_manifests()))
+	var world := WorldSim.new(null, null)
+	var player := Entity.new(1, "player", Vector2.ZERO, 0.0, 100.0)
+	var events: Array[Dictionary] = [{"type": "damage", "target": 1}]
+	design.sync_player(player, world, events, 0.0)
+	assert_eq(design.current_anim, "hurt")
+	events = [{"type": "skill_cast", "source": 1}]
+	design.sync_player(player, world, events, 0.0)
+	assert_eq(design.current_anim, "skill")
+	assert_true(design.pose_layers["accent"].visible)
+	events = [
+		{"type": "swing_strike", "entity": 1, "swing_id": 1, "facing": "right"},
+		{"type": "swing_strike", "entity": 1, "swing_id": 1, "facing": "right"},
+		{"type": "swing_strike", "entity": 1, "swing_id": 2, "facing": "left"},
+	]
+	design.sync_player(player, world, events, 0.0)
+	assert_eq(design.extra_slashes.size(), 2)
+	for index in range(2):
+		var effect: Sprite2D = design.extra_slashes[index]["sprite"]
+		assert_eq(effect.position * design.scale, Vector2(-40, -75))
+		assert_eq(effect.scale * design.scale, Vector2(0.625, 0.625))
+		assert_eq(effect.region_rect, Rect2(0, (index + 2) * 128, 128, 128))
+	design.sync_player(player, world, events, 0.0)
+	assert_eq(design.extra_slashes.size(), 2)
+	player.dead = true
+	events.clear()
+	design.sync_player(player, world, events, 0.0)
+	assert_eq(design.current_anim, "death")
+	assert_eq(design.current_frame, 0)
+	assert_false(design.pose_layers["accent"].visible)
+	assert_true(design.extra_slashes.is_empty())
 
 
 func test_staged_layers_reproduce_each_candidate_frame() -> void:
+	var checked := 0
 	for action in ["idle", "walk", "attack", "recovery"]:
 		var folder := "staged_locomotion" if action in ["idle", "walk"] else "staged_action"
 		var root := ROOT + folder + "/"
 		var metadata := CharacterAppearance.load_json(root + "frames.json")
 		for direction in ["south", "north", "east", "west"]:
 			var entry: Dictionary = metadata["directions"][direction][action]
-			var expected := Image.load_from_file(root + str(entry["sheets"]["composite"]))
+			var expected := _raw_png(root + str(entry["sheets"]["composite"]))
+			if expected == null:
+				return
+			var sheets := {}
 			for frame in range(int(entry["frame_count"])):
+				var pose_label := "%s %s %d" % [action, direction, frame]
 				var pose: Dictionary = entry["frames"][frame]
 				assert_eq(pose["grip"], pose["sword_pivot"])
 				var socket: Array = pose["grip"]
 				assert_true(int(socket[0]) >= 3 and int(socket[0]) < 125 and int(socket[1]) >= 3 and int(socket[1]) < 125)
 				var composite := Image.create(128, 128, false, Image.FORMAT_RGBA8)
 				for layer in pose["order"]:
-					var sheet := Image.load_from_file(root + str(entry["sheets"][layer]))
-					assert_eq(sheet.get_size(), expected.get_size())
+					if not sheets.has(layer):
+						var decoded := _raw_png(root + str(entry["sheets"][layer]))
+						if decoded == null:
+							return
+						sheets[layer] = decoded
+					var sheet: Image = sheets[layer]
+					assert_eq(sheet.get_size(), expected.get_size(), pose_label + " " + str(layer))
 					var image := sheet.get_region(Rect2i(frame * 128, 0, 128, 128))
 					composite.blend_rect(image, Rect2i(0, 0, 128, 128), Vector2i.ZERO)
 					if layer == "hand" or layer == "sword":
 						assert_false(image.get_region(Rect2i(int(socket[0]) - 3, int(socket[1]) - 3, 7, 7)).is_invisible(), "%s %s %s %d" % [action, direction, layer, frame])
-				assert_eq(composite.get_data(), expected.get_region(Rect2i(frame * 128, 0, 128, 128)).get_data())
+				var expected_frame := expected.get_region(Rect2i(frame * 128, 0, 128, 128))
+				assert_true(composite.get_data() == expected_frame.get_data(), pose_label)
+				checked += 1
+	assert_eq(checked, 88)
+
+
+func _raw_png(path: String) -> Image:
+	var image := Image.new()
+	var result := image.load_png_from_buffer(FileAccess.get_file_as_bytes(path))
+	assert_eq(result, OK, path)
+	if result != OK:
+		return null
+	image.convert(Image.FORMAT_RGBA8)
+	return image
 
 
 func test_candidate_view_tracks_simulated_walk_turns_and_stops() -> void:
@@ -79,7 +335,7 @@ func test_candidate_view_tracks_simulated_walk_turns_and_stops() -> void:
 	var player := world.spawn("player", Vector2i(4, 4), 4.0, 100.0)
 	var main: MainView = autofree(MainView.new())
 	var design = autofree(Candidate.new())
-	assert_true(design.setup_candidate())
+	assert_true(design.setup_candidate(_manifests()))
 	main.world = world
 	main.player = player
 	main.zone_view = autofree(ZoneView.new())
@@ -117,7 +373,7 @@ func test_candidate_facing_tracks_latest_segment_across_ticks() -> void:
 	var player := world.spawn("player", Vector2i(4, 4), 0.6 / world.tick_length, 100.0)
 	var design = autofree(Candidate.new())
 	var events: Array[Dictionary] = []
-	assert_true(design.setup_candidate())
+	assert_true(design.setup_candidate(_manifests()))
 	design.sync_player(player, world, events, 0.0)
 	player.path = [Vector2i(5, 4), Vector2i(5, 5)]
 	player.command = Commands.move_to(player.id, Vector2i(5, 5))
@@ -138,7 +394,7 @@ func test_candidate_facing_tracks_last_waypoint_segment_in_one_tick() -> void:
 	var player := world.spawn("player", Vector2i(4, 4), 1.25 / world.tick_length, 100.0)
 	var design = autofree(Candidate.new())
 	var events: Array[Dictionary] = []
-	assert_true(design.setup_candidate())
+	assert_true(design.setup_candidate(_manifests()))
 	design.sync_player(player, world, events, 0.0)
 	player.path = [Vector2i(5, 4), Vector2i(5, 5)]
 	player.command = Commands.move_to(player.id, Vector2i(5, 5))
@@ -154,7 +410,7 @@ func test_candidate_keeps_arrival_direction_after_batched_stationary_tick() -> v
 	var player := world.spawn("player", Vector2i(4, 4), 2.0 / world.tick_length, 100.0)
 	var design = autofree(Candidate.new())
 	var events: Array[Dictionary] = []
-	assert_true(design.setup_candidate())
+	assert_true(design.setup_candidate(_manifests()))
 	design.sync_player(player, world, events, 0.0)
 	player.path = [Vector2i(5, 4), Vector2i(5, 5)]
 	player.command = Commands.move_to(player.id, Vector2i(5, 5))

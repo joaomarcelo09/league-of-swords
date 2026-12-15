@@ -55,3 +55,52 @@ func test_layered_sprite_draws_outfit_in_order() -> void:
 		names.append(sprite.get_child(i).name)
 	assert_eq(names, OUTFIT_LAYERS, "children follow layer_draw_order")
 	assert_eq(sprite.modulate, Color.WHITE, "node modulate stays free for hit flashes")
+
+
+func test_flagged_outfit_swaps_keep_pose_and_in_flight_strike() -> void:
+	var view: MainView = autofree(MainView.new())
+	view.character_128_candidate = true
+	view.character_state = CharacterState.new()
+	view.entities_root = Node2D.new()
+	view.add_child(view.entities_root)
+	view._create_player_marker()
+	assert_eq(view.player_sprite_source, "player_design_128")
+	var candidate = view.player_sprite
+	var cached: Texture2D = candidate.pose_layers["tee"].texture
+	var world := WorldSim.new(null, null)
+	var player := Entity.new(1, "player", Vector2.ZERO, 0.0, 100.0)
+	player.swing_phase = "attack"
+	player.swing_facing = "left"
+	var events: Array[Dictionary] = [{"type": "swing_strike", "entity": 1, "swing_id": 14, "facing": "left"}]
+	candidate.sync_player(player, world, events, 0.0)
+	var strike: Sprite2D = candidate.extra_slashes[0]["sprite"]
+	var strike_origin: Vector2 = strike.position * candidate.scale
+	var strike_scale: Vector2 = strike.scale * candidate.scale
+	var marker := view.player_marker
+	var shadow := marker.get_node("Shadow") as Polygon2D
+	assert_false(shadow.visible)
+	for outfit: String in ["wayfarer", "default", "workshop", "default", "surveyor", "default"]:
+		view.character_state.selected_outfit = outfit
+		view._apply_player_outfit()
+		var design = view.player_sprite
+		assert_eq(view.player_marker, marker)
+		assert_eq(design.current_anim, "attack")
+		assert_eq(design.current_dir, "left")
+		assert_eq(design.current_frame, 0)
+		assert_eq(design.extra_slashes[0]["sprite"], strike)
+		assert_eq(strike.position * design.scale, strike_origin)
+		assert_eq(strike.scale * design.scale, strike_scale)
+		design.sync_player(player, world, events, 0.0)
+		assert_eq(design.extra_slashes.size(), 1)
+		if outfit == "default":
+			assert_eq(view.player_sprite_source, "player_design_128")
+			assert_eq(design.textures[design.data["idle"]["south"]["paths"]["tee"]], cached)
+			assert_false(shadow.visible)
+		else:
+			assert_eq(view.player_sprite_source, "player_design")
+			var appearance: Dictionary = CharacterAppearance.load_json(APPEARANCES_PATH)["player_" + outfit]
+			var sheet: String = appearance["sheet_root"] + "/action/attack/west.png"
+			assert_eq(design.body.texture, design.textures[sheet])
+			assert_true(shadow.visible)
+		view._apply_player_outfit()
+		assert_eq(view.player_sprite, design)

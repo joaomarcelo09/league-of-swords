@@ -1,5 +1,10 @@
 {
   "player_default": {
+    "candidate_128": {
+      "locomotion": "res://assets/characters/player_design/staged_locomotion/jgt2/frames.json",
+      "action": "res://assets/characters/player_design/staged_action/jgt5/frames.json",
+      "death": "res://assets/characters/player_design/staged_death/jgt5/frames.json"
+    },
     "layers": {
       "body": "res://assets/characters/placeholder/body.png",
       "clothes": "res://assets/characters/placeholder/clothes.png",

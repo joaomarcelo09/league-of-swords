@@ -277,3 +277,24 @@ func test_player_design_clears_effects_for_travel_and_respawn() -> void:
 	remove_child(view)
 	view.free()
 	_remove_tree(save_root)
+
+
+class InvalidCandidateView extends MainView:
+	func _player_outfit_entry(outfit: String) -> Dictionary:
+		var entry := super._player_outfit_entry(outfit)
+		entry["candidate_128"] = {"locomotion": false}
+		return entry
+
+
+func test_invalid_configured_candidate_uses_complete_legacy_appearance() -> void:
+	var view: MainView = autofree(InvalidCandidateView.new())
+	view.character_128_candidate = true
+	view.character_state = CharacterState.new()
+	view.character_state.selected_outfit = "wayfarer"
+	var sprite = autofree(view._build_player_sprite())
+	assert_eq(view.player_sprite_source, "player_design")
+	assert_eq(sprite.outfit_textures.size(), 20)
+	for direction: String in sprite.DIRECTIONS.values():
+		for action: String in ["idle", "walk", "attack", "recovery", "death"]:
+			var sheet: String = sprite.data[action][direction]["sheet"]
+			assert_true(sprite.outfit_textures[sheet] is Texture2D)
