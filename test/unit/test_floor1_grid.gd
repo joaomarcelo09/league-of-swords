@@ -165,8 +165,9 @@ func test_foliage_cells_match_existing_decor_across_a_chunk_seam() -> void:
 			if zone.decor_at(tile) == "grass_tuft":
 				found += 1
 				assert_true(zone.is_walkable(tile))
-				assert_eq(view.decor_layer.get_cell_source_id(tile), ZoneView.FOLIAGE_SOURCE_ID)
-				assert_eq(view.decor_layer.get_cell_atlas_coords(tile), Vector2i(1, 0))
+				var foliage := view.get_node("DecorLayer/Foliage") as TileMapLayer
+				assert_eq(foliage.get_cell_source_id(tile), ZoneView.FOLIAGE_SOURCE_ID)
+				assert_eq(foliage.get_cell_atlas_coords(tile), Vector2i(1, 0))
 	assert_gt(found, 0)
 	left_view.free()
 	right_view.free()

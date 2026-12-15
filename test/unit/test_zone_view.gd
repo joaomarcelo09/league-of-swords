@@ -194,6 +194,12 @@ func test_decor_layer_gets_cells_for_decor_legend_tiles() -> void:
 	assert_eq(zv.decor_layer.get_parent(), zv, "decor layer is a child of ZoneView (drawn above ground)")
 	assert_eq(zv.decor_layer.tile_set, zv.tile_set, "decor layer shares the ground TileSet")
 
+	var foliage := zv.get_node("DecorLayer/Foliage") as TileMapLayer
+	assert_eq(foliage.get_parent(), zv.decor_layer)
+	assert_eq(foliage.tile_set.tile_size, Vector2i(64, 64))
+	assert_eq(foliage.scale, Vector2(0.5, 0.5))
+	assert_eq(foliage.map_to_local(Vector2i.ONE) * foliage.scale, zv.tile_to_world(Vector2i.ONE))
+	assert_true(foliage.show_behind_parent)
 	var decor_tiles := 0
 	var ids: Dictionary = {}
 	for y: int in range(zone.height):
@@ -202,17 +208,18 @@ func test_decor_layer_gets_cells_for_decor_legend_tiles() -> void:
 			var decor_id := zone.decor_at(t)
 			if decor_id.is_empty():
 				assert_eq(zv.decor_layer.get_cell_source_id(t), -1, "no decor expected at %s" % str(t))
+				assert_eq(foliage.get_cell_source_id(t), -1, "no foliage expected at %s" % str(t))
 				continue
 			decor_tiles += 1
 			ids[decor_id] = true
-			if decor_id == "grass_tuft" or decor_id == "tree":
-				assert_eq(zv.decor_layer.get_cell_source_id(t), ZoneView.FOLIAGE_SOURCE_ID)
-				var expected := Vector2i(0, 0) if decor_id == "tree" else Vector2i(1, 0)
-				assert_eq(zv.decor_layer.get_cell_atlas_coords(t), expected)
+			if ZoneView.FOLIAGE_COORDS.has(decor_id):
+				assert_eq(foliage.get_cell_source_id(t), ZoneView.FOLIAGE_SOURCE_ID)
+				var expected: Vector2i = ZoneView.FOLIAGE_COORDS[decor_id]
+				assert_eq(foliage.get_cell_atlas_coords(t), expected)
 			else:
 				assert_eq(zv.decor_layer.get_cell_source_id(t), ZoneView.ATLAS_SOURCE_ID)
 				assert_eq(zv.decor_layer.get_cell_atlas_coords(t), zv.tileset.decor_coords(decor_id), "decor %s at %s" % [decor_id, str(t)])
-	assert_eq(zv.decor_layer.get_used_cells().size(), decor_tiles)
+	assert_eq(zv.decor_layer.get_used_cells().size() + foliage.get_used_cells().size(), decor_tiles)
 	for want: String in ["grass_tuft", "house", "fountain", "torch", "bones", "crate", "barrel", "rubble"]:
 		assert_true(ids.has(want), "floor1 should place decor '%s'" % want)
 
@@ -261,20 +268,57 @@ func test_default_tileset_without_decor_draws_no_decor() -> void:
 
 func test_rebuild_clears_old_decor() -> void:
 	var zv: ZoneView = autofree(ZoneView.new())
-	zv.build(_floor1_zone())
+	var large := _floor1_zone()
+	zv.build(large)
 	var meadow := zv.get_node("Terrain_grass") as TileMapLayer
-	assert_gt(zv.decor_layer.get_used_cells().size(), 0)
+	var decor := zv.decor_layer
+	var foliage := decor.get_node("Foliage") as TileMapLayer
+	assert_gt(decor.get_used_cells().size(), 0)
+	assert_gt(foliage.get_used_cells().size(), 0)
+	_assert_rebuild_decor(large, zv.tileset, decor, foliage)
 	var small: Zone = Zone.load_files(MAP_PATH, JSON_PATH)
-	zv.build(small)
-	var expected := 0
-	for y: int in range(small.height):
-		for x: int in range(small.width):
-			if not small.decor_at(Vector2i(x, y)).is_empty():
-				expected += 1
-	assert_eq(zv.decor_layer.get_used_cells().size(), expected)
-	assert_eq(zv.get_child_count(), 2, "ground and decor layers are reused")
-	assert_eq(zv.get_node("Terrain_grass"), meadow)
-	assert_eq(meadow.get_used_cells().size(), 1)
+	var base_only := Zone.load_from_strings("b", {
+		"legend": {"b": {"type": "grass", "walkable": true, "decor": "bones"}},
+		"entry": [0, 0],
+	})
+	for zone: Zone in [small, base_only]:
+		assert_true(zone.is_valid())
+		zv.build(zone)
+		assert_eq(zv.decor_layer, decor)
+		assert_eq(zv.get_node("DecorLayer/Foliage"), foliage)
+		assert_eq(zv.get_child_count(), 2, "ground and decor layers are reused")
+		assert_eq(zv.get_node("Terrain_grass"), meadow)
+		assert_eq(meadow.get_used_cells().size(), 1)
+		_assert_rebuild_decor(zone, zv.tileset, decor, foliage)
+
+
+func _assert_rebuild_decor(zone: Zone, tileset: TilesetData, decor: TileMapLayer, foliage: TileMapLayer) -> void:
+	var foliage_coords := {"tree": Vector2i(0, 0), "grass_tuft": Vector2i(1, 0), "rock": Vector2i(2, 0)}
+	var expected_decor: Dictionary = {}
+	var expected_foliage: Dictionary = {}
+	var expected_total := 0
+	for y in range(zone.height):
+		for x in range(zone.width):
+			var cell := Vector2i(x, y)
+			var id := zone.decor_at(cell)
+			if id.is_empty():
+				continue
+			expected_total += 1
+			if foliage_coords.has(id):
+				expected_foliage[cell] = foliage_coords[id]
+			else:
+				expected_decor[cell] = tileset.decor_coords(id)
+	_assert_rebuild_decor_cells(decor, expected_decor, ZoneView.ATLAS_SOURCE_ID)
+	_assert_rebuild_decor_cells(foliage, expected_foliage, ZoneView.FOLIAGE_SOURCE_ID)
+	assert_eq(decor.get_used_cells().size() + foliage.get_used_cells().size(), expected_total)
+
+
+func _assert_rebuild_decor_cells(layer: TileMapLayer, expected: Dictionary, source_id: int) -> void:
+	assert_eq(layer.get_used_cells().size(), expected.size(), str(layer.name))
+	for cell: Vector2i in expected:
+		var label := "%s cell %s" % [layer.name, cell]
+		assert_eq(layer.get_cell_source_id(cell), source_id, label)
+		assert_eq(layer.get_cell_atlas_coords(cell), expected[cell], label)
 
 
 func test_rebuild_removes_unused_road_edges() -> void:
@@ -292,6 +336,7 @@ func test_rebuild_removes_unused_road_edges() -> void:
 	var zv: ZoneView = autofree(ZoneView.new())
 	zv.build(large)
 	var decor := zv.decor_layer
+	var foliage := decor.get_node("Foliage") as TileMapLayer
 	for index in range(ZoneView.ROAD_EDGE_DIRECTIONS.size()):
 		var layer: TileMapLayer = zv.road_edge_layers[index]
 		assert_not_null(layer)
@@ -312,8 +357,9 @@ func test_rebuild_removes_unused_road_edges() -> void:
 		else:
 			assert_null(layer)
 	assert_eq(zv.get_cell_source_id(Vector2i(2, 2)), -1)
-	assert_eq(decor.get_used_cells().size(), 1)
-	assert_eq(decor.get_cell_source_id(Vector2i(1, 0)), ZoneView.FOLIAGE_SOURCE_ID)
+	assert_eq(decor.get_used_cells().size(), 0)
+	assert_eq(foliage.get_used_cells().size(), 1)
+	assert_eq(foliage.get_cell_source_id(Vector2i(1, 0)), ZoneView.FOLIAGE_SOURCE_ID)
 
 	zv.build(grass)
 	assert_eq(zv.decor_layer, decor)
@@ -324,6 +370,7 @@ func test_rebuild_removes_unused_road_edges() -> void:
 	assert_eq(zv.get_child_count(), 1)
 	assert_false(zv.has_node("Terrain_grass"))
 	assert_eq(decor.get_used_cells().size(), 0)
+	assert_eq(foliage.get_used_cells().size(), 0)
 
 
 func test_camera_follow_centres_on_target() -> void:
@@ -389,3 +436,23 @@ func test_main_view_balance_configuration() -> void:
 	var max_dt: Variant = registry.get_balance("sim.max_frame_dt_s")
 	assert_not_null(max_dt, "sim.max_frame_dt_s must be defined in balance.json")
 	assert_gt(float(max_dt), 0.0, "sim.max_frame_dt_s must be positive")
+
+
+func test_meadow_variants_follow_world_cells_across_chunk_layouts() -> void:
+	var data := {"legend": {".": {"type": "grass", "walkable": true}}, "entry": [0, 0]}
+	var full := Zone.load_from_strings("................", data)
+	var slice := Zone.load_from_strings("........", data)
+	var configured: ZoneView = autofree(ZoneView.new())
+	var fallback: ZoneView = autofree(ZoneView.new())
+	fallback.tileset = TilesetData.make_default()
+	var origin := Vector2i(192, 80)
+	configured.build(full, Callable(), origin)
+	fallback.build(slice, Callable(), origin + Vector2i(8, 0))
+	var meadow := configured.get_node("Terrain_grass") as TileMapLayer
+	var other := fallback.get_node("Terrain_grass") as TileMapLayer
+	var variants: Array[Vector2i] = configured.tileset.terrain_sources["grass"]["variants"]
+	for x in range(8):
+		var cell := Vector2i(x, 0)
+		var expected := variants[TilesetData.variant_index(origin + cell + Vector2i(8, 0), variants.size())]
+		assert_eq(meadow.get_cell_atlas_coords(cell + Vector2i(8, 0)), expected)
+		assert_eq(other.get_cell_atlas_coords(cell), expected)

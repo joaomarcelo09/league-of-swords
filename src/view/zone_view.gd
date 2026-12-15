@@ -17,7 +17,8 @@ const SHOP_CUE_TEXTURE_PATH: String = "res://assets/tiles/shop_cues.svg"
 const ROAD_EDGE_SOURCE_ID: int = 6
 const ROAD_EDGE_TEXTURE_PATH: String = "res://assets/tiles/road_edges.svg"
 const FOLIAGE_SOURCE_ID: int = 7
-const FOLIAGE_TEXTURE_PATH: String = "res://assets/tiles/foliage.svg"
+const FOLIAGE_TEXTURE_PATH: String = "res://assets/tiles/foliage.png"
+const FOLIAGE_COORDS := {"tree": Vector2i(0, 0), "grass_tuft": Vector2i(1, 0), "rock": Vector2i(2, 0)}
 const SMITH_CUE_SOURCE_ID: int = 8
 const SMITH_CUE_TEXTURE_PATH: String = "res://assets/tiles/smith_cues.svg"
 const APOTHECARY_CUE_SOURCE_ID: int = 9
@@ -66,6 +67,7 @@ var _atlas_source: TileSetAtlasSource
 var _atlas_fallback: Vector2i
 var _base_ground: TileMapLayer
 var _base_decor: TileMapLayer
+var _foliage: TileMapLayer
 var _terrain_sets: Dictionary = {}
 var _terrain_layers: Dictionary = {}
 static var _terrain_sampling_material: ShaderMaterial
@@ -103,6 +105,8 @@ func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector
 	_ensure_tileset()
 	clear()
 	decor_layer.clear()
+	if _foliage != null:
+		_foliage.clear()
 	shop_cue_layer.clear()
 	if _base_ground != self:
 		_base_ground.clear()
@@ -198,9 +202,8 @@ func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector
 			if decor_id == "guardian_hole":
 				_build_ruin(t)
 			elif tileset.has_decor(decor_id):
-				if tileset_path == TilesetData.DEFAULT_PATH and decor_id in ["tree", "grass_tuft"]:
-					var foliage_coord := Vector2i(0, 0) if decor_id == "tree" else Vector2i(1, 0)
-					decor_layer.set_cell(t, FOLIAGE_SOURCE_ID, foliage_coord)
+				if _foliage != null and FOLIAGE_COORDS.has(decor_id):
+					_foliage.set_cell(t, FOLIAGE_SOURCE_ID, FOLIAGE_COORDS[decor_id])
 				else:
 					var coord := tileset.decor_coords(decor_id)
 					if _atlas_source.has_tile(coord):
@@ -363,10 +366,10 @@ func _grey_atlas(source_px: int, coords: Array[Vector2i]) -> TileSetAtlasSource:
 	return _make_atlas(ImageTexture.create_from_image(img), source_px, grey_coords)
 
 
-func _source_tileset(source: TileSetAtlasSource) -> TileSet:
+func _source_tileset(source: TileSetAtlasSource, source_id: int = ATLAS_SOURCE_ID) -> TileSet:
 	var source_set := TileSet.new()
 	source_set.tile_size = source.texture_region_size
-	source_set.add_source(source, ATLAS_SOURCE_ID)
+	source_set.add_source(source, source_id)
 	return source_set
 
 
@@ -462,12 +465,6 @@ func _ensure_tileset() -> void:
 	for x in range(4):
 		road_edge_source.create_tile(Vector2i(x, 0))
 	ts.add_source(road_edge_source, ROAD_EDGE_SOURCE_ID)
-	var foliage_source := TileSetAtlasSource.new()
-	foliage_source.texture = load(FOLIAGE_TEXTURE_PATH) as Texture2D
-	foliage_source.texture_region_size = Vector2i(32, 32)
-	for x in range(2):
-		foliage_source.create_tile(Vector2i(x, 0))
-	ts.add_source(foliage_source, FOLIAGE_SOURCE_ID)
 	var smith_cue_source := TileSetAtlasSource.new()
 	smith_cue_source.texture = load(SMITH_CUE_TEXTURE_PATH) as Texture2D
 	smith_cue_source.texture_region_size = Vector2i(32, 32)
@@ -520,6 +517,16 @@ func _ensure_tileset() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_ensure_decor_layer()
 	_reset_terrain_layers(source_px)
+	if _foliage != null:
+		_foliage.free()
+		_foliage = null
+	if tileset_path == TilesetData.DEFAULT_PATH:
+		var foliage_coords: Array[Vector2i] = []
+		foliage_coords.assign(FOLIAGE_COORDS.values())
+		var source := _load_atlas(FOLIAGE_TEXTURE_PATH, 64, foliage_coords)
+		if source != null and source.get_tiles_count() == foliage_coords.size():
+			_foliage = _source_layer(decor_layer, "Foliage", _source_tileset(source, FOLIAGE_SOURCE_ID))
+			_foliage.show_behind_parent = true
 
 
 static func tile_to_world_coords(t: Vector2i, p_tile_px: int = DEFAULT_TILE_PX) -> Vector2:
