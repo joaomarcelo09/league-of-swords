@@ -37,6 +37,14 @@ const RUIN_WAYFINDING_SOURCE_ID: int = 14
 const RUIN_WAYFINDING_TEXTURE_PATH: String = "res://assets/tiles/ruin_wayfinding.svg"
 const EASTERN_BEACON_SOURCE_ID: int = 15
 const EASTERN_BEACON_TEXTURE_PATH: String = "res://assets/tiles/eastern_beacon.svg"
+const PROP_TEXTURE_PATH := "res://assets/tiles/landmark_props.png"
+const PROP_COORDS := {
+	"fountain": Vector2i(2, 2), "torch": Vector2i(3, 2), "bones": Vector2i(4, 2),
+	"crate": Vector2i(5, 2), "barrel": Vector2i(6, 2), "rubble": Vector2i(7, 2),
+	"tower": Vector2i(4, 3),
+}
+const LANDMARK_ORIGINS := {"fountain": Vector2i(6, 4), "tower": Vector2i(0, 4)}
+const LANDMARK_INSETS := {"fountain": [0, 0], "tower": [2, 1, 0, 0, 1, 2]}
 const ROAD_EDGE_DIRECTIONS: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const RUIN_LAYER_NAMES := ["Foundation", "Shadow", "Stairs", "Walls", "Pillars", "Decoration"]
 
@@ -74,6 +82,7 @@ var _architecture: TileMapLayer
 var _parapet_backing: TileMapLayer
 var _generic_shop_cues: TileMapLayer
 var _foliage: TileMapLayer
+var _props: TileMapLayer
 var _road_edge_set: TileSet
 var _path_shoulder_set: TileSet
 var _terrain_sets: Dictionary = {}
@@ -106,13 +115,15 @@ func load_tileset(path: String = tileset_path) -> TilesetData:
 	return tileset
 
 
-func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector2i = Vector2i.ZERO) -> void:
+func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector2i = Vector2i.ZERO, neighbor_decor: Callable = Callable()) -> void:
 	current_zone = zone
 	if tileset == null:
 		load_tileset(tileset_path)
 	_ensure_tileset()
 	clear()
 	decor_layer.clear()
+	if _props != null:
+		_props.clear()
 	if _foliage != null:
 		_foliage.clear()
 	if _architecture != null:
@@ -147,6 +158,7 @@ func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector
 		return
 
 	var arena := _arena_bounds(zone)
+	var landmark_cells: Dictionary = {}
 	for y in range(zone.height):
 		for x in range(zone.width):
 			var t := Vector2i(x, y)
@@ -227,6 +239,10 @@ func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector
 					_foliage.set_cell(t, FOLIAGE_SOURCE_ID, FOLIAGE_COORDS[decor_id])
 				else:
 					var coord := tileset.decor_coords(decor_id)
+					if _props != null and PROP_COORDS.get(decor_id) == coord:
+						var prop_coord := _prop_coord(zone, t, decor_id, neighbor_decor, landmark_cells)
+						_props.set_cell(t, ATLAS_SOURCE_ID, prop_coord)
+						continue
 					if _architecture != null and is_architecture_decor(decor_id):
 						var source := _architecture.tile_set.get_source(ATLAS_SOURCE_ID) as TileSetAtlasSource
 						if source.has_tile(coord):
@@ -241,9 +257,51 @@ func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector
 	_remove_unused_terrain_layers()
 
 
+func _prop_coord(zone: Zone, tile: Vector2i, decor_id: String, neighbor_decor: Callable, cached: Dictionary) -> Vector2i:
+	if LANDMARK_ORIGINS.has(decor_id) and not cached.has(tile):
+		_resolve_landmark(zone, tile, decor_id, neighbor_decor, cached)
+	return cached.get(tile, PROP_COORDS[decor_id])
+
+
+func _resolve_landmark(zone: Zone, tile: Vector2i, decor_id: String, neighbor_decor: Callable, cached: Dictionary) -> void:
+	var insets: Array = LANDMARK_INSETS[decor_id]
+	var side := insets.size()
+	var origin := tile
+	var cells: Array[Vector2i] = [tile]
+	var visited := {tile: true}
+	var index := 0
+	while index < cells.size():
+		var cell := cells[index]
+		index += 1
+		origin = origin.min(cell)
+		for direction: Vector2i in ROAD_EDGE_DIRECTIONS:
+			var adjacent := cell + direction
+			if visited.has(adjacent):
+				continue
+			visited[adjacent] = true
+			var adjacent_id := zone.decor_at(adjacent)
+			if not zone.is_in_bounds(adjacent) and neighbor_decor.is_valid():
+				adjacent_id = neighbor_decor.call(adjacent)
+			if adjacent_id == decor_id:
+				cells.append(adjacent)
+		if cells.size() > side * side:
+			break
+
+	var expected: Array[Vector2i] = []
+	for y in range(side):
+		for x in range(insets[y], side - insets[y]):
+			expected.append(origin + Vector2i(x, y))
+	var matches := cells.size() == expected.size() and expected.all(func(cell: Vector2i) -> bool: return cells.has(cell))
+	var atlas_origin: Vector2i = LANDMARK_ORIGINS[decor_id]
+	for cell: Vector2i in cells:
+		cached[cell] = atlas_origin + cell - origin if matches else PROP_COORDS[decor_id]
+
+
 func _build_ground(tile: Vector2i, type_name: String, tile_offset: Vector2i, use_terrain_source: bool) -> void:
 	var family := type_name
-	if not tileset.terrain_sources.has(type_name) and not tileset.tiles.has(type_name) and not tileset.variants.has(type_name):
+	var mapped := tileset.tiles.has(type_name) or tileset.variants.has(type_name)
+	var terrain := tileset.terrain_sources.has(type_name) and not (tileset.is_default and type_name in ["gate", "gate_post"])
+	if not mapped and not terrain:
 		family = TilesetData.FALLBACK_TERRAIN
 	if use_terrain_source and _terrain_sets.has(family):
 		var layer: TileMapLayer = _terrain_layers.get(family)
@@ -453,6 +511,8 @@ func _reset_terrain_layers(source_px: int) -> void:
 		decor_layer.move_child(_base_decor, 0)
 	for family: String in tileset.terrain_sources:
 		var data: Dictionary = tileset.terrain_sources[family]
+		if data["atlas"] == PROP_TEXTURE_PATH and not tileset.tiles.has(family):
+			continue
 		var coords: Array[Vector2i] = data["variants"]
 		var source := _load_atlas(data["atlas"], data["source_tile_px"], coords)
 		if source == null or coords.any(func(coord: Vector2i) -> bool: return not source.has_tile(coord)):
@@ -575,6 +635,7 @@ func _ensure_tileset() -> void:
 	_ensure_decor_layer()
 	_reset_terrain_layers(source_px)
 	_reset_architecture_layers()
+	_reset_prop_layer()
 	if _foliage != null:
 		_foliage.free()
 		_foliage = null
@@ -585,6 +646,28 @@ func _ensure_tileset() -> void:
 		if source != null and source.get_tiles_count() == foliage_coords.size():
 			_foliage = _source_layer(decor_layer, "Foliage", _source_tileset(source, FOLIAGE_SOURCE_ID))
 			_foliage.show_behind_parent = true
+
+
+func _reset_prop_layer() -> void:
+	if _props != null:
+		_props.free()
+		_props = null
+	if tileset_path != TilesetData.DEFAULT_PATH:
+		return
+	if _atlas_source.texture.resource_path not in [TilesetData.DEFAULT_ATLAS, "res://assets/tiles/floor1_tiles.png"]:
+		return
+	var coords: Array[Vector2i] = []
+	coords.assign(PROP_COORDS.values())
+	for id: String in LANDMARK_ORIGINS:
+		var origin: Vector2i = LANDMARK_ORIGINS[id]
+		var insets: Array = LANDMARK_INSETS[id]
+		for y in range(insets.size()):
+			for x in range(insets[y], insets.size() - insets[y]):
+				coords.append(origin + Vector2i(x, y))
+	var source := _load_atlas(PROP_TEXTURE_PATH, 64, coords)
+	if source != null and source.get_tiles_count() == coords.size():
+		_props = _source_layer(decor_layer, "LandmarkProps", _source_tileset(source))
+		_props.show_behind_parent = true
 
 
 static func is_architecture_decor(decor_id: String) -> bool:

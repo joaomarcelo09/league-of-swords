@@ -195,7 +195,7 @@ func test_ruin_visual_layers_align_and_clear_on_reload() -> void:
 	var room_layers := [&"DecorLayer", &"RuinFoundation", &"RuinShadow", &"RuinStairs",
 		&"RuinWalls", &"RuinPillars", &"RuinDecoration", &"RuinEntrance"]
 	var exterior_layers := [&"Terrain_path", &"Terrain_grass", &"PathShoulders"] + room_layers
-	var decor_children := [&"ShopCueLayer", &"GenericShopCues", &"Architecture", &"Foliage"]
+	var decor_children := [&"ShopCueLayer", &"GenericShopCues", &"Architecture", &"LandmarkProps", &"Foliage"]
 	var layer_name := func(layer: Node) -> StringName: return layer.name
 	view.build(zone)
 	assert_eq(view.get_children().map(layer_name), exterior_layers)
@@ -226,6 +226,14 @@ func test_ruin_visual_layers_align_and_clear_on_reload() -> void:
 				assert_true(source.has_tile(coords))
 				assert_eq(layer.get_cell_source_id(cell), ZoneView.RUIN_SOURCE_ID)
 				assert_eq(layer.get_cell_atlas_coords(cell), coords)
+	var props := view.get_node("DecorLayer/LandmarkProps") as TileMapLayer
+	assert_true(props.show_behind_parent)
+	assert_eq(props.get_used_cells().size(), 2)
+	for cell: Vector2i in [Vector2i(8, 3), Vector2i(11, 14)]:
+		assert_eq(props.get_cell_source_id(cell), ZoneView.ATLAS_SOURCE_ID)
+		assert_eq(props.get_cell_atlas_coords(cell), Vector2i(7, 2))
+		assert_eq(view.decor_layer.get_cell_source_id(cell), -1)
+
 	var exterior_cells := _ruin_visual_cells(view)
 	var retained_layers := view.get_children().slice(3)
 	view.build(room)

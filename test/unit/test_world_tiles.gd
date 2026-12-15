@@ -393,9 +393,9 @@ func test_other_atlas_cells_preserve_original_art() -> void:
 
 func test_native_architecture_modules_and_legacy_samples() -> void:
 	var ts := _tileset()
-	var native := _architecture_png(ZoneView.ARCHITECTURE_TEXTURE_PATH)
-	var world_atlas := _architecture_png(TilesetData.DEFAULT_ATLAS)
-	var floor_atlas := _architecture_png(ATLAS_PATH)
+	var native := _read_atlas_png(ZoneView.ARCHITECTURE_TEXTURE_PATH)
+	var world_atlas := _read_atlas_png(TilesetData.DEFAULT_ATLAS)
+	var floor_atlas := _read_atlas_png(ATLAS_PATH)
 	if native.is_empty() or world_atlas.is_empty() or floor_atlas.is_empty():
 		return
 	assert_eq(native.get_size(), Vector2i(512, 448))
@@ -479,7 +479,84 @@ func _assert_architecture_layer(path: String, roles: Array[String]) -> void:
 		assert_eq(view.decor_layer.get_cell_source_id(tile), -1)
 
 
-func _architecture_png(path: String) -> Image:
+func _read_atlas_png(path: String) -> Image:
 	var image := Image.new()
 	assert_eq(image.load_png_from_buffer(FileAccess.get_file_as_bytes(path)), OK, path)
 	return image
+
+
+func test_landmark_props_keep_native_silhouettes_and_legacy_samples() -> void:
+	var path := "res://assets/tiles/landmark_props.png"
+	var native := _read_atlas_png(path)
+	var texture := load(path) as Texture2D
+	assert_not_null(texture)
+	if native.is_empty() or texture == null:
+		return
+	var runtime := texture.get_image()
+	assert_eq(native.get_size(), Vector2i(512, 640))
+	assert_eq(runtime.get_size(), native.get_size())
+	var ground := [Vector2i(0, 3), Vector2i(1, 3)]
+	var cells := ground + [Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2), Vector2i(5, 2),
+		Vector2i(6, 2), Vector2i(7, 2), Vector2i(4, 3)]
+	for legacy_path: String in [ATLAS_PATH, TilesetData.DEFAULT_ATLAS]:
+		var legacy := _read_atlas_png(legacy_path)
+		if legacy.is_empty():
+			continue
+		for cell: Vector2i in cells:
+			var art := native.get_region(Rect2i(cell * 64, Vector2i(64, 64)))
+			var visible := runtime.get_region(Rect2i(cell * 64, Vector2i(64, 64)))
+			if cell in ground:
+				assert_eq(visible.detect_alpha(), Image.ALPHA_NONE, str(cell))
+			else:
+				var bounds := visible.get_used_rect()
+				assert_true(Rect2i(1, 1, 62, 62).encloses(bounds), str(cell))
+				assert_between(bounds.end.y, 52, 63, "Prop contact near the baseline at %s" % str(cell))
+				assert_gt(_opaque_pixel_count(runtime, cell, 64), 100, str(cell))
+			var samples_match := true
+			for y in range(32):
+				for x in range(32):
+					var pixel := Vector2i(x, y)
+					samples_match = samples_match and legacy.get_pixelv(cell * 32 + pixel) == art.get_pixelv(pixel * 2 + Vector2i.ONE)
+			assert_true(samples_match, "%s samples native prop %s" % [legacy_path, cell])
+	assert_ne(native.get_region(Rect2i(0, 192, 64, 64)).get_data(), native.get_region(Rect2i(64, 192, 64, 64)).get_data())
+
+
+func test_fountain_quadrants_join_and_isolated_landmarks_have_their_own_cells() -> void:
+	var path := "res://assets/tiles/landmark_props.png"
+	var native := _read_atlas_png(path)
+	if native.is_empty():
+		return
+	var basin := native.get_region(Rect2i(384, 256, 128, 128))
+	for point: Vector2i in [Vector2i(63, 78), Vector2i(64, 78), Vector2i(49, 63), Vector2i(49, 64)]:
+		assert_eq(basin.get_pixelv(point).a, 1.0, str(point))
+	assert_true(Rect2i(1, 1, 126, 126).encloses(basin.get_used_rect()))
+	assert_gt(basin.get_used_rect().size.x, 110)
+	var zone := Zone.load_from_strings("f.t", {
+		"legend": {
+			"f": {"type": "floor", "walkable": false, "decor": "fountain"},
+			"t": {"type": "floor", "walkable": false, "decor": "tower"},
+			".": {"type": "floor", "walkable": true},
+		},
+		"entry": [1, 0],
+	})
+	for base_path: String in [ATLAS_PATH, TilesetData.DEFAULT_ATLAS]:
+		var view: ZoneView = autofree(ZoneView.new())
+		view.load_tileset().atlas_path = base_path
+		view.build(zone)
+		var layer := view.get_node("DecorLayer/LandmarkProps") as TileMapLayer
+		assert_eq(layer.get_used_cells().size(), 2)
+		for cell: Vector2i in [Vector2i.ZERO, Vector2i(2, 0)]:
+			var expected := Vector2i(2, 2) if cell == Vector2i.ZERO else Vector2i(4, 3)
+			assert_eq(layer.get_cell_source_id(cell), ZoneView.ATLAS_SOURCE_ID)
+			assert_eq(layer.get_cell_atlas_coords(cell), expected)
+			assert_eq(view.decor_layer.get_cell_source_id(cell), -1)
+		view.tileset_path = "res://data/tilesets/isolated_fixture.json"
+		view.tile_set = null
+		view.build(zone)
+		assert_false(is_instance_valid(layer))
+		for cell: Vector2i in [Vector2i.ZERO, Vector2i(2, 0)]:
+			var expected := Vector2i(2, 2) if cell == Vector2i.ZERO else Vector2i(4, 3)
+			assert_eq(view.decor_layer.get_cell_source_id(cell), ZoneView.ATLAS_SOURCE_ID)
+			assert_eq(view.decor_layer.get_cell_atlas_coords(cell), expected)
+		view.build(null)
+		assert_eq(view.decor_layer.get_used_cells().size(), 0)

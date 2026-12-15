@@ -163,9 +163,20 @@ func test_gorvak_arena_ground_is_framed_without_covering_walls_or_decor() -> voi
 		var layer := zv.get_node("Terrain_" + type_name) as TileMapLayer
 		var coords: Array[Vector2i] = zv.tileset.terrain_sources[type_name]["variants"]
 		_assert_ground_cell(_ground_layers(zv), layer, cell, coords[TilesetData.variant_index(cell, coords.size())])
-	assert_eq(zv.decor_layer.get_cell_atlas_coords(Vector2i(42, 30)), zv.tileset.decor_coords("bones"))
+	var bones := Vector2i(42, 30)
+	var props := zv.get_node("DecorLayer/LandmarkProps") as TileMapLayer
+	assert_eq(zv.get_cell_source_id(bones), ZoneView.ARENA_SOURCE_ID)
+	assert_eq(zv.get_cell_atlas_coords(bones), Vector2i.ZERO)
+	assert_eq(zv.decor_layer.get_cell_source_id(bones), -1)
+	assert_eq(props.get_cell_source_id(bones), ZoneView.ATLAS_SOURCE_ID)
+	assert_eq(props.get_cell_atlas_coords(bones), Vector2i(4, 2))
+	assert_eq(props.get_parent(), zv.decor_layer)
+	assert_true(props.show_behind_parent)
+	assert_false(zv.decor_layer.show_behind_parent)
+	assert_eq(props.map_to_local(bones) * props.scale, zv.tile_to_world(bones))
 	zv.build(Zone.load_files(MAP_PATH, JSON_PATH))
 	assert_eq(zv.get_cell_source_id(Vector2i(52, 33)), -1)
+	assert_eq(props.get_cell_source_id(bones), -1)
 
 
 func test_variants_are_deterministic_for_same_coord() -> void:
@@ -220,6 +231,17 @@ func test_decor_layer_gets_cells_for_decor_legend_tiles() -> void:
 	assert_eq(foliage.map_to_local(Vector2i.ONE) * foliage.scale, zv.tile_to_world(Vector2i.ONE))
 	assert_true(foliage.show_behind_parent)
 	var architecture := zv.get_node("DecorLayer/Architecture") as TileMapLayer
+	var props := zv.get_node("DecorLayer/LandmarkProps") as TileMapLayer
+	assert_eq(props.get_parent(), zv.decor_layer)
+	assert_true(props.show_behind_parent)
+	var layer_name := func(layer: Node) -> StringName: return layer.name
+	assert_eq(zv.decor_layer.get_children().map(layer_name),
+		[&"ShopCueLayer", &"GenericShopCues", &"Architecture", &"LandmarkProps", &"Foliage"])
+	assert_eq(props.scale, Vector2(0.5, 0.5))
+	var atlas := props.tile_set.get_source(ZoneView.ATLAS_SOURCE_ID) as TileSetAtlasSource
+	assert_eq(atlas.texture.resource_path, "res://assets/tiles/landmark_props.png")
+	assert_eq(atlas.texture_region_size, Vector2i(64, 64))
+	assert_true(atlas.use_texture_padding)
 	var decor_tiles := 0
 	var ids: Dictionary = {}
 	for y: int in range(zone.height):
@@ -229,6 +251,7 @@ func test_decor_layer_gets_cells_for_decor_legend_tiles() -> void:
 			if decor_id.is_empty():
 				assert_eq(zv.decor_layer.get_cell_source_id(t), -1, "no decor expected at %s" % str(t))
 				assert_eq(foliage.get_cell_source_id(t), -1, "no foliage expected at %s" % str(t))
+				assert_eq(props.get_cell_source_id(t), -1, "no prop expected at %s" % str(t))
 				continue
 			decor_tiles += 1
 			ids[decor_id] = true
@@ -240,9 +263,11 @@ func test_decor_layer_gets_cells_for_decor_legend_tiles() -> void:
 				assert_eq(architecture.get_cell_source_id(t), ZoneView.ATLAS_SOURCE_ID)
 				assert_eq(architecture.get_cell_atlas_coords(t), zv.tileset.decor_coords(decor_id))
 			else:
-				assert_eq(zv.decor_layer.get_cell_source_id(t), ZoneView.ATLAS_SOURCE_ID)
-				assert_eq(zv.decor_layer.get_cell_atlas_coords(t), zv.tileset.decor_coords(decor_id), "decor %s at %s" % [decor_id, str(t)])
-	assert_eq(zv.decor_layer.get_used_cells().size() + foliage.get_used_cells().size() + architecture.get_used_cells().size(), decor_tiles)
+				assert_eq(props.get_cell_source_id(t), ZoneView.ATLAS_SOURCE_ID)
+				var coord := Vector2i(6, 4) + t - Vector2i(8, 7) if decor_id == "fountain" else zv.tileset.decor_coords(decor_id)
+				assert_eq(props.get_cell_atlas_coords(t), coord, "decor %s at %s" % [decor_id, str(t)])
+				assert_eq(zv.decor_layer.get_cell_source_id(t), -1)
+	assert_eq(zv.decor_layer.get_used_cells().size() + foliage.get_used_cells().size() + architecture.get_used_cells().size() + props.get_used_cells().size(), decor_tiles)
 	for want: String in ["grass_tuft", "house", "fountain", "torch", "bones", "crate", "barrel", "rubble"]:
 		assert_true(ids.has(want), "floor1 should place decor '%s'" % want)
 
@@ -271,7 +296,9 @@ func test_missing_decor_id_is_skipped_safely() -> void:
 	assert_true(zone.is_valid())
 	var zv: ZoneView = autofree(ZoneView.new())
 	zv.build(zone)
-	assert_eq(zv.decor_layer.get_cell_atlas_coords(Vector2i(1, 1)), zv.tileset.decor_coords("bones"))
+	var props := zv.get_node("DecorLayer/LandmarkProps") as TileMapLayer
+	_assert_rebuild_decor_cells(props, {Vector2i(1, 1): Vector2i(4, 2)}, ZoneView.ATLAS_SOURCE_ID)
+	assert_eq(zv.decor_layer.get_cell_source_id(Vector2i(1, 1)), -1)
 	assert_eq(zv.decor_layer.get_cell_source_id(Vector2i(2, 1)), -1, "unknown decor id draws nothing")
 	assert_eq((zv.get_node("Terrain_floor") as TileMapLayer).get_cell_source_id(Vector2i(2, 1)), ZoneView.ATLAS_SOURCE_ID, "ground still drawn under unknown decor")
 	# Decor never changes logic: both tiles stay walkable as the legend says.
@@ -304,8 +331,10 @@ func test_rebuild_clears_old_decor() -> void:
 	var foliage := decor.get_node("Foliage") as TileMapLayer
 	var architecture := decor.get_node("Architecture") as TileMapLayer
 	var generic := decor.get_node("GenericShopCues") as TileMapLayer
+	var props := decor.get_node("LandmarkProps") as TileMapLayer
 	var professions := zv.shop_cue_layer
-	assert_eq(decor.get_used_cells().size(), 37)
+	assert_eq(decor.get_used_cells().size(), 0)
+	assert_eq(props.get_used_cells().size(), 37)
 	assert_eq(architecture.get_used_cells().size(), 44)
 	assert_gt(foliage.get_used_cells().size(), 0)
 	_assert_rebuild_decor(large, zv, decor, architecture, foliage)
@@ -336,6 +365,7 @@ func test_rebuild_clears_old_decor() -> void:
 		assert_eq(decor.get_node("Foliage"), foliage)
 		assert_eq(decor.get_node("Architecture"), architecture)
 		assert_eq(decor.get_node("GenericShopCues"), generic)
+		assert_eq(decor.get_node("LandmarkProps"), props)
 		assert_eq(zv.shop_cue_layer, professions)
 		assert_true(architecture.get_used_cells().is_empty())
 		var expected_children := 4 if zone == small else 2
@@ -347,7 +377,7 @@ func test_rebuild_clears_old_decor() -> void:
 
 func _assert_rebuild_decor(zone: Zone, view: ZoneView, decor: TileMapLayer, architecture: TileMapLayer, foliage: TileMapLayer) -> void:
 	var foliage_coords := {"tree": Vector2i(0, 0), "grass_tuft": Vector2i(1, 0), "rock": Vector2i(2, 0)}
-	var expected_decor: Dictionary = {}
+	var expected_props: Dictionary = {}
 	var expected_architecture: Dictionary = {}
 	var expected_foliage: Dictionary = {}
 	var expected_total := 0
@@ -363,11 +393,14 @@ func _assert_rebuild_decor(zone: Zone, view: ZoneView, decor: TileMapLayer, arch
 			elif id == "house" or id.begins_with("house_") or id.begins_with("shop_"):
 				expected_architecture[cell] = view.tileset.decor_coords(id)
 			else:
-				expected_decor[cell] = view.tileset.decor_coords(id)
-	_assert_rebuild_decor_cells(decor, expected_decor, ZoneView.ATLAS_SOURCE_ID)
+				var coord := Vector2i(6, 4) + cell - Vector2i(8, 7) if id == "fountain" else view.tileset.decor_coords(id)
+				expected_props[cell] = coord
+	var props := decor.get_node("LandmarkProps") as TileMapLayer
+	_assert_rebuild_decor_cells(decor, {}, ZoneView.ATLAS_SOURCE_ID)
+	_assert_rebuild_decor_cells(props, expected_props, ZoneView.ATLAS_SOURCE_ID)
 	_assert_rebuild_decor_cells(architecture, expected_architecture, ZoneView.ATLAS_SOURCE_ID)
 	_assert_rebuild_decor_cells(foliage, expected_foliage, ZoneView.FOLIAGE_SOURCE_ID)
-	assert_eq(decor.get_used_cells().size() + architecture.get_used_cells().size() + foliage.get_used_cells().size(), expected_total)
+	assert_eq(decor.get_used_cells().size() + architecture.get_used_cells().size() + foliage.get_used_cells().size() + props.get_used_cells().size(), expected_total)
 	assert_true((decor.get_node("GenericShopCues") as TileMapLayer).get_used_cells().is_empty())
 	assert_true(view.shop_cue_layer.get_used_cells().is_empty())
 

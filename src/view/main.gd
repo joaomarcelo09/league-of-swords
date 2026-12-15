@@ -500,21 +500,23 @@ func _sync_chunk_views() -> void:
 		view.setup(registry)
 		var offset := chunked_world.chunk_offset(chunk_id)
 		var neighbors: Dictionary = {}
-		var neighbor_type := func(local_tile: Vector2i) -> String:
-			var world_tile := offset + local_tile
-			var neighbor_id := chunked_world.map.chunk_id_at_tile(world_tile)
+		var neighbor_zone := func(local_tile: Vector2i) -> Zone:
+			var neighbor_id := chunked_world.map.chunk_id_at_tile(offset + local_tile)
 			if neighbor_id.is_empty():
-				return ""
+				return null
 			if not neighbors.has(neighbor_id):
 				var neighbor := chunked_world.zone_for(neighbor_id)
 				if neighbor == null and chunked_world.loader._zone_loader.is_valid():
 					neighbor = chunked_world.loader._zone_loader.call(neighbor_id)
 				neighbors[neighbor_id] = neighbor
-			var neighbor: Zone = neighbors[neighbor_id]
-			if neighbor == null:
-				return ""
-			return neighbor.tile_type(world_tile - chunked_world.chunk_offset(neighbor_id))
-		view.build(chunk_zone, neighbor_type, offset)
+			return neighbors[neighbor_id]
+		var neighbor_type := func(local_tile: Vector2i) -> String:
+			var neighbor: Zone = neighbor_zone.call(local_tile)
+			return neighbor.tile_type(chunked_world.local_tile_at(offset + local_tile)) if neighbor != null else ""
+		var neighbor_decor := func(local_tile: Vector2i) -> String:
+			var neighbor: Zone = neighbor_zone.call(local_tile)
+			return neighbor.decor_at(chunked_world.local_tile_at(offset + local_tile)) if neighbor != null else ""
+		view.build(chunk_zone, neighbor_type, offset, neighbor_decor)
 		if chunk_id == "floor1_x1_y1":
 			var cue := LedgerCue.new()
 			cue.position = ZoneView.tile_to_world_coords(Vector2i(12, 28), zone_view.tile_px)

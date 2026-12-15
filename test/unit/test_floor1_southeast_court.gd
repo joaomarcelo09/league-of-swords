@@ -13,6 +13,7 @@ func test_court_preserves_baseline_collision_and_opens_paving() -> void:
 	assert_true(baseline.is_valid(), str(baseline.errors))
 	var view: ZoneView = autofree(ZoneView.new())
 	view.build(zone)
+	var props := view.get_node("DecorLayer/LandmarkProps") as TileMapLayer
 	var opened := 0
 	for y: int in range(32):
 		for x: int in range(32):
@@ -30,12 +31,21 @@ func test_court_preserves_baseline_collision_and_opens_paving() -> void:
 				assert_eq(zone.tile_type(tile), "town_floor", str(tile))
 				assert_eq(zone.decor_at(tile), "", str(tile))
 				assert_eq(view.decor_layer.get_cell_source_id(tile), -1, str(tile))
+				assert_eq(props.get_cell_source_id(tile), -1, str(tile))
 			elif x == 30 and y >= 4 and y < 28 or (x == 31 and y == 5):
 				assert_eq(zone.tile_type(tile), "court_floor", str(tile))
 				assert_eq(zone.decor_at(tile), baseline.decor_at(tile), str(tile))
 			else:
 				assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str(tile))
 				assert_eq(zone.decor_at(tile), baseline.decor_at(tile), str(tile))
+	var torch := Vector2i(3, 1)
+	assert_eq(zone.decor_at(torch), "torch")
+	assert_false(zone.is_walkable(torch))
+	assert_true(zone.is_safe(torch))
+	assert_eq(props.get_cell_source_id(torch), ZoneView.ATLAS_SOURCE_ID)
+	assert_eq(props.get_cell_atlas_coords(torch), Vector2i(3, 2))
+	assert_eq(props.map_to_local(torch) * props.scale, view.tile_to_world(torch))
+
 	assert_eq(opened, 47)
 	assert_true(zone.spawns.is_empty())
 	assert_true(zone.spawn_areas.is_empty())

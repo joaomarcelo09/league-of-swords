@@ -41,6 +41,16 @@
     "source_tile_px": 64,
     "variants": [[5, 1]]
   },
+  "gate": {
+    "atlas": "res://assets/tiles/landmark_props.png",
+    "source_tile_px": 64,
+    "variants": [[0, 3]]
+  },
+  "gate_post": {
+    "atlas": "res://assets/tiles/landmark_props.png",
+    "source_tile_px": 64,
+    "variants": [[1, 3]]
+  },
   "": {
     "atlas": "res://assets/tiles/stonework.png",
     "source_tile_px": 64,
