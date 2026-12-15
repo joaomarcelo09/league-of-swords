@@ -171,3 +171,45 @@ func test_foliage_keeps_placement_walkability_and_actor_draw_order() -> void:
 	for cell: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(3, 0)]:
 		assert_eq(legacy.decor_layer.get_cell_source_id(cell), ZoneView.ATLAS_SOURCE_ID)
 		assert_eq(legacy.decor_layer.get_cell_atlas_coords(cell), view.tileset.decor_coords(zone.decor_at(cell)))
+
+
+class NpcRoomView extends MainView:
+	func _ready() -> void:
+		pass
+
+
+func test_npc_room_rebuild_preserves_feet_sort_and_label_attachment() -> void:
+	var view := NpcRoomView.new()
+	add_child_autofree(view)
+	view.set_process(false)
+	var root := _make_entities_root()
+	view.entities_root = root
+	view.zone_view = _zone_view
+	view.zone = view._load_travel_zone("tavi_house")
+	view._create_npc_views()
+	assert_eq(view.npc_views.size(), 1)
+	var tavi: NpcView = view.npc_views[0]
+	assert_eq(tavi.get_parent(), root)
+	assert_eq(tavi.label.get_parent(), tavi)
+	assert_eq(tavi.label.text, "Merchant Tavi")
+	assert_eq(tavi.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+	assert_eq(NpcView.FIGURE_RECT.position + NpcView.FOOT_ANCHOR * NpcView.WORLD_SCALE, Vector2.ZERO)
+	assert_eq(tavi.position, _zone_view.tile_to_world(tavi.tile))
+	assert_eq(tavi.z_index, 0)
+	assert_gt(tavi.label.z_index, 0)
+	var player := Node2D.new()
+	root.add_child(player)
+	for feet_offset: int in [-8, 0, 8]:
+		player.position = tavi.position + Vector2(0, feet_offset)
+		assert_eq(tavi.z_index, player.z_index)
+		assert_eq(EntityLayer.is_in_front(tavi.position.y, player.position.y), feet_offset < 0)
+		assert_eq(tavi.label.global_position, tavi.global_position + tavi.label.position)
+	view.zone = view._load_travel_zone("cartographer_house")
+	view._create_npc_views(true)
+	assert_eq(view.npc_views.size(), 1)
+	var neris: NpcView = view.npc_views[0]
+	assert_eq(neris.label.text, "Cartographer Neris")
+	assert_eq(neris.label.get_parent(), neris)
+	assert_null(tavi.get_parent())
+	assert_false(tavi.label.is_inside_tree())
+	assert_true(tavi.is_queued_for_deletion())
