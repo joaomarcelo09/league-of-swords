@@ -990,3 +990,37 @@ func test_visual_armor_resolution_is_read_only_and_accepts_only_owned_supported_
 	assert_eq(candidate.equipped_armor(_inventory, owner), "")
 	assert_true(_inventory.unequip(owner, "armor"))
 	assert_eq(candidate.equipped_armor(_inventory, owner), "")
+
+
+func test_visual_weapon_resolution_accepts_only_owned_supported_weapon_slots() -> void:
+	var candidate = preload("res://src/view/player_design_candidate.gd")
+	var owner := "character:1"
+	var other := "character:2"
+	assert_eq(candidate.equipped_weapon(null, owner), "")
+	assert_eq(candidate.equipped_weapon(Inventory.new(), owner), "")
+	assert_eq(candidate.equipped_weapon(_inventory, owner), "")
+	for id: String in candidate.WEAPON_IDS:
+		var uid := _inventory.create(id, owner)
+		assert_true(_inventory.equip(owner, uid))
+		var snapshot := _inventory.to_dict()
+		assert_eq(candidate.equipped_weapon(_inventory, owner), id)
+		assert_eq(candidate.equipped_weapon(_inventory, other), "")
+		assert_eq(_inventory.to_dict(), snapshot)
+	var armor := _inventory.create("iron_plate", owner)
+	var foreign := _inventory.create("iron_sword", other)
+	var unknown := _inventory.create("iron_sword", owner)
+	_inventory._items[unknown]["def_id"] = "unknown_weapon"
+	var bow := _inventory.create("hunting_bow", owner)
+	assert_true(_inventory.equip(owner, bow))
+	assert_eq(candidate.equipped_weapon(_inventory, owner), "")
+	for uid: int in [armor, foreign, unknown, 99999]:
+		_inventory._equipment[owner]["weapon"] = uid
+		var snapshot := _inventory.to_dict()
+		assert_eq(candidate.equipped_weapon(_inventory, owner), "", "invalid weapon UID %d" % uid)
+		assert_eq(_inventory.to_dict(), snapshot)
+	var wrong_type := _inventory.create("iron_sword", owner)
+	assert_true(_inventory.equip(owner, wrong_type))
+	_item_db.get_item("iron_sword")["type"] = "armor"
+	assert_eq(candidate.equipped_weapon(_inventory, owner), "")
+	assert_true(_inventory.unequip(owner, "weapon"))
+	assert_eq(candidate.equipped_weapon(_inventory, owner), "")

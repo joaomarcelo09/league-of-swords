@@ -19,9 +19,16 @@ const ARMOR_IDS := ["leather_vest", "trail_vest", "reinforced_vest", "iron_plate
 const OUTFIT_DETAILS := ["wayfarer", "workshop", "surveyor"]
 const ARMOR_COLUMNS := {"locomotion": 0, "action": 13, "death": 24}
 const ARMOR_SHEET_COLUMNS := 25
+const WEAPON_ROOT := ROOT + "weapons/"
+const WEAPON_IDS := ["iron_sword", "training_sword", "stalker_fang", "wardens_edge", "ruin_sword"]
+const DEFAULT_WEAPON := "default"
 
 var pose_layers: Dictionary = {}
 var armor_atlases: Dictionary = {}
+var weapon_atlases: Dictionary = {}
+var weapon_id := ""
+var _requested_weapon_id := ""
+var weapon_texture: Texture2D
 var armor_id := ""
 var armor_outfit := ""
 var armor_sprite: Sprite2D
@@ -142,7 +149,8 @@ func _load_group(loaded: Dictionary, root: String, group: String, metadata: Dict
 					return false
 				used_cells[cell] = true
 				var armor_cell := cell + Vector2i(ARMOR_COLUMNS[group], 0)
-				poses.append({"region": _region(cell), "armor_region": _region(armor_cell), "order": entry["order"]})
+				poses.append({"region": _region(cell), "armor_region": _region(armor_cell),
+					"order": entry["order"], "grip": _cell(entry["grip"], FRAME_SIZE, FRAME_SIZE)})
 			group_data[action][direction] = {"paths": paths, "frames": poses}
 	if group == "action":
 		var slash_data := {}
@@ -298,16 +306,70 @@ func _region(cell: Vector2i) -> Rect2:
 
 
 static func equipped_armor(inventory: Inventory, owner: String) -> String:
+	return _equipped_item(inventory, owner, "armor", ARMOR_IDS)
+
+
+static func equipped_weapon(inventory: Inventory, owner: String) -> String:
+	return _equipped_item(inventory, owner, "weapon", WEAPON_IDS)
+
+
+static func _equipped_item(inventory: Inventory, owner: String, slot: String, supported: Array) -> String:
 	if inventory == null or inventory.item_db == null:
 		return ""
-	var uid := inventory.get_equipped(owner, "armor")
+	var uid := inventory.get_equipped(owner, slot)
 	if uid <= 0 or uid not in inventory.items_of(owner):
 		return ""
 	var id := inventory.def_id_of(uid)
-	if id not in ARMOR_IDS or not inventory.item_db.has_item(id):
+	if id not in supported or not inventory.item_db.has_item(id):
 		return ""
 	var item := inventory.item_db.get_item(id)
-	return id if item.get("type") == "armor" else ""
+	return id if item.get("type") == slot else ""
+
+
+func select_weapon(id: String) -> void:
+	if id not in WEAPON_IDS:
+		id = DEFAULT_WEAPON
+	if pose_layers.is_empty() or id == _requested_weapon_id:
+		return
+	_requested_weapon_id = id
+	var texture := _weapon_atlas(id)
+	weapon_id = id
+	if texture == null:
+		weapon_id = DEFAULT_WEAPON
+		texture = _weapon_atlas(DEFAULT_WEAPON)
+	weapon_texture = texture
+	var blade_sprite: Sprite2D = pose_layers["sword"]
+	var entry: Dictionary = data[pose_action][DIRECTIONS.get(current_dir, "south")]
+	_draw_sword(blade_sprite, entry["paths"]["sword"], entry["frames"][current_frame])
+
+
+func _weapon_atlas(id: String) -> Texture2D:
+	if weapon_atlases.has(id):
+		return weapon_atlases[id]
+	var path := WEAPON_ROOT + id + ".png"
+	var texture: Texture2D
+	if _load_atlas(path, ARMOR_SHEET_COLUMNS, true):
+		var atlas: Texture2D = textures[path]
+		if _weapon_has_grips(atlas.get_meta("socket_image")):
+			texture = atlas
+	weapon_atlases[id] = texture
+	return texture
+
+
+func _weapon_has_grips(image: Image) -> bool:
+	for action: String in FRAME_COUNTS:
+		for direction: String in DIRECTIONS.values():
+			for pose: Dictionary in data[action][direction]["frames"]:
+				var region: Rect2 = pose["armor_region"]
+				var grip_point: Vector2i = pose["grip"]
+				if image.get_pixelv(Vector2i(region.position) + grip_point).a == 0.0:
+					return false
+	return true
+
+
+func _draw_sword(sprite: Sprite2D, fallback: String, pose: Dictionary) -> void:
+	sprite.texture = weapon_texture if weapon_texture != null else textures[fallback]
+	sprite.region_rect = pose["armor_region"] if weapon_texture != null else pose["region"]
 
 
 func select_armor(id: String, outfit: String) -> void:
@@ -377,8 +439,11 @@ func _draw_pose(action: String, direction: String, frame: int) -> void:
 	for index in range(order.size()):
 		var layer: String = order[index]
 		var sprite: Sprite2D = pose_layers[layer]
-		sprite.texture = textures[entry["paths"][layer]]
-		sprite.region_rect = pose["region"]
+		if layer == "sword":
+			_draw_sword(sprite, entry["paths"][layer], pose)
+		else:
+			sprite.texture = textures[entry["paths"][layer]]
+			sprite.region_rect = pose["region"]
 		move_child(sprite, index)
 	_draw_armor(pose)
 	pose_action = action
