@@ -1,6 +1,7 @@
 extends GutTest
 
 const DESIGN = preload("res://src/view/player_design_sprite.gd")
+const PlayerDesignCandidate = preload("res://src/view/player_design_candidate.gd")
 const ROOT := "assets/characters/player_design/surveyor"
 
 
@@ -163,3 +164,39 @@ func test_combat_frames_keep_surveyor_clothing_and_attachment_pixels() -> void:
 								tunic += 1
 				assert_gt(mantle, 0, suffix + " mantle frame " + str(frame))
 				assert_gt(tunic, 0, suffix + " tunic frame " + str(frame))
+
+
+func test_committed_surveyor_refreshes_selected_candidate() -> void:
+	var view: MainView = autofree(MainView.new())
+	var store := OutfitStore.new()
+	view.save_store = store
+	view.save_slot = "slot_1"
+	view.character_128_candidate = true
+	view.character_state = _character()
+	view.player = Entity.new(1, "player", Vector2.ZERO, 0.0, 70.0, view.character_state.stats.duplicate())
+	view.entities_root = Node2D.new()
+	view.add_child(view.entities_root)
+	view._create_player_marker()
+	var original := view.player_sprite
+	assert_true(view._commit_outfit("claim_surveyor", "character:1"))
+	assert_eq(view.player_sprite, original)
+	assert_true(view._commit_outfit("surveyor", "character:1"))
+	var design := view.player_sprite as PlayerDesignCandidate
+	assert_not_null(design)
+	if design == null:
+		return
+	assert_ne(design, original)
+	assert_eq(view.player_rendered_outfit, "surveyor")
+	var appearances := CharacterAppearance.load_json(CharacterAppearance.DEFAULT_APPEARANCES_PATH)
+	var slots: Dictionary = appearances["player_surveyor"]["candidate_128"]["slots"]
+	for slot: String in PlayerDesignCandidate.CLOTHING_SLOTS:
+		assert_eq(design.pose_layers[slot].texture, design.textures[slots[slot]["locomotion"]])
+	assert_eq(CharacterState.from_dict(store.saved).selected_outfit, "surveyor")
+	store.reject = true
+	assert_false(view._commit_outfit("default", "character:1"))
+	assert_eq(view.player_sprite, design)
+	assert_eq(view.player_rendered_outfit, "surveyor")
+	store.reject = false
+	assert_true(view._commit_outfit("default", "character:1"))
+	assert_ne(view.player_sprite, design)
+	assert_eq(view.player_rendered_outfit, "default")
