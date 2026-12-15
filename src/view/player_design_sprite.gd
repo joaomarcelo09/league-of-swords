@@ -22,6 +22,8 @@ var extra_slashes: Array[Dictionary] = []
 var ground_anchor: Vector2 = Vector2(32, 60)
 var weapon_pivot: Vector2 = Vector2(32, 35)
 var outfit_textures: Dictionary = {}
+var pose_action := "idle"
+var skill_cue_active := false
 
 
 func _init() -> void:
@@ -99,6 +101,8 @@ func _valid_pose(pose: Variant) -> bool:
 
 
 func _load_texture(path: String) -> bool:
+	if textures.has(path):
+		return true
 	var image := CharacterAppearance.load_image("res://" + path)
 	if image == null:
 		return false
@@ -126,14 +130,35 @@ func select_outfit(outfit: String, sheet_root: String = "") -> bool:
 		var group := "locomotion" if action == "idle" or action == "walk" else "action"
 		for direction: String in DIRECTIONS.values():
 			var path := sheet_root.path_join(group).path_join(action).path_join(direction + ".png")
-			var image := CharacterAppearance.load_image("res://" + path)
 			var entry: Dictionary = data[action][direction]
-			if image == null or image.get_size() != Vector2i(int(entry["frame_count"]) * 64, 64):
+			if not _load_texture(path) or textures[path].get_size() != Vector2(int(entry["frame_count"]) * 64, 64):
 				outfit_textures.clear()
 				return false
-			loaded[str(entry["sheet"])] = ImageTexture.create_from_image(image)
+			loaded[str(entry["sheet"])] = textures[path]
 	outfit_textures = loaded
 	return true
+
+
+func inherit_pose(previous: Variant) -> void:
+	idle_time = previous.idle_time
+	facing = previous.facing
+	last_movement_tick = previous.last_movement_tick
+	last_strike_id = previous.last_strike_id
+	slash_until = previous.slash_until
+	cue_until = previous.cue_until
+	hurt_until = previous.hurt_until
+	seen_strikes = previous.seen_strikes
+	var effect_scale: Vector2 = previous.scale / scale
+	for effect: Dictionary in previous.extra_slashes:
+		var sprite: Sprite2D = effect["sprite"]
+		previous.remove_child(sprite)
+		add_child(sprite, true)
+		sprite.position *= effect_scale
+		sprite.scale *= effect_scale
+	extra_slashes.assign(previous.extra_slashes)
+	previous.extra_slashes.clear()
+	_set_skill_cue(previous.skill_cue_active)
+	_draw_pose(previous.pose_action, previous.current_dir, previous.current_frame)
 
 
 func reset_design() -> void:
@@ -173,10 +198,7 @@ func sync_player(entity: Entity, world: WorldSim, events: Array[Dictionary], del
 				seen_strikes[strike_id] = true
 				last_strike_id = maxi(last_strike_id, strike_id)
 				var direction := str(event.get("facing", facing))
-				var slash_data: Dictionary = data["slash"][DIRECTIONS.get(direction, "south")]
-				var effect_sprite := _make_sprite("Strike%d" % strike_id)
-				effect_sprite.texture = textures[str(slash_data["image"])]
-				effect_sprite.position = -ground_anchor
+				var effect_sprite := _make_strike(strike_id, direction)
 				extra_slashes.append({"sprite": effect_sprite, "until": now + 0.075})
 				slash_until = now + 0.075
 		if event_type == "skill_cast" and int(event.get("source", -1)) == entity.id:
@@ -185,7 +207,8 @@ func sync_player(entity: Entity, world: WorldSim, events: Array[Dictionary], del
 			hurt_until = maxf(hurt_until, event_time + 0.12)
 		if event_type == "dash" and int(event.get("entity", -1)) == entity.id:
 			cue_until = -1.0
-	slash.visible = false
+	if slash != null:
+		slash.visible = false
 	var action := "idle"
 	var frame := int(floor(idle_time / 0.24)) % 5
 	var skill_cue := false
@@ -205,17 +228,30 @@ func sync_player(entity: Entity, world: WorldSim, events: Array[Dictionary], del
 			action = "recovery"
 			frame = mini(int(floor((elapsed - world._swing_attack_s) / (maxf(world._swing_recovery_s, 0.000001) / 3.0))), 2)
 	elif now < cue_until:
-		action = "idle"
+		action = "skill"
 		frame = 0
 		skill_cue = true
 	elif now < hurt_until:
-		action = "recovery"
+		action = "hurt"
 		frame = 0
 	_set_skill_cue(skill_cue)
 	_draw_pose(action, facing, frame)
 
 
+func _make_strike(strike_id: int, direction: String) -> Sprite2D:
+	var slash_data: Dictionary = data["slash"][DIRECTIONS.get(direction, "south")]
+	var effect := _make_sprite("Strike%d" % strike_id)
+	effect.texture = textures[str(slash_data["image"])]
+	effect.position = -ground_anchor
+	if slash_data.has("region"):
+		effect.region_enabled = true
+		effect.region_filter_clip_enabled = true
+		effect.region_rect = slash_data["region"]
+	return effect
+
+
 func _set_skill_cue(active: bool) -> void:
+	skill_cue_active = active
 	var tint := Color(0.55, 0.85, 1.0) if active else Color.WHITE
 	for sprite in [body, sword, grip]:
 		if sprite != null:
@@ -223,6 +259,11 @@ func _set_skill_cue(active: bool) -> void:
 
 
 func _draw_pose(action: String, direction: String, frame: int) -> void:
+	pose_action = action
+	if action == "skill":
+		action = "idle"
+	elif action == "hurt":
+		action = "recovery"
 	var entry: Dictionary = data[action][DIRECTIONS.get(direction, "south")]
 	var pose: Dictionary = entry["frames"][frame]
 	body.texture = outfit_textures.get(str(entry["sheet"]), textures[str(entry["sheet"])])

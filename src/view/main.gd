@@ -49,6 +49,8 @@ var player_sprite: LayeredSprite = null
 ## "placeholder" or "none" (diamond marker) - which art the player uses.
 var player_sprite_source: String = CharacterAppearance.SOURCE_NONE
 var character_128_candidate: bool = false
+var player_design_textures: Dictionary = {}
+var player_rendered_outfit := ""
 var player_animator: CharacterAnimator = CharacterAnimator.new()
 var entity_layer: EntityLayer = null
 var hud: HUD = null
@@ -845,13 +847,32 @@ func _commit_outfit(action: String, owner: String) -> bool:
 
 
 func _apply_player_outfit() -> void:
-	var design := player_sprite as PlayerDesignSprite
-	if design == null or character_state == null:
+	if player_marker == null or character_state == null:
 		return
-	var appearances := CharacterAppearance.load_json(APPEARANCES_PATH)
-	var entry := CharacterAppearance.get_appearance(appearances, "player_" + character_state.selected_outfit)
-	design.select_outfit(character_state.selected_outfit, str(entry.get("sheet_root", "")))
-	design._draw_pose(design.current_anim, design.current_dir, design.current_frame)
+	var outfit := character_state.selected_outfit
+	if outfit == player_rendered_outfit:
+		return
+	var design := player_sprite as PlayerDesignSprite
+	if not _use_player_candidate() and design != null:
+		var entry := _player_outfit_entry(outfit)
+		design.select_outfit(outfit, str(entry.get("sheet_root", "")))
+		design._draw_pose(design.pose_action, design.current_dir, design.current_frame)
+		player_rendered_outfit = outfit
+		return
+	var previous_source := player_sprite_source
+	var replacement := _build_player_sprite()
+	var next_design := replacement as PlayerDesignSprite
+	if design != null and next_design == null:
+		if replacement != null:
+			replacement.free()
+		player_sprite_source = previous_source
+		return
+	if design != null:
+		next_design.inherit_pose(design)
+	elif next_design != null:
+		var events: Array[Dictionary] = []
+		next_design.sync_player(player, world, events, 0.0)
+	_install_player_sprite(replacement)
 
 
 func _commit_merchant_quest(owner: String) -> bool:
@@ -1827,47 +1848,78 @@ func _create_player_marker() -> void:
 	shadow.color = Color(0.0, 0.0, 0.0, 0.3)
 	marker.add_child(shadow)
 
-	var sprite := _build_player_sprite()
-	if sprite != null:
-		marker.add_child(sprite)
-		player_sprite = sprite
-		var layout_hp_offset: Variant = sprite.layout.get("hp_bar_y_offset", null)
-		if layout_hp_offset != null:
-			marker.set_meta("hp_bar_y_offset", float(layout_hp_offset))
-	else:
-		_add_diamond_marker(marker)
-
-	entities_root.add_child(marker)
 	player_marker = marker
+	_install_player_sprite(_build_player_sprite())
+	entities_root.add_child(marker)
 	if player != null:
 		player_animator.reset(player.pos)
 
 
+func _install_player_sprite(sprite: LayeredSprite) -> void:
+	if player_sprite != null:
+		player_marker.remove_child(player_sprite)
+		player_sprite.queue_free()
+	var diamond := player_marker.get_node_or_null("Diamond")
+	if diamond != null:
+		player_marker.remove_child(diamond)
+		diamond.queue_free()
+	player_sprite = sprite
+	var shadow := player_marker.get_node("Shadow") as Polygon2D
+	shadow.visible = not (sprite is PlayerDesignCandidate)
+	var hp_offset: Variant = null
+	if sprite != null:
+		player_marker.add_child(sprite)
+		player_marker.move_child(sprite, shadow.get_index() + 1)
+		hp_offset = sprite.layout.get("hp_bar_y_offset")
+	else:
+		var marker := Node2D.new()
+		marker.name = "Diamond"
+		player_marker.add_child(marker)
+		_add_diamond_marker(marker)
+	if hp_offset != null:
+		player_marker.set_meta("hp_bar_y_offset", float(hp_offset))
+	elif player_marker.has_meta("hp_bar_y_offset"):
+		player_marker.remove_meta("hp_bar_y_offset")
+	if entity_layer != null and entity_layer.player_hp_bar != null and hp_offset != null:
+		entity_layer.player_hp_bar.y_offset = float(hp_offset)
+	if player_flash != null:
+		player_flash.retarget(sprite if sprite != null else player_marker)
+
+
+func _use_player_candidate() -> bool:
+	return character_128_candidate or OS.get_cmdline_user_args().has("--character-128")
+
+
+func _player_outfit_entry(outfit: String) -> Dictionary:
+	var appearances := CharacterAppearance.load_json(APPEARANCES_PATH)
+	return CharacterAppearance.get_appearance(appearances, "player_" + outfit)
+
+
 ## Returns a LayeredSprite for the player appearance, or null if no art could be loaded.
 func _build_player_sprite() -> LayeredSprite:
-	if character_128_candidate or OS.get_cmdline_user_args().has("--character-128"):
+	var outfit := character_state.selected_outfit if character_state != null else "default"
+	var outfit_entry := _player_outfit_entry(outfit)
+	player_rendered_outfit = outfit
+	var manifests: Variant = outfit_entry.get("candidate_128")
+	if _use_player_candidate() and manifests is Dictionary:
 		var candidate := PlayerDesignCandidate.new()
-		if candidate.setup_candidate():
+		candidate.textures = player_design_textures
+		if candidate.setup_candidate(manifests):
 			candidate.name = "PlayerSprite"
 			player_sprite_source = "player_design_128"
 			return candidate
 		candidate.free()
-		push_error("MainView: 128px character candidate failed to load")
-		get_tree().quit(1)
-		return null
+		push_warning("MainView: 128px character candidate incomplete; using legacy player appearance")
 	var redesigned := PlayerDesignSprite.new()
+	redesigned.textures = player_design_textures
 	if redesigned.setup():
-		if character_state != null:
-			var outfit_data := CharacterAppearance.load_json(APPEARANCES_PATH)
-			var outfit_entry := CharacterAppearance.get_appearance(outfit_data, "player_" + character_state.selected_outfit)
-			redesigned.select_outfit(character_state.selected_outfit, str(outfit_entry.get("sheet_root", "")))
+		redesigned.select_outfit(outfit, str(outfit_entry.get("sheet_root", "")))
 		redesigned.name = "PlayerSprite"
 		player_sprite_source = "player_design"
 		return redesigned
 	redesigned.free()
 	push_warning("MainView: player design incomplete; using legacy player appearance")
-	var appearances := CharacterAppearance.load_json(APPEARANCES_PATH)
-	var entry := CharacterAppearance.get_appearance(appearances, PLAYER_APPEARANCE_ID)
+	var entry := _player_outfit_entry("default")
 	if entry.is_empty():
 		push_warning("MainView: appearance '%s' missing; using marker" % PLAYER_APPEARANCE_ID)
 		return null
@@ -1878,7 +1930,7 @@ func _build_player_sprite() -> LayeredSprite:
 	var built := CharacterAppearance.build_textures(entry, sprite.layout)
 	player_sprite_source = str(built.get("source", CharacterAppearance.SOURCE_NONE))
 	var textures: Dictionary = built.get("layers", {})
-	if textures.is_empty():
+	if textures.is_empty() or textures.size() != entry.get("layers", {}).size():
 		player_sprite_source = CharacterAppearance.SOURCE_NONE
 		sprite.free()
 		return null

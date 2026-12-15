@@ -89,6 +89,17 @@ func advance(dt: float) -> void:
 		_apply()
 
 
+func retarget(item: CanvasItem) -> void:
+	if item == target:
+		return
+	if active and is_instance_valid(target):
+		target.modulate = base_modulate
+	target = item
+	if active:
+		base_modulate = target.modulate
+		_apply()
+
+
 ## Ends the flash at once and puts the target's modulate back exactly.
 func stop() -> void:
 	if active and target != null and is_instance_valid(target):
