@@ -229,3 +229,48 @@ func test_bog_slime_sheet_has_authored_directional_frames() -> void:
 				if index == 0:
 					assert_false(direction_poses.has(previous), label)
 					direction_poses.append(previous)
+
+
+func test_ash_stalker_sheet_has_complete_directional_poses() -> void:
+	var layout := CharacterAppearance.load_json(EntityView.layout_path_for("ash_stalker"))
+	var sheet := CharacterAppearance.load_image(SHEET_DIR + "ash_stalker/body.png")
+	assert_not_null(sheet)
+	if sheet == null:
+		return
+	assert_eq(sheet.get_size(), Vector2i(1152, 2560))
+	var frame_size := CharacterAppearance.frame_size(layout)
+	assert_eq(frame_size, Vector2i(128, 128))
+	var grid := CharacterAppearance.stacked_grid(layout)
+	assert_eq(sheet.get_size(), grid * frame_size)
+	var active_cells: Dictionary = {}
+	var animations: Dictionary = layout["animations"]
+	for anim: String in animations:
+		var first_poses: Array[PackedByteArray] = []
+		for direction: String in ["up", "left", "down", "right"]:
+			var previous := PackedByteArray()
+			for index: int in range(int(animations[anim]["frame_count"])):
+				var rect := Rect2i(LayeredSprite.region_for(layout, anim, direction, index))
+				var pose := sheet.get_region(rect)
+				var label := "%s %s %d" % [anim, direction, index]
+				assert_false(active_cells.has(rect.position), "Duplicate cell for " + label)
+				active_cells[rect.position] = true
+				assert_true(_has_art(pose), label)
+				var pixels := pose.get_data()
+				assert_ne(pixels, previous, label)
+				previous = pixels
+				if index == 0:
+					assert_false(first_poses.has(pixels), label)
+					first_poses.append(pixels)
+				var bounds := pose.get_used_rect()
+				assert_true(Rect2i(2, 2, 124, 125).encloses(bounds), label)
+				assert_almost_eq(pose.get_pixel(64, 126).a, 106.0 / 255.0, 0.01, label)
+				var top := float(bounds.position.y - 124) * 0.5
+				if anim != "death":
+					assert_gt(top, float(layout["hp_bar_y_offset"]) + 5.0, label)
+	assert_eq(active_cells.size(), 116)
+	for y: int in range(grid.y):
+		for x: int in range(grid.x):
+			var origin := Vector2i(x, y) * frame_size
+			if not active_cells.has(origin):
+				var padding := sheet.get_region(Rect2i(origin, frame_size))
+				assert_false(_has_art(padding), "Unused cell (%d, %d) must be transparent" % [x, y])

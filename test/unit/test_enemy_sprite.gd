@@ -8,7 +8,6 @@ const JSON_PATH := "res://data/zones/floor1/test_arena.json"
 const DATA_DIR := "res://data"
 const TMP_DIR := "user://test_enemy_sprite"
 const ENEMY_ID := "ash_stalker"
-const FS: int = 64
 
 var _registry: DataRegistry = null
 var _zone: Zone = null
@@ -34,12 +33,12 @@ func after_all() -> void:
 
 
 func _layout() -> Dictionary:
-	return CharacterAppearance.load_json(LayeredSprite.DEFAULT_LAYOUT_PATH)
+	return CharacterAppearance.load_json(EntityView.layout_path_for("ash_stalker"))
 
 
-func _write_png(cols: int, rows: int, name: String) -> String:
+func _write_png(size: Vector2i, name: String) -> String:
 	DirAccess.make_dir_recursive_absolute(TMP_DIR)
-	var img := Image.create_empty(cols * FS, rows * FS, false, Image.FORMAT_RGBA8)
+	var img := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0.8, 0.8, 0.7, 1.0))
 	var path := TMP_DIR.path_join(name)
 	assert_eq(img.save_png(path), OK, "temp png must save: " + path)
@@ -48,7 +47,9 @@ func _write_png(cols: int, rows: int, name: String) -> String:
 
 ## Points the in-memory ash_stalker appearance at synthetic sheets (art-independent).
 func _use_synthetic_art() -> void:
-	var sheet := _write_png(13, 21, "body.png")
+	var layout := _layout()
+	var size := CharacterAppearance.stacked_grid(layout) * CharacterAppearance.frame_size(layout)
+	var sheet := _write_png(size, "body.png")
 	var entry := _registry.get_entry("appearances", ENEMY_ID)
 	entry["layers"] = {"body": sheet, "armor": sheet}
 
@@ -84,7 +85,7 @@ func test_layout_path_and_death_seconds_helpers() -> void:
 	assert_eq(EntityView.layout_path_for("tall"), "res://data/sprites/layout_tall.json")
 	assert_eq(EntityView.layout_path_for("res://x/y.json"), "res://x/y.json")
 
-	var layout := _layout()
+	var layout := CharacterAppearance.load_json(LayeredSprite.DEFAULT_LAYOUT_PATH)
 	var death: Dictionary = layout["animations"]["death"]
 	assert_almost_eq(EntityView.death_seconds_from_layout(layout), float(death["frame_count"]) / float(death["fps"]), 0.0001)
 	assert_eq(EntityView.death_seconds_from_layout({}), 0.0, "no death anim -> no linger")
@@ -100,6 +101,11 @@ func test_real_art_builds_sprite() -> void:
 	assert_true(view.has_sprite(), "placeholder sheets -> layered sprite")
 	assert_eq(view.sprite_source, CharacterAppearance.SOURCE_PLACEHOLDER)
 	assert_true(view.sprite.get_parent() == view, "sprite is a child of the view")
+	assert_eq(view.sprite.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+	assert_eq(view.position, _zone_view.entity_to_world(enemy.pos))
+	var body := view.sprite.get_layer_sprite("body")
+	assert_eq(body.offset + Vector2(0, 124 - 64), Vector2.ZERO)
+	assert_eq(view.sprite.scale * body.scale, Vector2(0.5, 0.5))
 	assert_almost_eq(view.hp_bar_y_offset, float(_layout()["hp_bar_y_offset"]), 0.001, "HP bar uses layout offset")
 
 

@@ -77,222 +77,215 @@ def side_of(direction: str) -> int:
 
 # --- ash stalker ----------------------------------------------------------------------
 
-ASH_OUTLINE = (24, 22, 28, 255)
-ASH_DARK = (62, 60, 70, 255)
-ASH_MID = (96, 94, 106, 255)
-ASH_LIGHT = (138, 136, 150, 255)
-ASH_PALE = (182, 180, 192, 255)
-ASH_CLOTH = (44, 40, 48, 255)
-ASH_CLOTH_LIGHT = (70, 64, 74, 255)
-ASH_EYE = (255, 190, 88, 255)
-ASH_EYE_DARK = (58, 30, 8, 255)
+ASH_OUTLINE = (35, 29, 42, 255)
+ASH_DARK = (60, 50, 62, 255)
+ASH_MID = (91, 83, 93, 255)
+ASH_LIGHT = (125, 108, 116, 255)
+ASH_RIM = (155, 137, 141, 255)
+ASH_CLAW = (177, 154, 146, 255)
+ASH_EYE = (249, 163, 95, 255)
+ASH_SHADOW = (32, 24, 37, 106)
+
+ASH_FACING = {"up": (0, -1), "left": (-1, 0), "down": (0, 1), "right": (1, 0)}
+ASH_WALK = (
+    (-11, 0, 10, 7, 0), (-7, 0, 13, 3, 2), (-1, 0, 10, 0, 4),
+    (6, 4, 3, 0, 3), (12, 8, -5, 0, 1), (13, 3, -9, 0, 2),
+    (9, 0, -12, 0, 4), (2, 0, -8, 4, 3), (-7, 0, 1, 8, 1),
+)
+ASH_SLASH = ((-5, 3, 3), (-9, 0, 10), (8, -3, 30), (17, 3, 41), (11, 5, 29), (4, 2, 16))
+ASH_HURT = ((-4, 2), (-10, 0), (-13, 5), (-8, 8), (-4, 4), (-1, 2))
+ASH_DEATH = ((-6, 5), (-8, 13), (2, 25), (12, 39), (23, 51), (26, 52))
+
+
+class AshStalkerCanvas(PixelCanvas):
+    def __init__(self, width: int, height: int, frame_w: int, frame_h: int) -> None:
+        super().__init__(width, height)
+        self.frame_w = frame_w
+        self.frame_h = frame_h
+        self.frame_x = 0
+        self.frame_y = 0
+        self.pose = ""
+
+    def draw_pose(self, x: int, y: int, anim: str, direction: str, frame: int) -> None:
+        self.frame_x = x
+        self.frame_y = y
+        self.pose = f"ash_stalker {anim} {direction} frame {frame}"
+        draw_ash_stalker_frame(self, x, y, anim, direction, frame)
+
+    def _check_pixel(self, x: int, y: int) -> None:
+        local_x, local_y = x - self.frame_x, y - self.frame_y
+        if not (0 <= local_x < self.frame_w and 0 <= local_y < self.frame_h):
+            raise ValueError(f"{self.pose}: pixel ({local_x}, {local_y}) outside frame at sheet ({x}, {y})")
+
+    def set_pixel(self, x: int, y: int, r: int, g: int, b: int, a: int = 255) -> None:
+        self._check_pixel(x, y)
+        super().set_pixel(x, y, r, g, b, a)
+
+    def fill_rect(self, x: int, y: int, w: int, h: int, r: int, g: int, b: int, a: int = 255) -> None:
+        if w > 0 and h > 0:
+            self._check_pixel(x, y)
+            self._check_pixel(x + w - 1, y + h - 1)
+        super().fill_rect(x, y, w, h, r, g, b, a)
+
+
+def ash_patch(canvas, anchor, color, *points, mirror=1, vertical=1):
+    x, y = anchor
+    canvas.fill_poly([(x + dx * mirror, y + dy * vertical) for dx, dy in points], *color)
+
+
+def ash_limb(canvas, joint, bend, tip, width, color):
+    for start, end in ((joint, bend), (bend, tip)):
+        canvas.draw_line(*start, *end, *ASH_OUTLINE, thickness=width)
+        canvas.draw_line(*start, *end, *color, thickness=width - 4)
+    light_end = ((joint[0] + bend[0]) // 2, (joint[1] + bend[1]) // 2)
+    if color != ASH_DARK:
+        canvas.draw_line(*joint, *light_end, *ASH_LIGHT, thickness=3)
+
+
+def ash_leg(canvas, hip, foot, toe, color):
+    x, y = foot
+    hock = ((hip[0] + x) // 2 - toe * 5, y - min(13, (y - hip[1]) // 2))
+    ash_limb(canvas, hip, hock, (x, y - 4), 11, color)
+    ash_patch(canvas, foot, ASH_OUTLINE, (-7, 0), (-4, -7), (4, -8), (11, -3), (10, 0), mirror=toe)
+    ash_patch(canvas, foot, color, (-4, -2), (0, -6), (5, -5), (8, -2), mirror=toe)
+    ash_patch(canvas, foot, ASH_RIM, (4, -4), (8, -4), (10, -2), (5, -2), mirror=toe)
+
+
+def ash_arm(canvas, shoulder, elbow, hand, claw_dir, color, claw_vertical=1):
+    ash_limb(canvas, shoulder, elbow, hand, 13, color)
+    ash_patch(canvas, hand, ASH_OUTLINE, (-6, -4), (3, -6), (8, 0), (10, 9), (5, 8),
+              (2, 12), (-1, 8), (-5, 10), (-6, 3), mirror=claw_dir, vertical=claw_vertical)
+    ash_patch(canvas, hand, ASH_LIGHT, (-4, -3), (2, -4), (6, 1), (3, 4), (-3, 3), mirror=claw_dir, vertical=claw_vertical)
+    ash_patch(canvas, hand, ASH_CLAW, (4, 2), (7, 3), (9, 8), (6, 7), mirror=claw_dir, vertical=claw_vertical)
+    ash_patch(canvas, hand, ASH_CLAW, (-1, 4), (3, 4), (2, 9), (0, 8), mirror=claw_dir, vertical=claw_vertical)
+
+
+def ash_head(canvas, head, direction, fallen):
+    facing_x, _ = ASH_FACING[direction]
+    if facing_x:
+        ash_patch(canvas, head, ASH_OUTLINE, (-15, -3), (-18, -13), (-7, -8), (0, -11),
+                  (9, -7), (12, 0), (20, 6), (15, 13), (3, 15), (-9, 9), mirror=facing_x)
+        ash_patch(canvas, head, ASH_RIM, (-13, -8), (-6, -5), (0, -8), (8, -4),
+                  (12, 2), (4, 0), (-3, 3), (-10, 2), mirror=facing_x)
+        ash_patch(canvas, head, ASH_LIGHT, (-12, 3), (-5, 5), (6, 6), (16, 7),
+                  (12, 10), (3, 12), (-7, 8), mirror=facing_x)
+        eye = ASH_DARK if fallen else ASH_EYE
+        ash_patch(canvas, head, eye, (2, 3), (10, 2), (9, 5), (4, 6), mirror=facing_x)
+        return
+
+    ash_patch(canvas, head, ASH_OUTLINE, (-17, -12), (-7, -7), (1, -11), (8, -8), (16, -13),
+              (15, 1), (18, 6), (10, 13), (0, 17), (-12, 12), (-18, 5))
+    ash_patch(canvas, head, ASH_RIM, (-14, -8), (-6, -4), (1, -8), (8, -5), (13, -9),
+              (12, 0), (6, 1), (0, -1), (-8, 3), (-14, 1))
+    if direction == "up":
+        ash_patch(canvas, head, ASH_LIGHT, (-13, 3), (-6, 1), (1, 3), (11, 0), (14, 5),
+                  (7, 10), (2, 14), (-7, 9))
+        return
+
+    ash_patch(canvas, head, ASH_LIGHT, (-14, 7), (-8, 8), (-2, 5), (3, 5), (9, 8),
+              (13, 6), (9, 12), (1, 14), (-7, 12))
+    eye = ASH_DARK if fallen else ASH_EYE
+    ash_patch(canvas, head, eye, (-12, 4), (-4, 3), (-5, 6), (-10, 7))
+    ash_patch(canvas, head, eye, (4, 3), (12, 4), (10, 7), (5, 6))
+
+
+def ash_torso(canvas, shoulders, hip, width, direction):
+    x, y = shoulders
+    hx, hy = hip
+    canvas.fill_poly([(x - width - 8, y + 4), (x - width - 4, y - 8), (x - 8, y - 5),
+                      (x + 5, y - 8), (x + width + 3, y - 9), (x + width + 8, y + 4),
+                      (hx + 10, hy - 3), (hx + 9, hy + 7), (hx - 10, hy + 7),
+                      (hx - 14, hy - 2)], *ASH_OUTLINE)
+    canvas.fill_poly([(x - width - 4, y + 2), (x - width, y - 4), (x + 6, y - 4),
+                      (x + width + 2, y - 5), (x + width + 4, y + 3), (hx + 7, hy + 3),
+                      (hx - 7, hy + 3), (hx - 10, hy - 3)], *ASH_MID)
+    canvas.fill_poly([(x - width, y - 3), (x - 5, y - 4), (x + width, y - 4),
+                      (x + width - 4, y + 4), (hx + 8, (y + hy) // 2),
+                      (hx - 4, (y + hy) // 2 + 3), (x - 9, y + 5)], *ASH_LIGHT)
+    ash_patch(canvas, shoulders, ASH_RIM, (-width - 2, 1), (-width + 2, -3), (-7, -3),
+              (-9, 2), (-width, 5))
+    ash_patch(canvas, shoulders, ASH_DARK, (width - 5, 1), (width + 3, -4), (width + 5, 3),
+              (width, 8), (width - 5, 6))
+    if direction == "up":
+        ash_patch(canvas, shoulders, ASH_RIM, (4, -1), (12, 0), (10, 4), (5, 7))
+        canvas.fill_poly([(x - 4, y), (x + 3, y + 1), (hx + 3, hy - 2),
+                          (hx - 1, hy), (x - 2, y + 11)], *ASH_DARK)
+    else:
+        ash_patch(canvas, shoulders, ASH_RIM, (-2, 2), (4, 0), (9, 2), (4, 5))
+        canvas.fill_poly([(x - width, y + 4), (x - 4, y + 7), (x + 3, y + 5),
+                          (hx + 3, hy - 5), (hx - 5, hy - 1)], *ASH_DARK)
 
 
 def draw_ash_stalker_frame(canvas: PixelCanvas, fx: int, fy: int, anim: str, direction: str, frame: int) -> None:
-    cx = fx + 32
-    ground = fy + 60
-    side = side_of(direction)
-
-    if anim == "hurt" and frame >= 4:
-        _draw_ash_stalker_fallen(canvas, cx, ground, frame)
+    cx, ground = fx + 64, fy + 124
+    dx, dy = ASH_FACING[direction]
+    side = dx or (1 if dy > 0 else -1)
+    canvas.fill_ellipse(cx, ground - 3, 30, 5, *ASH_SHADOW)
+    if anim == "death":
+        _draw_ash_stalker_fallen(canvas, cx, ground, direction, frame)
         return
 
-    stride = 0
-    arm_swing = 0
-    bob = 0
+    lean, drop, reach = 0, frame * 2, 0
+    back_step, back_lift, near_step, near_lift = 0, 0, 0, 0
     if anim == "walk":
-        s = stride_cycle(frame)
-        stride = int(round(s * 4))
-        arm_swing = -stride
-        bob = -1 if abs(stride) >= 3 else 0
+        back_step, back_lift, near_step, near_lift, drop = ASH_WALK[frame]
+        lean = 4
     elif anim == "slash":
-        bob = 1 if frame <= 1 else 0
-        stride = 2 if 2 <= frame <= 3 else 0
+        lean, drop, reach = ASH_SLASH[frame]
+        near_step = max(0, lean)
     elif anim == "hurt":
-        bob = -2 if frame in (1, 2) else (-1 if frame == 0 else 0)
+        lean, drop = ASH_HURT[frame]
+        reach = -lean
 
-    head_cy = fy + 16 + bob
-    shoulder_y = head_cy + 7
-    hip_y = head_cy + 22
-    profile = direction in ("left", "right")
+    sx = cx + dx * lean
+    sy = ground - 61 + drop + dy * (lean // 4)
+    hip = (cx + dx * (lean // 3), ground - 29 + drop // 2)
+    head = (sx + dx * 15 + dy * drop, max(fy + 45, sy - 17 + dy * 4))
+    width = 11 if dx else 17
+    far_x, near_x = sx - side * width, sx + side * width
+    back_foot = (cx - side * 12 + dx * back_step, min(ground, ground - back_lift + dy * (back_step // 5)))
+    near_foot = (cx + side * 10 + dx * near_step, min(ground, ground - near_lift + dy * (near_step // 5)))
+    far_hand = (far_x - side * 9 + dx * (near_step // 2), sy + 28 + dy * (near_step // 2))
+    hand = (near_x + side * 5 - dx * (near_step // 2), sy + 27 - dy * (near_step // 2))
+    if anim == "slash":
+        hand = (sx + side * 14 + dx * (reach - 24), sy + 12 + dy * (reach - 14))
+    elif anim == "hurt":
+        hand = (near_x + side * (6 + reach // 2), sy + 15 - reach)
 
-    # Coiled back arm first, then the body, so the striking arm stays in front.
-    arm_back = cx - side * 7
-    if profile:
-        canvas.draw_line(arm_back, shoulder_y + 2, arm_back - side * 2, shoulder_y + 11, *ASH_DARK, thickness=2)
-    else:
-        canvas.draw_line(arm_back, shoulder_y + 1, arm_back - side * 2 - arm_swing, shoulder_y + 9, *ASH_DARK, thickness=3)
-        canvas.draw_line(arm_back - side * 2 - arm_swing, shoulder_y + 9, arm_back - side * 1 - arm_swing, shoulder_y + 16, *ASH_DARK, thickness=2)
-
-    # Legs: digitigrade, long shins. In profile both legs overlap on the stride axis.
-    leg_x = 2 if profile else 4
-    foot_l = (cx - leg_x + stride, ground - 2)
-    foot_r = (cx + leg_x - stride, ground - 2)
-    knee_l = (cx - leg_x + stride // 2, hip_y + 8)
-    knee_r = (cx + leg_x - stride // 2, hip_y + 8)
-    canvas.draw_line(cx - 3, hip_y, knee_l[0], knee_l[1], *ASH_DARK, thickness=3)
-    canvas.draw_line(knee_l[0], knee_l[1], foot_l[0], foot_l[1], *ASH_MID, thickness=2)
-    canvas.draw_line(cx + 3, hip_y, knee_r[0], knee_r[1], *ASH_DARK, thickness=3)
-    canvas.draw_line(knee_r[0], knee_r[1], foot_r[0], foot_r[1], *ASH_MID, thickness=2)
-    for foot in (foot_l, foot_r):
-        for toe in (-1, 0, 1):
-            canvas.set_pixel(foot[0] + toe, ground - 1, *ASH_PALE)
-
-    # Hunched torso, tapered to the hips.
-    torso = [
-        (cx - 7, shoulder_y),
-        (cx + 7, shoulder_y),
-        (cx + 5, hip_y),
-        (cx - 5, hip_y),
-    ]
-    canvas.fill_poly(torso, *ASH_MID)
-    stroke_poly(canvas, torso, ASH_OUTLINE)
-    back_edge = cx - side * 6
-    canvas.draw_line(back_edge, shoulder_y + 1, cx - side * 5, hip_y - 1, *ASH_DARK, thickness=2)
-    if direction != "up":
-        for i in range(3):
-            canvas.fill_rect(cx - 4, shoulder_y + 3 + i * 4, 8, 1, *ASH_DARK)
-    else:
-        for i in range(4):
-            canvas.set_pixel(cx, shoulder_y + 3 + i * 4, *ASH_PALE)
-
-    # Tattered waist wrap.
-    for i in range(-6, 7):
-        tail = 4 + (i * 5) % 3
-        canvas.fill_rect(cx + i, hip_y - 2, 1, tail, *ASH_CLOTH)
-    canvas.fill_rect(cx - 6, hip_y - 2, 12, 1, *ASH_CLOTH_LIGHT)
-
-    # Neck and skull.
-    canvas.fill_rect(cx - 2, head_cy + 5, 4, 3, *ASH_DARK)
-    canvas.fill_ellipse(cx, head_cy, 6, 7, *ASH_OUTLINE)
-    canvas.fill_ellipse(cx, head_cy, 5, 6, *ASH_DARK)
+    ash_leg(canvas, (hip[0] - side * 6, hip[1] - 3), back_foot, dx or -side, ASH_DARK)
+    ash_arm(canvas, (far_x, sy + 1), (far_x - side * 7, sy + 13), far_hand, -side, ASH_DARK)
     if direction == "up":
-        canvas.fill_ellipse(cx, head_cy + 1, 4, 4, *ASH_MID)
-        for i in (-3, 0, 3):
-            canvas.fill_rect(cx + i, head_cy - 6, 1, 2, *ASH_PALE)
-        canvas.draw_line(cx, head_cy - 3, cx, head_cy + 4, *ASH_LIGHT)
-    else:
-        face_x = cx + side if direction != "down" else cx
-        canvas.fill_ellipse(face_x, head_cy + 1, 4, 4, *ASH_MID)
-        if profile:
-            # Pointed snout toward the facing side.
-            snout = [(face_x + side * 3, head_cy - 1), (face_x + side * 7, head_cy + 2), (face_x + side * 3, head_cy + 4)]
-            canvas.fill_poly(snout, *ASH_DARK)
-            stroke_poly(canvas, snout, ASH_OUTLINE)
-        eyes = [-3, 2] if direction == "down" else [side * 3]
-        for eye_x in eyes:
-            canvas.fill_rect(face_x + eye_x, head_cy - 1, 2, 2, *ASH_EYE_DARK)
-            canvas.set_pixel(face_x + eye_x, head_cy - 1, *ASH_EYE)
-        if direction == "down":
-            canvas.fill_rect(cx - 2, head_cy + 4, 5, 1, *ASH_EYE_DARK)
-            canvas.set_pixel(cx - 4, head_cy - 2, *ASH_DARK)
-            canvas.set_pixel(cx + 3, head_cy - 2, *ASH_DARK)
+        if anim == "slash":
+            hand = (near_x - reach // 2, max(fy + 45, hand[1]))
+            ash_arm(canvas, (near_x, sy), (near_x - 8, sy + 7), hand, side, ASH_MID, -1)
         else:
-            canvas.fill_rect(face_x + side * 2, head_cy + 3, 3, 1, *ASH_EYE_DARK)
-        # Jagged ears/ash shards at the back of the skull.
-        ear_x = cx - side * 5
-        ear = [(ear_x, head_cy - 3), (ear_x - side * 4, head_cy - 7), (ear_x - side * 1, head_cy + 2)]
-        canvas.fill_poly(ear, *ASH_CLOTH_LIGHT)
-        stroke_poly(canvas, ear, ASH_OUTLINE)
-
-    # Shoulder shards.
-    for s in (-1, 1):
-        base_x = cx + s * 7
-        shard = [(base_x, shoulder_y + 1), (base_x + s * 4, shoulder_y - 4), (base_x + s * 3, shoulder_y + 4)]
-        canvas.fill_poly(shard, *ASH_CLOTH)
-        stroke_poly(canvas, shard, ASH_OUTLINE)
-
-    # Front (striking) arm.
-    if anim == "slash" and frame <= 1:
-        hand = (cx + side * 8, shoulder_y + 4)
-    elif anim == "slash":
-        hand = _ash_slash_hand(cx, head_cy, shoulder_y, hip_y, direction, frame)
-    elif anim == "hurt":
-        hand = (cx + side * 9, shoulder_y - 6)
-    else:
-        hand = (cx + side * (8 + arm_swing), shoulder_y + 16)
-    elbow = (cx + side * 9, shoulder_y + (2 if anim == "hurt" else 9))
-    canvas.draw_line(cx + side * 7, shoulder_y + 1, elbow[0], elbow[1], *ASH_DARK, thickness=3)
-    canvas.draw_line(elbow[0], elbow[1], hand[0], hand[1], *ASH_MID, thickness=2)
-    if anim == "slash" and frame >= 2:
-        for claw in (-1, 0, 1):
-            canvas.draw_line(hand[0] + claw, hand[1], hand[0] + claw * 2, hand[1] + 3, *ASH_PALE)
-        _draw_ash_slash_trail(canvas, cx, head_cy, shoulder_y, hip_y, direction, frame)
-    else:
-        for claw in (-1, 0, 1):
-            canvas.set_pixel(hand[0] + claw, hand[1] + 2, *ASH_PALE)
-
-    # Drifting ash flecks (two per frame, deterministic).
-    fleck_y = head_cy - 4 + (frame * 3) % 7
-    canvas.set_pixel(cx - 12 - (frame % 2), fleck_y, ASH_PALE[0], ASH_PALE[1], ASH_PALE[2], 150)
-    canvas.set_pixel(cx + 12, fleck_y + 5, ASH_PALE[0], ASH_PALE[1], ASH_PALE[2], 120)
+            ash_arm(canvas, (near_x, sy), (near_x + side * 6, sy + 10), hand, side, ASH_MID)
+    ash_leg(canvas, (hip[0] + side * 6, hip[1]), near_foot, dx or side, ASH_MID)
+    ash_torso(canvas, (sx, sy), hip, width, direction)
+    ash_head(canvas, head, direction, False)
+    if direction != "up":
+        elbow = (near_x + side * 7 + dx * (reach // 3), sy + 15)
+        ash_arm(canvas, (near_x, sy + 2), elbow, hand, side, ASH_MID)
 
 
-def _ash_slash_hand(cx: int, head_cy: int, shoulder_y: int, hip_y: int, direction: str, frame: int) -> tuple:
-    side = side_of(direction)
-    reach = 14 if 2 <= frame <= 3 else 10
-    if direction in ("left", "right"):
-        return (cx + side * reach, shoulder_y + 7)
-    if direction == "down":
-        return (cx + 7, hip_y + 3)
-    return (cx + 6, head_cy - 7)
-
-
-def _draw_ash_slash_trail(canvas: PixelCanvas, cx: int, head_cy: int, shoulder_y: int, hip_y: int, direction: str, frame: int) -> None:
-    if frame not in (1, 2, 3):
-        return
-    alpha = 150 if frame == 1 else 210
-    color = (ASH_PALE[0], ASH_PALE[1], ASH_PALE[2], alpha)
-    reach = 7 + frame
-    if direction == "right":
-        for i in range(3):
-            y = shoulder_y + 2 + i * 4
-            canvas.draw_line(cx + 9, y, cx + 9 + reach, y - 3, *color)
-    elif direction == "left":
-        for i in range(3):
-            y = shoulder_y + 2 + i * 4
-            canvas.draw_line(cx - 9, y, cx - 9 - reach, y - 3, *color)
-    elif direction == "down":
-        for i in range(3):
-            x = cx - 7 + i * 6
-            canvas.draw_line(x, hip_y + 3, x + 4, hip_y + 5 + reach // 3, *color)
-    else:
-        for i in range(3):
-            x = cx - 7 + i * 6
-            canvas.draw_line(x, head_cy - 4, x + 4, head_cy - 6 - reach // 3, *color)
-
-
-def _draw_ash_stalker_fallen(canvas: PixelCanvas, cx: int, ground: int, frame: int) -> None:
-    if frame == 4:
-        # Sinking onto one knee, head bowed, one claw braced on the floor.
-        hip_y = ground - 12
-        head_cy = hip_y - 14
-        canvas.fill_ellipse(cx, head_cy, 6, 6, *ASH_OUTLINE)
-        canvas.fill_ellipse(cx, head_cy, 5, 5, *ASH_DARK)
-        canvas.fill_rect(cx - 2, head_cy - 1, 4, 1, *ASH_EYE)
-        canvas.fill_rect(cx - 2, head_cy + 4, 4, 2, *ASH_MID)
-        torso = [(cx - 7, head_cy + 7), (cx + 7, head_cy + 7), (cx + 5, hip_y), (cx - 5, hip_y)]
-        canvas.fill_poly(torso, *ASH_MID)
-        stroke_poly(canvas, torso, ASH_OUTLINE)
-        canvas.draw_line(cx - 6, head_cy + 8, cx - 10, ground - 3, *ASH_MID, thickness=2)
-        canvas.draw_line(cx + 5, hip_y, cx + 8, ground - 2, *ASH_DARK, thickness=3)
-        canvas.draw_line(cx + 8, ground - 2, cx + 1, ground - 2, *ASH_DARK, thickness=2)
-        canvas.draw_line(cx - 4, hip_y, cx - 8, ground - 2, *ASH_DARK, thickness=3)
-        canvas.set_pixel(cx - 11, ground - 3, *ASH_PALE)
-        canvas.set_pixel(cx - 13, head_cy - 2, *ASH_PALE)
-        return
-
-    # Fallen flat, used as the held death frame.
-    body_y = ground - 4
-    canvas.fill_ellipse(cx, body_y, 12, 4, *ASH_OUTLINE)
-    canvas.fill_ellipse(cx, body_y, 11, 3, *ASH_DARK)
-    canvas.fill_ellipse(cx + 9, body_y - 3, 5, 4, *ASH_OUTLINE)
-    canvas.fill_ellipse(cx + 9, body_y - 3, 4, 3, *ASH_MID)
-    canvas.set_pixel(cx + 10, body_y - 4, *ASH_EYE_DARK)
-    canvas.draw_line(cx - 4, body_y, cx - 12, body_y + 1, *ASH_DARK, thickness=2)
-    canvas.draw_line(cx + 2, body_y - 1, cx + 3, body_y - 7, *ASH_DARK, thickness=2)
-    canvas.set_pixel(cx - 9, body_y - 6, *ASH_PALE)
-    canvas.set_pixel(cx + 14, body_y - 8, ASH_PALE[0], ASH_PALE[1], ASH_PALE[2], 140)
+def _draw_ash_stalker_fallen(canvas: PixelCanvas, cx: int, ground: int, direction: str, frame: int) -> None:
+    dx, dy = ASH_FACING[direction]
+    side = dx or dy
+    pitch, drop = ASH_DEATH[frame]
+    sx = cx + side * pitch
+    sy = ground - 65 + drop
+    hip = (cx - side * (drop // 9), ground - 29 + drop // 3)
+    head = (sx + dx * 9, min(ground - 15, sy - max(3, 15 - drop // 3)))
+    hand_y = min(ground - 10, sy + 29)
+    elbow_y = min(ground - 4, sy + 9)
+    ash_leg(canvas, (hip[0] - side * 5, hip[1]), (cx - side * 12, ground - 3), -side, ASH_DARK)
+    ash_arm(canvas, (sx - side * 10, sy), (sx - side * 14, elbow_y),
+            (sx - side * 19, hand_y - 4), -side, ASH_DARK)
+    ash_leg(canvas, (hip[0] + side * 3, hip[1]), (cx - side * (drop // 3), ground), -side, ASH_MID)
+    ash_torso(canvas, (sx, sy), hip, 10, direction)
+    ash_head(canvas, head, direction, frame >= 3)
+    ash_arm(canvas, (sx + side * 10, sy + 2), (sx + side * 15, elbow_y),
+            (sx + side * 11, hand_y), side, ASH_MID)
 
 
 # --- bog slime ------------------------------------------------------------------------
@@ -622,9 +615,14 @@ def generate_sheet(layout: dict, drawer) -> PixelCanvas:
     frame_h = int(layout.get("frame_height", 64))
     animations = layout.get("animations", {})
     sheet_rows = SHEET_ROWS
-    if drawer == draw_bog_slime_frame:
+    if drawer in (draw_ash_stalker_frame, draw_bog_slime_frame):
         sheet_rows = 1 + max(row for info in animations.values() for row in info["rows"].values())
-    canvas = PixelCanvas(SHEET_COLS * frame_w, sheet_rows * frame_h)
+    sheet_cols = SHEET_COLS
+    if drawer == draw_ash_stalker_frame:
+        sheet_cols = max(info["frame_count"] for info in animations.values())
+        canvas = AshStalkerCanvas(sheet_cols * frame_w, sheet_rows * frame_h, frame_w, frame_h)
+    else:
+        canvas = PixelCanvas(sheet_cols * frame_w, sheet_rows * frame_h)
 
     for anim_name, anim_data in animations.items():
         if anim_data.get("source_anim"):
@@ -637,7 +635,11 @@ def generate_sheet(layout: dict, drawer) -> PixelCanvas:
             direction = "down" if "down" in dirs else dirs[0]
             fy = row_idx * frame_h
             for frame in range(frame_count):
-                drawer(canvas, frame * frame_w, fy, anim_name, direction, frame)
+                fx = frame * frame_w
+                if isinstance(canvas, AshStalkerCanvas):
+                    canvas.draw_pose(fx, fy, anim_name, direction, frame)
+                else:
+                    drawer(canvas, fx, fy, anim_name, direction, frame)
     return canvas
 
 
@@ -660,8 +662,8 @@ def main() -> None:
         if only and enemy_id not in only:
             continue
         enemy_layout = layout
-        if enemy_id == "bog_slime":
-            with open(os.path.join(root_dir, "data", "sprites", "layout_bog_slime.json"), "r", encoding="utf-8") as f:
+        if enemy_id in ("ash_stalker", "bog_slime"):
+            with open(os.path.join(root_dir, "data", "sprites", f"layout_{enemy_id}.json"), "r", encoding="utf-8") as f:
                 enemy_layout = json.load(f)
         canvas = generate_sheet(enemy_layout, drawer)
         out_path = os.path.join(root_dir, "assets", "characters", enemy_id, "body.png")

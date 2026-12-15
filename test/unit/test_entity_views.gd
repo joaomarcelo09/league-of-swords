@@ -896,3 +896,37 @@ func test_bog_slime_capture_defeats_the_moving_slime_at_the_path_edge() -> void:
 			assert_eq(zone.tile_type(tile + Vector2i.LEFT * 2), "path")
 			assert_almost_eq(view.entity.pos.x, 12.125, 0.001)
 	assert_eq(defeated, 1)
+
+
+func test_ash_stalker_holds_directional_death_until_original_expiry() -> void:
+	var session := GameSession.new(_zone, _registry)
+	var player := session.spawn_player()
+	var stalker := session.world.spawn_enemy("ash_stalker", Vector2i(4, 10))
+	var layer := EntityLayer.new()
+	add_child_autofree(layer)
+	layer.setup(session, _zone_view, _registry)
+	var view := layer.get_entity_view(stalker.id)
+	assert_true(view.has_sprite())
+	if not view.has_sprite():
+		return
+	stalker.pos += Vector2(-0.05, 0.05)
+	layer.sync()
+	assert_eq(view.sprite.current_dir, AnimState.DIR_LEFT)
+	session.world.apply_damage(player.id, stalker, 99999.0)
+	layer.sync()
+	var tick_dt := session.world.tick_length
+	var expiry := session.world.tick_count + CharacterAnimator.hurt_ticks_for(0.75, tick_dt)
+	assert_eq(int(layer.dying_until_tick[stalker.id]), expiry)
+	assert_eq(view.sprite.current_anim, AnimState.ANIM_DEATH)
+	assert_eq(view.sprite.current_dir, AnimState.DIR_LEFT)
+	assert_false(view.is_hp_bar_visible())
+	while session.world.tick_count < expiry - 1:
+		view.sprite.advance(tick_dt)
+		session.step(tick_dt)
+		layer.sync()
+		assert_true(layer.has_entity_view(stalker.id))
+	assert_eq(view.sprite.current_frame, 5)
+	assert_gt(view.sprite.modulate.a, 0.0)
+	session.step(tick_dt)
+	layer.sync()
+	assert_false(layer.has_entity_view(stalker.id))

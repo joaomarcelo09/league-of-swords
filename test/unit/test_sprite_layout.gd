@@ -268,3 +268,30 @@ func test_layered_sprite_preview_inactive_by_default() -> void:
 	autofree(main_view)
 	LayeredSpritePreview.setup_if_requested(main_view)
 	assert_false(LayeredSpritePreview.is_active, "LayeredSpritePreview must remain inactive without --preview=layered_sprite")
+
+
+func test_ash_stalker_keeps_shared_timing_with_dedicated_rows() -> void:
+	var shared := _load_layout()
+	var layout := CharacterAppearance.load_json(EntityView.layout_path_for("ash_stalker"))
+	assert_eq(CharacterAppearance.frame_size(layout), Vector2i(128, 128))
+	assert_eq(CharacterAppearance.stacked_grid(layout), Vector2i(9, 20))
+	assert_eq(LayeredSprite.offset_from_layout(layout), Vector2(0, -60))
+	assert_eq(LayeredSprite.scale_from_layout(layout), 0.5)
+	for key: String in ["octant_dirs", "hurt_seconds", "slash_speed_scale_range", "hp_bar_y_offset"]:
+		assert_eq(layout[key], shared[key], key)
+	var used_rows: Dictionary = {}
+	var animations: Dictionary = layout["animations"]
+	assert_eq(animations.size(), 5)
+	for anim: String in animations:
+		var info: Dictionary = animations[anim]
+		for key: String in ["frame_count", "fps", "loop"]:
+			assert_eq(info[key], shared["animations"][anim][key], anim + " " + key)
+		assert_false(info.has("fallback"), anim)
+		assert_false(info.has("source_anim"), anim)
+		for direction: String in ["up", "left", "down", "right"]:
+			var rect := LayeredSprite.region_for(layout, anim, direction, 0)
+			assert_false(used_rows.has(rect.position.y), anim + " " + direction)
+			used_rows[rect.position.y] = true
+	assert_eq(used_rows.size(), 20)
+	assert_true(animations["death"]["hold_last"])
+	assert_eq(EntityView.death_seconds_from_layout(layout), 0.75)

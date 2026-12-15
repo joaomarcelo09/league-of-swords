@@ -1,0 +1,101 @@
+{
+  "frame_width": 128,
+  "frame_height": 128,
+  "frame_size": [
+    128,
+    128
+  ],
+  "sprite_offset": [
+    0,
+    -60
+  ],
+  "sprite_scale": 0.5,
+  "hp_bar_y_offset": -52.0,
+  "hurt_seconds": 0.4,
+  "octant_dirs": [
+    "right",
+    "right",
+    "down",
+    "left",
+    "left",
+    "left",
+    "up",
+    "right"
+  ],
+  "slash_speed_scale_range": [
+    0.25,
+    4.0
+  ],
+  "layer_draw_order": [
+    "body",
+    "clothes",
+    "armor",
+    "hair",
+    "weapon"
+  ],
+  "layers": [
+    "body",
+    "clothes",
+    "armor",
+    "hair",
+    "weapon"
+  ],
+  "animations": {
+    "walk": {
+      "frame_count": 9,
+      "fps": 8.0,
+      "loop": true,
+      "rows": {
+        "up": 0,
+        "left": 1,
+        "down": 2,
+        "right": 3
+      }
+    },
+    "slash": {
+      "frame_count": 6,
+      "fps": 12.0,
+      "loop": false,
+      "rows": {
+        "up": 4,
+        "left": 5,
+        "down": 6,
+        "right": 7
+      }
+    },
+    "hurt": {
+      "frame_count": 6,
+      "fps": 10.0,
+      "loop": false,
+      "rows": {
+        "up": 8,
+        "left": 9,
+        "down": 10,
+        "right": 11
+      }
+    },
+    "idle": {
+      "frame_count": 2,
+      "fps": 2.0,
+      "loop": true,
+      "rows": {
+        "up": 12,
+        "left": 13,
+        "down": 14,
+        "right": 15
+      }
+    },
+    "death": {
+      "frame_count": 6,
+      "fps": 8.0,
+      "loop": false,
+      "hold_last": true,
+      "rows": {
+        "up": 16,
+        "left": 17,
+        "down": 18,
+        "right": 19
+      }
+    }
+  }
+}
