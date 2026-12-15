@@ -202,3 +202,30 @@ func test_guardian_uses_original_complete_directional_art() -> void:
 				if idle.get_pixel(x, y).a == 0.0 and strike.get_pixel(x, y).a > 0.0:
 					extended_pixels += 1
 		assert_gt(extended_pixels, 60, "%s strike extends beyond idle" % direction)
+
+
+func test_bog_slime_sheet_has_authored_directional_frames() -> void:
+	var layout := CharacterAppearance.load_json(EntityView.layout_path_for("bog_slime"))
+	var sheet := CharacterAppearance.load_image(SHEET_DIR + "bog_slime/body.png")
+	assert_eq(CharacterAppearance.frame_size(layout), Vector2i(128, 128))
+	assert_not_null(sheet)
+	if sheet == null:
+		return
+	assert_eq(sheet.get_size(), Vector2i(1664, 4096))
+	var frame_counts := {"idle": 2, "walk": 9, "slash": 6, "hurt": 6, "death": 6}
+	var animations: Dictionary = layout.get("animations", {})
+	for anim: String in frame_counts:
+		var info: Dictionary = animations.get(anim, {})
+		assert_eq(int(info.get("frame_count", 0)), frame_counts[anim], anim)
+		var direction_poses: Array[PackedByteArray] = []
+		for direction: String in ["up", "left", "down", "right"]:
+			var previous := PackedByteArray()
+			for index: int in range(frame_counts[anim]):
+				var pose := sheet.get_region(Rect2i(LayeredSprite.region_for(layout, anim, direction, index)))
+				var label := "%s %s %d" % [anim, direction, index]
+				assert_true(_has_art(pose), label)
+				assert_ne(pose.get_data(), previous, label)
+				previous = pose.get_data()
+				if index == 0:
+					assert_false(direction_poses.has(previous), label)
+					direction_poses.append(previous)

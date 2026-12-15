@@ -328,6 +328,8 @@ func _build_sprite() -> void:
 	# Drawn behind this node's own _draw so the HP bar stays on top of the sprite.
 	new_sprite.show_behind_parent = true
 	new_sprite.set_layer_textures(textures)
+	if type_id == "bog_slime":
+		new_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if type_id == "ruin_guardian":
 		var material := ShaderMaterial.new()
 		material.shader = load("res://assets/characters/ruin_guardian/windup.gdshader")

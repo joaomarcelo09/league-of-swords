@@ -326,3 +326,34 @@ func test_comparison_includes_guardian_and_both_boss_phases_at_both_scales() -> 
 			assert_true(Rect2(0, 0, 1280, 720).encloses(label_rect))
 			for sprite_rect: Rect2 in bounds:
 				assert_false(label_rect.intersects(sprite_rect), "row labels must not overlap sprites")
+
+
+func test_bog_slime_contact_scale_and_hp_bar_clearance() -> void:
+	var session := GameSession.new(_zone, _registry)
+	var enemy := session.world.spawn_enemy("bog_slime", Vector2i(4, 10))
+	var view := _new_view(session, enemy)
+	assert_true(view.has_sprite())
+	if not view.has_sprite():
+		return
+	var body := view.sprite.get_layer_sprite("body")
+	assert_eq(view.position, _zone_view.entity_to_world(enemy.pos))
+	assert_eq(body.offset + Vector2(0, 124 - 64), Vector2.ZERO)
+	assert_eq(view.sprite.scale * body.scale, Vector2(0.5, 0.5))
+	assert_eq(view.sprite.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+	var texture := body.texture.get_image()
+	var animations: Dictionary = view.sprite.layout["animations"]
+	for anim: String in animations:
+		var rows: Dictionary = animations[anim]["rows"]
+		for direction: String in rows:
+			view.sprite.play(anim, direction)
+			for index: int in range(int(animations[anim]["frame_count"])):
+				view.sprite.set_frame(index)
+				var pose := texture.get_region(Rect2i(body.region_rect))
+				var label := "%s %s %d" % [anim, direction, index]
+				assert_almost_eq(pose.get_pixel(64, 126).a, 0.4, 0.01, label)
+				assert_almost_eq(pose.get_pixel(64, 123).a, 1.0, 0.01, label)
+				var bounds := pose.get_used_rect()
+				assert_lte(float(bounds.size.x) * body.scale.x, 45.0, label)
+				if anim != AnimState.ANIM_DEATH:
+					var top := (bounds.position.y - pose.get_height() * 0.5 + body.offset.y) * body.scale.y
+					assert_gt(top, view.hp_bar_y_offset + view.hp_bar_height + 1.0, label)

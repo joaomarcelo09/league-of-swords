@@ -1,17 +1,16 @@
 {
-  "_comment": "Stacked sprite sheet layout shared by every layer sheet (assets/characters/placeholder/*.png). idle rows 21-24 may lie past a sheet; they are then filled from walk frame 0 (fallback) by src/view/character_appearance.gd. hurt_seconds is how long the view plays the hurt reaction after the entity takes damage. sprite_offset/sprite_scale place 64px frames so the feet sit on the entity (tile centre) position. octant_dirs maps the 8 facing octants (Facing.EAST, SOUTH_EAST, SOUTH, SOUTH_WEST, WEST, NORTH_WEST, NORTH, NORTH_EAST) to the 4 direction rows. slash_speed_scale_range [min, max] clamps how much the view may speed up/slow down the slash to fit an attack interval or enemy windup. layer_draw_order is back to front: body under clothes (shirt) under armor (coat) under hair under weapon. Copy for bog_slime: same frames and rows, only hp_bar_y_offset is tuned to the smaller body.",
-  "frame_width": 64,
-  "frame_height": 64,
+  "frame_width": 128,
+  "frame_height": 128,
   "frame_size": [
-    64,
-    64
+    128,
+    128
   ],
   "sprite_offset": [
     0,
-    -30
+    -60
   ],
-  "sprite_scale": 1.0,
-  "hp_bar_y_offset": -34.0,
+  "sprite_scale": 0.5,
+  "hp_bar_y_offset": -39.0,
   "hurt_seconds": 0.4,
   "octant_dirs": [
     "right",
@@ -69,10 +68,10 @@
       "fps": 10.0,
       "loop": false,
       "rows": {
-        "up": 20,
-        "left": 20,
+        "up": 25,
+        "left": 26,
         "down": 20,
-        "right": 20
+        "right": 27
       }
     },
     "idle": {
@@ -95,12 +94,11 @@
       "fps": 8.0,
       "loop": false,
       "hold_last": true,
-      "source_anim": "hurt",
       "rows": {
-        "up": 20,
-        "left": 20,
-        "down": 20,
-        "right": 20
+        "up": 28,
+        "left": 29,
+        "down": 30,
+        "right": 31
       }
     }
   }

@@ -803,3 +803,33 @@ func test_telegraph_windup_preview_inactive_by_default() -> void:
 	autofree(main_view)
 	TelegraphWindupPreview.setup_if_requested(main_view)
 	assert_false(TelegraphWindupPreview.is_active, "TelegraphWindupPreview must remain inactive without --preview=telegraph_windup")
+
+
+func test_bog_slime_final_defeat_pose_is_visible_until_last_tick() -> void:
+	var session := GameSession.new(_zone, _registry)
+	var player := session.spawn_player()
+	var slime := session.world.spawn_enemy("bog_slime", Vector2i(4, 10))
+	var layer := EntityLayer.new()
+	add_child_autofree(layer)
+	layer.setup(session, _zone_view, _registry)
+	var view := layer.get_entity_view(slime.id)
+	assert_true(view.has_sprite())
+	if not view.has_sprite():
+		return
+	var tick_dt := session.world.tick_length
+	session.world.apply_damage(player.id, slime, 99999.0)
+	layer.sync()
+	var expiry := session.world.tick_count + CharacterAnimator.hurt_ticks_for(0.75, tick_dt)
+	assert_eq(int(layer.dying_until_tick[slime.id]), expiry)
+	assert_false(view.is_hp_bar_visible())
+	while session.world.tick_count < expiry - 1:
+		view.sprite.advance(tick_dt)
+		session.step(tick_dt)
+		layer.sync()
+		assert_true(layer.has_entity_view(slime.id))
+		assert_gt(view.sprite.modulate.a, 0.0)
+	assert_eq(view.sprite.current_frame, 5)
+	assert_eq(view.sprite.current_anim, AnimState.ANIM_DEATH)
+	session.step(tick_dt)
+	layer.sync()
+	assert_false(layer.has_entity_view(slime.id))
