@@ -22,6 +22,7 @@ func test_collision_art_entries_and_encounters() -> void:
 		assert_true(baseline.is_valid(), str(baseline.errors))
 		var view: ZoneView = autofree(ZoneView.new())
 		view.build(zone)
+		var path_layer := view.get_node("Terrain_path") as TileMapLayer
 		for y: int in range(32):
 			for x: int in range(32):
 				var tile := Vector2i(x, y)
@@ -31,7 +32,7 @@ func test_collision_art_entries_and_encounters() -> void:
 				if _on_route(world_tile):
 					assert_eq(zone.tile_type(tile), "path", str(world_tile))
 					assert_false(zone.is_safe(tile), str(world_tile))
-					assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str(world_tile))
+					assert_eq(path_layer.get_cell_atlas_coords(tile), Vector2i(1 + TilesetData.variant_index(tile, 4), 0), str(world_tile))
 				elif world_tile in [Vector2i(222, 51), Vector2i(227, 51)]:
 					assert_eq(zone.decor_at(tile), "rubble", str(world_tile))
 					assert_eq(zone.tile_type(tile + Vector2i.DOWN), "path", str(world_tile))

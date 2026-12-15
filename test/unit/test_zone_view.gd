@@ -337,16 +337,21 @@ func test_rebuild_removes_unused_road_edges() -> void:
 	zv.build(large)
 	var decor := zv.decor_layer
 	var foliage := decor.get_node("Foliage") as TileMapLayer
+	var road := zv.get_node("Terrain_road") as TileMapLayer
 	for index in range(ZoneView.ROAD_EDGE_DIRECTIONS.size()):
 		var layer: TileMapLayer = zv.road_edge_layers[index]
 		assert_not_null(layer)
 		assert_eq(layer.get_cell_source_id(Vector2i(1, 1)), ZoneView.ROAD_EDGE_SOURCE_ID)
 		assert_eq(layer.get_cell_atlas_coords(Vector2i(1, 1)), Vector2i(index, 0))
+		assert_eq(layer.tile_set.tile_size, Vector2i(64, 64))
+		assert_eq(layer.scale, Vector2(0.5, 0.5))
+		assert_eq(layer.map_to_local(Vector2i(1, 1)) * layer.scale, zv.map_to_local(Vector2i(1, 1)))
+		assert_eq(layer.material, road.material)
 		assert_lt(layer.get_index(), decor.get_index())
 
 	zv.build(small)
 	assert_eq(zv.decor_layer, decor)
-	assert_eq(zv.get_child_count(), 3)
+	assert_eq(zv.get_child_count(), 4)
 	for index in range(ZoneView.ROAD_EDGE_DIRECTIONS.size()):
 		var layer: TileMapLayer = zv.road_edge_layers[index]
 		if index == 1:
@@ -369,8 +374,129 @@ func test_rebuild_removes_unused_road_edges() -> void:
 	zv.build(null)
 	assert_eq(zv.get_child_count(), 1)
 	assert_false(zv.has_node("Terrain_grass"))
+	assert_false(zv.has_node("Terrain_road"))
 	assert_eq(decor.get_used_cells().size(), 0)
 	assert_eq(foliage.get_used_cells().size(), 0)
+
+
+func test_route_sources_and_edges_with_external_neighbors() -> void:
+	var data := {"legend": {
+		"r": {"type": "road", "walkable": true},
+		"p": {"type": "path", "walkable": true},
+	}, "entry": [0, 0]}
+	var zone := Zone.load_from_strings("rp", data)
+	var seam := Zone.load_from_strings("r", data)
+	for fallback: bool in [false, true]:
+		var view: ZoneView = autofree(ZoneView.new())
+		if fallback:
+			view.tileset = TilesetData.make_default()
+		var calls: Array[Vector2i] = []
+		var neighbors := {
+			Vector2i.UP: "grass",
+			Vector2i.DOWN: "road",
+			Vector2i.LEFT: "town_floor",
+		}
+		var neighbor_type := func(cell: Vector2i) -> String:
+			calls.append(cell)
+			return neighbors.get(cell, "")
+		view.build(zone, neighbor_type, Vector2i(32, 64))
+		assert_eq(calls.slice(0, 3), [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT])
+		assert_eq(calls.slice(3), [Vector2i(1, -1), Vector2i(2, 0), Vector2i(1, 1)])
+		assert_eq(view.road_edge_layers[0].get_used_cells(), [Vector2i.ZERO])
+		for direction in range(1, 4):
+			assert_null(view.road_edge_layers[direction])
+		var road := view.get_node("Terrain_road") as TileMapLayer
+		var path := view.get_node("Terrain_path") as TileMapLayer
+		assert_eq(road.get_cell_atlas_coords(Vector2i.ZERO), Vector2i.ZERO)
+		assert_eq(path.get_cell_atlas_coords(Vector2i.RIGHT), Vector2i(1 + TilesetData.variant_index(Vector2i(33, 64), 4), 0))
+		assert_eq(road.get_used_cells(), [Vector2i.ZERO])
+		assert_eq(path.get_used_cells(), [Vector2i.RIGHT])
+		assert_eq(view.tileset.atlas_path, TilesetData.DEFAULT_ATLAS if fallback else "res://assets/tiles/floor1_tiles.png")
+		for layer: TileMapLayer in [road, path]:
+			var atlas := layer.tile_set.get_source(ZoneView.ATLAS_SOURCE_ID) as TileSetAtlasSource
+			assert_eq(atlas.texture.resource_path, "res://assets/tiles/routes.png")
+			assert_eq(atlas.texture_region_size, Vector2i(64, 64))
+			assert_eq(layer.scale, Vector2(0.5, 0.5))
+		calls.clear()
+		view.build(seam, func(cell: Vector2i) -> String:
+			calls.append(cell)
+			return "grass"
+		)
+		assert_eq(calls, ZoneView.ROAD_EDGE_DIRECTIONS)
+		for index in range(ZoneView.ROAD_EDGE_DIRECTIONS.size()):
+			var edge := view.road_edge_layers[index]
+			assert_eq(edge.get_used_cells(), [Vector2i.ZERO])
+			assert_eq(edge.get_cell_atlas_coords(Vector2i.ZERO), Vector2i(index, 0))
+		view.tileset.terrain_sources.clear()
+		view.tile_set = null
+		view.build(zone)
+		assert_eq(view.get_cell_atlas_coords(Vector2i.ZERO), Vector2i(3, 3))
+		assert_eq(view.get_cell_atlas_coords(Vector2i.RIGHT), Vector2i(5, 1))
+		assert_false(view.has_node("Terrain_road"))
+		assert_false(view.has_node("Terrain_path"))
+
+
+func test_path_shoulders_match_whole_and_split_zones() -> void:
+	var data := {"legend": {
+		"g": {"type": "grass", "walkable": true},
+		"p": {"type": "path", "walkable": true},
+		"r": {"type": "road", "walkable": true},
+		"t": {"type": "town_floor", "walkable": true},
+	}, "entry": [0, 0]}
+	var whole := Zone.load_from_strings("gggg\ngppg\ngppg\ngrtg", data)
+	var origin := Vector2i(190, 62)
+	var chunks := {
+		Vector2i(0, 0): ["gg\ngp", Vector2i(1, 1), 9],
+		Vector2i(2, 0): ["gg\npg", Vector2i(0, 1), 3],
+		Vector2i(0, 2): ["gp\ngr", Vector2i(1, 0), 8],
+		Vector2i(2, 2): ["pg\ntg", Vector2i(0, 0), 2],
+	}
+	for fallback: bool in [false, true]:
+		var full: ZoneView = autofree(ZoneView.new())
+		if fallback:
+			full.tileset = TilesetData.make_default()
+		full.build(whole, Callable(), origin)
+		assert_eq(full.path_shoulder_layer.get_used_cells().size(), 4)
+		assert_lt(full.path_shoulder_layer.get_index(), full.decor_layer.get_index())
+		var full_path := full.get_node("Terrain_path") as TileMapLayer
+		var split: ZoneView = autofree(ZoneView.new())
+		if fallback:
+			split.tileset = TilesetData.make_default()
+		for offset: Vector2i in chunks:
+			var fixture: Array = chunks[offset]
+			var piece := Zone.load_from_strings(fixture[0], data)
+			var cell: Vector2i = fixture[1]
+			var full_cell := offset + cell
+			var variant := TilesetData.variant_index(origin + full_cell, 4)
+			var shoulder_coord := Vector2i(int(fixture[2]) - 1, variant + 1)
+			var neighbor_type := func(outside: Vector2i) -> String:
+				return whole.tile_type(offset + outside)
+			split.build(piece, neighbor_type, origin + offset)
+			var shoulder := split.path_shoulder_layer
+			var path := split.get_node("Terrain_path") as TileMapLayer
+			assert_eq(path.get_cell_atlas_coords(cell), Vector2i(variant + 1, 0))
+			assert_eq(path.get_cell_atlas_coords(cell), full_path.get_cell_atlas_coords(full_cell))
+			assert_eq(shoulder.get_used_cells(), [cell])
+			assert_eq(shoulder.get_cell_atlas_coords(cell), shoulder_coord)
+			assert_eq(shoulder.get_cell_atlas_coords(cell), full.path_shoulder_layer.get_cell_atlas_coords(full_cell))
+			assert_eq(shoulder.tile_set.tile_size, Vector2i(64, 64))
+			assert_eq(shoulder.material, path.material)
+			assert_eq(Vector2(offset * 32) + shoulder.transform * shoulder.map_to_local(cell),
+				full.path_shoulder_layer.transform * full.path_shoulder_layer.map_to_local(full_cell))
+		var isolated := Zone.load_from_strings("p", data)
+		var calls: Array[Vector2i] = []
+		split.build(isolated, func(outside: Vector2i) -> String:
+			calls.append(outside)
+			return "grass"
+		)
+		assert_eq(calls, ZoneView.ROAD_EDGE_DIRECTIONS)
+		assert_eq(split.path_shoulder_layer.get_cell_atlas_coords(Vector2i.ZERO), Vector2i(14, 1))
+		var without_grass := Zone.load_from_strings("pp\npp", data)
+		split.build(without_grass)
+		assert_null(split.path_shoulder_layer)
+		assert_false(split.has_node("PathShoulders"))
+		full.build(null)
+		assert_false(full.has_node("PathShoulders"))
 
 
 func test_camera_follow_centres_on_target() -> void:

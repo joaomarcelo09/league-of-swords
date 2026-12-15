@@ -177,7 +177,11 @@ WALL_BRICK = rgba(96, 96, 108)
 FLOOR_GROUT = rgba(84, 84, 92)
 FLOOR_SLAB = rgba(126, 126, 134)
 COBBLE_GROUT = rgba(104, 94, 80)
-DIRT_BASE = rgba(138, 106, 72)
+ROAD_BASE = rgba(125, 118, 104)
+DIRT_BASE = rgba(157, 128, 86)
+ROUTE_PX = 64
+PATH_VARIANTS = 4
+PATH_EDGE_MASKS = 15
 
 
 def draw_wall(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
@@ -431,53 +435,103 @@ def draw_hub_floor(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
 
 
 def draw_road(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    """City road: cool grey paving slabs, darker and smoother than the town cobbles."""
-    cv.rect(ox, oy, TILE_PX, TILE_PX, rgba(74, 72, 76))
-    for sy in (0, 16):
-        for sx in (0, 16):
-            slab = shade(rgba(124, 122, 128), rng.randint(-7, 7))
-            cv.rect(ox + sx + 1, oy + sy + 1, 14, 14, slab)
-            cv.rect(ox + sx + 1, oy + sy + 1, 14, 1, shade(slab, 12))
-            cv.rect(ox + sx + 1, oy + sy + 14, 14, 1, shade(slab, -16))
-    for _ in range(18):
-        cv.set(
-            ox + rng.randrange(TILE_PX),
-            oy + rng.randrange(TILE_PX),
-            shade(rgba(118, 116, 120), rng.randint(-16, 16)),
-        )
-    # Worn sandy patch where traffic grinds the stones.
-    px, py = ox + 7 + rng.randrange(5), oy + 7 + rng.randrange(5)
-    cv.ellipse(px, py, 4, 3, rgba(150, 134, 108))
+    cv.rect(ox, oy, ROUTE_PX, ROUTE_PX, ROAD_BASE)
+    rows = (
+        (12, 0, (16, 14, 18, 16)),
+        (10, -8, (18, 12, 16, 18)),
+        (12, -3, (14, 17, 15, 18)),
+        (9, -11, (19, 15, 14, 16)),
+        (11, -5, (13, 18, 17, 16)),
+        (10, -12, (16, 17, 13, 18)),
+    )
+    y = oy
+    for height, start, widths in rows:
+        x = ox + start
+        for width in widths:
+            stone = shade(rgba(154, 151, 139), rng.randrange(-8, 10))
+            wear = rng.randrange(3, width - 4)
+            for wrap in (0, ROUTE_PX):
+                left = x + wrap
+                cv.rect(left + 1, y + 1, width - 1, height - 2, stone)
+                cv.rect(left + 2, y, width - 3, 2, shade(stone, 15))
+                cv.rect(left + 3, y + height - 2, width - 4, 1, shade(stone, -11))
+                cv.rect(left + wear, y + 3, 4, 2, shade(stone, 8))
+                cv.rect(left + wear + 1, y + 5, 2, 1, shade(stone, 5))
+                cv.rect(left + width - 2, y + 2, 1, height - 5, shade(stone, -8))
+            x += width
+        y += height
 
 
 def draw_dirt_path(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
-    """Packed earth path: mottled brown, pebbles and faint wheel ruts."""
-    cv.rect(ox, oy, TILE_PX, TILE_PX, DIRT_BASE)
-    for _ in range(140):
-        cv.set(
-            ox + rng.randrange(TILE_PX),
-            oy + rng.randrange(TILE_PX),
-            shade(DIRT_BASE, rng.randint(-16, 16)),
-        )
-    for _ in range(7):
-        cv.ellipse(
-            ox + 3 + rng.randrange(26),
-            oy + 3 + rng.randrange(26),
-            rng.randint(2, 5),
-            rng.randint(1, 3),
-            shade(DIRT_BASE, rng.choice([-14, -10, 10, 14])),
-        )
-    for _ in range(13):
-        px = ox + 2 + rng.randrange(28)
-        py = oy + 2 + rng.randrange(28)
-        stone = shade(rgba(150, 144, 132), rng.randint(-14, 14))
-        cv.set(px, py, stone)
-        if rng.random() < 0.6:
-            cv.set(px + 1, py, shade(stone, -10))
-        cv.set(px, py + 1, shade(stone, -24))
-    for y in (11, 22):
-        for x in range(ox + 4, ox + 28, 3):
-            cv.set(x, oy + y + rng.choice([0, 0, 1]), shade(DIRT_BASE, -18))
+    cv.rect(ox, oy, ROUTE_PX, ROUTE_PX, DIRT_BASE)
+    for _ in range(22):
+        x = ox + rng.randrange(3, 53)
+        y = oy + rng.randrange(4, 59)
+        width = rng.randrange(4, 11)
+        soil = shade(DIRT_BASE, rng.choice((-10, -7, 6, 10)))
+        cv.rect(x, y, width, 2, soil)
+        cv.rect(x + 1, y - 1, width - 2, 4, soil)
+        cv.rect(x + 2, y - 1, width - 3, 1, shade(soil, 6))
+    for _ in range(8):
+        x = ox + rng.randrange(3, 54)
+        y = oy + rng.randrange(3, 58)
+        for dx, dy, width in ((0, 0, 3), (4, -1, 2), (2, 3, 2)):
+            stone = shade(rgba(175, 154, 116), rng.randrange(-11, 9))
+            cv.rect(x + dx, y + dy + 1, width, 1, shade(DIRT_BASE, -12))
+            cv.rect(x + dx, y + dy, width, 1, stone)
+            cv.set(x + dx, y + dy - 1, shade(stone, 8))
+
+
+def draw_path_shoulder(cv: Canvas, ox: int, oy: int, side: int, rng: random.Random) -> None:
+    palette = (
+        MEADOW_BASE, rgba(132, 149, 82), rgba(143, 141, 86),
+        rgba(153, 138, 93), rgba(162, 138, 98, 160),
+    )
+    profile = [3, 3, 3, 2]
+    while len(profile) < ROUTE_PX - 4:
+        depth = rng.randrange(2, 8)
+        profile.extend((max(2, depth - 2), *([depth] * rng.randrange(2, 7)), max(2, depth - 1)))
+    profile = profile[:ROUTE_PX - 4] + [2, 3, 3, 3]
+    last = ROUTE_PX - 1
+    for along, depth in enumerate(profile):
+        for inward in range(depth):
+            color = palette[inward * (len(palette) - 1) // (depth - 1)]
+            if along in range(4, ROUTE_PX - 4) and inward < depth - 1:
+                color = shade(color, rng.choice((-3, 0, 0, 4)))
+            x, y = ((along, inward), (last - inward, along),
+                    (last - along, last - inward), (inward, last - along))[side]
+            cv.set(ox + x, oy + y, color)
+
+
+ROUTE_DRAWERS = ((3, 3, draw_road), (5, 1, draw_dirt_path))
+
+
+def draw_legacy_route(cv: Canvas, ox: int, oy: int, rng: random.Random, drawer) -> None:
+    art = Canvas(ROUTE_PX, ROUTE_PX)
+    drawer(art, 0, 0, rng)
+    _legacy_cell(cv, ox, oy, art)
+
+
+def generate_routes(tiles_dir: str, seed: int) -> None:
+    art = Canvas(ROUTE_PX * PATH_EDGE_MASKS, ROUTE_PX * (1 + PATH_VARIANTS))
+    for index, (col, row, drawer) in enumerate(ROUTE_DRAWERS):
+        ox = index * ROUTE_PX
+        art.clip = (ox, 0, ox + ROUTE_PX, ROUTE_PX)
+        drawer(art, ox, 0, random.Random(seed + row * ATLAS_COLS + col))
+    for variant in range(PATH_VARIANTS):
+        variant_seed = seed + ATLAS_COLS + 5 + variant * 1009
+        if variant > 0:
+            ox = (variant + 1) * ROUTE_PX
+            art.clip = (ox, 0, ox + ROUTE_PX, ROUTE_PX)
+            draw_dirt_path(art, ox, 0, random.Random(variant_seed))
+        oy = (variant + 1) * ROUTE_PX
+        for mask in range(1, PATH_EDGE_MASKS + 1):
+            ox = (mask - 1) * ROUTE_PX
+            art.clip = (ox, oy, ox + ROUTE_PX, oy + ROUTE_PX)
+            for side in range(4):
+                if mask & (1 << side):
+                    draw_path_shoulder(art, ox, oy, side, random.Random(variant_seed + side * 37))
+    write_png(os.path.join(tiles_dir, "routes.png"), art.width, art.height, art.data)
 
 
 # ---------------------------------------------------------------------------
@@ -1183,7 +1237,6 @@ TILE_DRAWERS = {
     (2, 1): draw_town_cobble,
     (3, 1): draw_town_cobble_b,
     (4, 1): draw_town_cobble_c,
-    (5, 1): draw_dirt_path,
     (6, 1): partial(draw_legacy_prop, drawer=draw_decor_tree),
     (7, 1): partial(draw_legacy_prop, drawer=draw_decor_rock),
     (0, 2): partial(draw_legacy_prop, drawer=draw_decor_grass_tuft),
@@ -1197,7 +1250,6 @@ TILE_DRAWERS = {
     (0, 3): draw_gate_floor,
     (1, 3): draw_gate_post,
     (2, 3): draw_hub_floor,
-    (3, 3): draw_road,
     (4, 3): draw_decor_tower,
     # Shop parts (JGT-136), layout mirrored in data/tilesets/floor1.json.
     (5, 3): partial(draw_shop_parapet, palette=SHOP_PALETTES["m"], edge="l"),
@@ -1229,6 +1281,8 @@ TILE_DRAWERS = {
     (0, 6): partial(draw_house_window, palette=HOUSE_PALETTES["b"]),
     (1, 6): partial(draw_house_door, palette=HOUSE_PALETTES["b"]),
 }
+
+TILE_DRAWERS.update({(col, row): partial(draw_legacy_route, drawer=drawer) for col, row, drawer in ROUTE_DRAWERS})
 
 
 def generate(out_path: str, seed: int = DEFAULT_SEED, floor1_base: str | None = None) -> None:
@@ -1302,11 +1356,14 @@ def main() -> None:
         help=f"Seed for the deterministic tile noise (default: {DEFAULT_SEED}).",
     )
     parser.add_argument("--meadow-dir", help="Also write the native meadow and foliage atlases.")
+    parser.add_argument("--routes-dir", help="Also write the native road and path atlas.")
     parser.add_argument("--floor1-base", help="Preserve the dungeon cells from this Floor 1 PNG.")
     args = parser.parse_args()
     generate(args.out, args.seed, args.floor1_base)
     if args.meadow_dir:
         generate_meadow(args.meadow_dir, args.seed)
+    if args.routes_dir:
+        generate_routes(args.routes_dir, args.seed)
 
 
 if __name__ == "__main__":

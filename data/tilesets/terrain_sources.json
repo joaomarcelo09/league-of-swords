@@ -5,5 +5,15 @@
     "variants": [[0, 0], [1, 0], [2, 0], [0, 0], [1, 0], [2, 0], [0, 0], [1, 0],
                  [2, 0], [0, 0], [1, 0], [2, 0], [0, 0], [1, 0], [2, 0], [0, 0],
                  [1, 0], [2, 0], [0, 0], [1, 0], [2, 0], [3, 0], [4, 0]]
+  },
+  "road": {
+    "atlas": "res://assets/tiles/routes.png",
+    "source_tile_px": 64,
+    "variants": [[0, 0]]
+  },
+  "path": {
+    "atlas": "res://assets/tiles/routes.png",
+    "source_tile_px": 64,
+    "variants": [[1, 0], [2, 0], [3, 0], [4, 0]]
   }
 }

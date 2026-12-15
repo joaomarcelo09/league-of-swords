@@ -33,6 +33,7 @@ func test_collision_art_entries_and_encounters() -> void:
 		assert_true(baseline.is_valid(), str(baseline.errors))
 		var view: ZoneView = autofree(ZoneView.new())
 		view.build(zone)
+		var path_layer := view.get_node("Terrain_path") as TileMapLayer
 		for y: int in range(32):
 			for x: int in range(32):
 				var tile := Vector2i(x, y)
@@ -42,7 +43,7 @@ func test_collision_art_entries_and_encounters() -> void:
 				if _on_route(world_tile):
 					assert_eq(zone.tile_type(tile), "path", str(world_tile))
 					assert_false(zone.is_safe(tile), str(world_tile))
-					assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str(world_tile))
+					assert_eq(path_layer.get_cell_atlas_coords(tile), Vector2i(1 + TilesetData.variant_index(tile, 4), 0), str(world_tile))
 				elif world_tile.y == 107 and world_tile.x in [175, 176]:
 					assert_eq(zone.decor_at(tile), "bones", str(world_tile))
 				elif (world_tile.x >= 166 and world_tile.x <= 173 and world_tile.y in [108, 109]) or (world_tile.x in [166, 167] and world_tile.y >= 110 and world_tile.y <= 126):
@@ -84,6 +85,7 @@ func test_final_boss_approach_preserves_terrain_and_reaches_every_gate_return() 
 	assert_true(baseline.is_valid(), str(baseline.errors))
 	var view: ZoneView = autofree(ZoneView.new())
 	view.build(zone)
+	var path_layer := view.get_node("Terrain_path") as TileMapLayer
 	for y: int in range(32):
 		for x: int in range(32):
 			var tile := Vector2i(x, y)
@@ -93,7 +95,7 @@ func test_final_boss_approach_preserves_terrain_and_reaches_every_gate_return() 
 			var approach := (world_tile.x >= 166 and world_tile.x <= 174 and world_tile.y in [108, 109]) or (world_tile.x in [166, 167] and world_tile.y >= 110 and world_tile.y <= 126)
 			if approach:
 				assert_eq(zone.tile_type(tile), "path", str(world_tile))
-				assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str(world_tile))
+				assert_eq(path_layer.get_cell_atlas_coords(tile), Vector2i(1 + TilesetData.variant_index(tile, 4), 0), str(world_tile))
 			else:
 				assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str(world_tile))
 				assert_eq(zone.decor_at(tile), baseline.decor_at(tile), str(world_tile))
@@ -101,7 +103,7 @@ func test_final_boss_approach_preserves_terrain_and_reaches_every_gate_return() 
 		for y: int in range(108, 127):
 			var tile := Vector2i(x - 160, y - 96)
 			assert_eq(zone.tile_type(tile), "path", str(Vector2i(x, y)))
-			assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str(Vector2i(x, y)))
+			assert_eq(path_layer.get_cell_atlas_coords(tile), Vector2i(1 + TilesetData.variant_index(tile, 4), 0), str(Vector2i(x, y)))
 		var gate := Vector2i(x - 160, 31)
 		assert_eq(zone.tile_type(gate), "gate", str(gate))
 		assert_eq(zone.tile_type(gate), baseline.tile_type(gate), str(gate))

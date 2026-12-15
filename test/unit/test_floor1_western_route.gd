@@ -14,6 +14,7 @@ func test_route_preserves_collision_and_draws_walkable_field() -> void:
 		assert_true(baseline.is_valid(), str(baseline.errors))
 		var view: ZoneView = autofree(ZoneView.new())
 		view.build(zone)
+		var path_layer := view.get_node("Terrain_path") as TileMapLayer
 		for y: int in range(32):
 			for local_x: int in range(32):
 				var tile := Vector2i(local_x, y)
@@ -24,7 +25,7 @@ func test_route_preserves_collision_and_draws_walkable_field() -> void:
 					assert_true(baseline.is_walkable(tile), str([x, tile]))
 					assert_false(zone.is_safe(tile), str([x, tile]))
 					assert_eq(zone.tile_type(tile), "path", str([x, tile]))
-					assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str([x, tile]))
+					assert_eq(path_layer.get_cell_atlas_coords(tile), Vector2i(1 + TilesetData.variant_index(tile, 4), 0), str([x, tile]))
 				elif not (world_x >= 10 and world_x <= 34 and y in [8, 9]) and not (world_x in [10, 11, 33, 34] and y >= 2 and y <= 9):
 					assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str([x, tile]))
 					if Vector2i(world_x, y + 64) in CIRCUIT_MARKERS:

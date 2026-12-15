@@ -191,7 +191,21 @@ func test_entrance_art_is_grounded_on_the_existing_walkable_door() -> void:
 func test_ruin_visual_layers_align_and_clear_on_reload() -> void:
 	var view: ZoneView = autofree(ZoneView.new())
 	var zone := Zone.load_files(DIR + "/chunk_x7_y2.map", DIR + "/chunk_x7_y2.json")
+	var room := _load_room("guardian_room")
+	var room_layers := [&"DecorLayer", &"RuinFoundation", &"RuinShadow", &"RuinStairs",
+		&"RuinWalls", &"RuinPillars", &"RuinDecoration", &"RuinEntrance"]
+	var exterior_layers := [&"Terrain_path", &"Terrain_grass", &"PathShoulders"] + room_layers
+	var decor_children := [&"ShopCueLayer", &"Foliage"]
+	var layer_name := func(layer: Node) -> StringName: return layer.name
 	view.build(zone)
+	assert_eq(view.get_children().map(layer_name), exterior_layers)
+	assert_eq(view.decor_layer.get_children().map(layer_name), decor_children)
+	var path := view.get_node("Terrain_path") as TileMapLayer
+	var grass := view.get_node("Terrain_grass") as TileMapLayer
+	var shoulders := view.path_shoulder_layer
+	assert_eq(path.get_used_cells().size(), 216)
+	assert_eq(grass.get_used_cells().size(), 807)
+	assert_eq(shoulders.get_used_cells().size(), 199)
 	assert_eq(view.ruin_layers.size(), 6)
 	var source := view.tile_set.get_source(ZoneView.RUIN_SOURCE_ID) as TileSetAtlasSource
 	assert_eq(source.texture.get_size(), Vector2(96, 576))
@@ -212,14 +226,42 @@ func test_ruin_visual_layers_align_and_clear_on_reload() -> void:
 				assert_true(source.has_tile(coords))
 				assert_eq(layer.get_cell_source_id(cell), ZoneView.RUIN_SOURCE_ID)
 				assert_eq(layer.get_cell_atlas_coords(cell), coords)
-	view.build(_load_room("guardian_room"))
-	for layer: TileMapLayer in view.ruin_layers:
+	var exterior_cells := _ruin_visual_cells(view)
+	var retained_layers := view.get_children().slice(3)
+	view.build(room)
+	assert_eq(view.get_children().map(layer_name), room_layers)
+	assert_eq(view.get_children(), retained_layers)
+	assert_eq(view.decor_layer.get_children().map(layer_name), decor_children)
+	assert_false(is_instance_valid(path))
+	assert_false(is_instance_valid(grass))
+	assert_false(is_instance_valid(shoulders))
+	assert_null(view.path_shoulder_layer)
+	for layer: TileMapLayer in view.get_children() + view.decor_layer.get_children():
 		assert_eq(layer.get_used_cells().size(), 0)
+	var room_cells := view.get_used_cells()
+	assert_eq(room_cells.size(), room.width * room.height)
+	for cell: Vector2i in room_cells:
+		assert_true(room.is_in_bounds(cell))
+		assert_eq(view.get_cell_source_id(cell), ZoneView.GUARDIAN_ROOM_SOURCE_ID)
 	view.build(zone)
-	assert_eq(view.get_child_count(), 9)
+	assert_eq(view.get_children().map(layer_name), exterior_layers)
+	assert_eq(view.get_children().slice(3), retained_layers)
+	assert_eq(view.decor_layer.get_children().map(layer_name), decor_children)
 	assert_true(view.has_node("Terrain_grass"))
 	for layer: TileMapLayer in view.ruin_layers:
 		assert_eq(layer.get_used_cells().size(), 9)
+	assert_eq_deep(_ruin_visual_cells(view), exterior_cells)
+
+
+func _ruin_visual_cells(view: ZoneView) -> Dictionary:
+	var visual_cells := {}
+	var layers := [view] + view.get_children() + view.decor_layer.get_children()
+	for layer: TileMapLayer in layers:
+		var cells := {}
+		for cell: Vector2i in layer.get_used_cells():
+			cells[cell] = [layer.get_cell_source_id(cell), layer.get_cell_atlas_coords(cell)]
+		visual_cells[layer.name] = cells
+	return visual_cells
 
 
 func test_ruin_southern_stairs_open_onto_terrain() -> void:
@@ -477,6 +519,7 @@ func test_clearing_preserves_collision_and_draws_activity_approaches() -> void:
 	assert_true(baseline.is_valid(), str(baseline.errors))
 	var view: ZoneView = autofree(ZoneView.new())
 	view.build(zone)
+	var path_layer := view.get_node("Terrain_path") as TileMapLayer
 	var objects: Array[Vector2i] = [Vector2i(12, 18), Vector2i(19, 18), Vector2i(20, 16)]
 	for y: int in range(32):
 		for x: int in range(32):
@@ -486,7 +529,7 @@ func test_clearing_preserves_collision_and_draws_activity_approaches() -> void:
 			assert_eq(zone.is_safe(tile), baseline.is_safe(tile), str(tile))
 			if route:
 				assert_eq(zone.tile_type(tile), "path", str(tile))
-				assert_eq(view.get_cell_atlas_coords(tile), Vector2i(5, 1), str(tile))
+				assert_eq(path_layer.get_cell_atlas_coords(tile), Vector2i(1 + TilesetData.variant_index(tile, 4), 0), str(tile))
 			else:
 				assert_eq(zone.tile_type(tile), baseline.tile_type(tile), str(tile))
 				assert_eq(zone.decor_at(tile), baseline.decor_at(tile), str(tile))
