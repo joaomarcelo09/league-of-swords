@@ -3,7 +3,7 @@
     "xp_reward": 15,
     "name": "Ash Stalker",
     "appearance": "ash_stalker",
-    "layout": "default",
+    "layout": "ash_stalker",
     "max_hp": 100.0,
     "atk": 5.0,
     "defense": 0.0,
