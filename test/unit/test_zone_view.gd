@@ -795,3 +795,71 @@ func test_wayfinding_and_profession_layers_rebuild_in_both_atlas_modes() -> void
 		view.build(null)
 		assert_true(view.fork_labels.is_empty())
 		assert_true(visual.get_used_cells().is_empty())
+
+
+func test_arena_source_geometry_and_rebuild_in_both_atlas_modes() -> void:
+	var zone := _floor1_zone()
+	var bounds := Rect2i(40, 29, 17, 9)
+	for path: String in ["res://assets/tiles/floor1_tiles.png", TilesetData.DEFAULT_ATLAS]:
+		var view: ZoneView = autofree(ZoneView.new())
+		view.load_tileset().atlas_path = path
+		for iteration in range(2):
+			view.build(zone)
+			assert_eq(view._arena_bounds(zone), bounds)
+			var visual := view.arena_layer
+			assert_not_null(visual)
+			var source := visual.tile_set.get_source(ZoneView.ARENA_SOURCE_ID) as TileSetAtlasSource
+			var marker := view.tile_set.get_source(ZoneView.ARENA_SOURCE_ID) as TileSetAtlasSource
+			assert_eq(source.texture_region_size, Vector2i(64, 64))
+			assert_eq(source.texture.get_size(), Vector2(256, 64))
+			assert_eq(visual.scale, Vector2(0.5, 0.5))
+			assert_eq(visual.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+			assert_lt(visual.get_index(), view.decor_layer.get_index())
+			for x in range(4):
+				var coord := Vector2i(x, 0)
+				assert_true(source.has_tile(coord))
+				assert_eq(source.get_tile_data(coord, 0).modulate.a, 1.0)
+				assert_eq(marker.get_tile_data(coord, 0).modulate.a, 0.0)
+			var expected_count := 0
+			for y in range(zone.height):
+				for x in range(zone.width):
+					var cell := Vector2i(x, y)
+					var expected := bounds.has_point(cell) and zone.is_walkable(cell)
+					assert_eq(visual.get_cell_source_id(cell), ZoneView.ARENA_SOURCE_ID if expected else -1, str(cell))
+					if expected:
+						expected_count += 1
+						var horizontal := y == 29 or y == 37
+						var vertical := x == 40 or x == 56
+						var index := 0
+						if horizontal and vertical:
+							index = 3
+						elif horizontal:
+							index = 1
+						elif vertical:
+							index = 2
+						assert_eq(visual.get_cell_atlas_coords(cell), Vector2i(index, 0), str(cell))
+						assert_eq(view.get_cell_atlas_coords(cell), Vector2i(index, 0), str(cell))
+						assert_eq(visual.map_to_local(cell) * visual.scale, view.tile_to_world(cell), str(cell))
+						for layer: TileMapLayer in _ground_layers(view):
+							if layer != view:
+								assert_eq(layer.get_cell_source_id(cell), -1, str(cell))
+			assert_eq(visual.get_used_cells().size(), expected_count)
+		view.build(Zone.load_files(MAP_PATH, JSON_PATH))
+		assert_null(view.arena_layer)
+		view.build(null)
+		assert_null(view.arena_layer)
+
+
+func test_arena_corners_and_nonwalkable_interruptions() -> void:
+	var zone := Zone.load_from_strings(".....\n..#..\n.....\n.....\n.....\n", {
+		"legend": {".": {"type": "floor", "walkable": true}, "#": {"type": "wall", "walkable": false}},
+		"entry": [0, 0],
+		"spawns": [{"id": "boss", "enemy": "thornback_warden", "tile": [1, 1], "boss": true, "arena_visual_bounds": [0, 1, 5, 3]}],
+	})
+	assert_true(zone.is_valid(), str(zone.errors))
+	var view: ZoneView = autofree(ZoneView.new())
+	view.build(zone)
+	for cell: Vector2i in [Vector2i(0, 1), Vector2i(4, 1), Vector2i(0, 3), Vector2i(4, 3)]:
+		assert_eq(view.arena_layer.get_cell_atlas_coords(cell), Vector2i(3, 0))
+	assert_eq(view.arena_layer.get_cell_source_id(Vector2i(2, 1)), -1)
+	assert_eq(view.arena_layer.get_used_cells().size(), 14)

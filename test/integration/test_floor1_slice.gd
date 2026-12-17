@@ -441,3 +441,16 @@ func test_floor1_slice_town_to_floor_cleared_with_save_load() -> void:
 		assert_eq(cleared[0].get("to_zone"), str(exit.get("to_zone")))
 		assert_eq(cleared[0].get("tile"), exit_tile)
 	assert_true(_events_of("exit_locked").is_empty(), "exit must not report locked")
+
+
+func test_floor1_boss_arena_bounds_and_world_geometry() -> void:
+	var zone := Zone.load_files(ZONE_MAP, ZONE_JSON)
+	assert_true(zone.is_valid(), str(zone.errors))
+	var view: ZoneView = autofree(ZoneView.new())
+	view.build(zone)
+	assert_eq(view._arena_bounds(zone), Rect2i(40, 29, 17, 9))
+	var center := Vector2i(52, 33)
+	assert_true(zone.is_walkable(center))
+	assert_eq(view.arena_layer.get_cell_atlas_coords(center), Vector2i.ZERO)
+	assert_eq(view.arena_layer.map_to_local(center) * view.arena_layer.scale, view.tile_to_world(center))
+	assert_eq(view.tile_to_world(center), Vector2(1680, 1072))

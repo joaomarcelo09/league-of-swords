@@ -69,9 +69,11 @@ var _profession_source_set: TileSet = null
 var ruin_layers: Array[TileMapLayer] = []
 var entrance_layer: TileMapLayer = null
 var guardian_room_layer: TileMapLayer = null
+var arena_layer: TileMapLayer = null
 var _ruin_source_set: TileSet = null
 var _entrance_source_set: TileSet = null
 var _guardian_room_source_set: TileSet = null
+var _arena_source_set: TileSet = null
 var road_edge_layers: Array[TileMapLayer] = []
 var path_shoulder_layer: TileMapLayer = null
 var fork_labels: Array[Label] = []
@@ -166,6 +168,9 @@ func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector
 	if guardian_room_layer != null:
 		guardian_room_layer.free()
 		guardian_room_layer = null
+	if arena_layer != null:
+		arena_layer.free()
+		arena_layer = null
 	if zone == null:
 		_remove_unused_terrain_layers()
 		return
@@ -186,7 +191,7 @@ func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector
 			var type_name := zone.tile_type(t)
 			var decor_id := zone.decor_at(t)
 			if arena.has_point(t) and zone.is_walkable(t):
-				set_cell(t, ARENA_SOURCE_ID, _arena_tile(t, arena))
+				_set_arena_cell(t, _arena_tile(t, arena))
 			elif decor_id not in ["guardian_room_wall", "guardian_room_floor"]:
 				_build_ground(t, type_name, tile_offset, decor_id != "guardian_hole")
 				if type_name == "path" and decor_id != "guardian_hole" and _path_shoulder_set != null:
@@ -421,6 +426,15 @@ func _build_path_shoulder(zone: Zone, tile: Vector2i, tile_offset: Vector2i, nei
 	var count: int = tileset.terrain_sources["path"]["variants"].size()
 	var variant := TilesetData.variant_index(tile_offset + tile, count)
 	path_shoulder_layer.set_cell(tile, ATLAS_SOURCE_ID, Vector2i(mask - 1, variant + 1))
+
+
+func _set_arena_cell(tile: Vector2i, coord: Vector2i) -> void:
+	set_cell(tile, ARENA_SOURCE_ID, coord)
+	if arena_layer == null:
+		arena_layer = _source_layer(self, "Arena", _arena_source_set)
+		arena_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		move_child(arena_layer, 0)
+	arena_layer.set_cell(tile, ARENA_SOURCE_ID, coord)
 
 
 func _arena_bounds(zone: Zone) -> Rect2i:
@@ -682,9 +696,12 @@ func _ensure_tileset() -> void:
 	_entrance_source_set = _source_tileset(entrance_source.duplicate() as TileSetAtlasSource, ENTRANCE_SOURCE_ID)
 	var arena_source := TileSetAtlasSource.new()
 	arena_source.texture = load(ARENA_TEXTURE_PATH) as Texture2D
-	arena_source.texture_region_size = Vector2i(32, 32)
+	arena_source.texture_region_size = Vector2i(64, 64)
 	for x in range(4):
 		arena_source.create_tile(Vector2i(x, 0))
+	_arena_source_set = _source_tileset(arena_source.duplicate() as TileSetAtlasSource, ARENA_SOURCE_ID)
+	for x in range(4):
+		arena_source.get_tile_data(Vector2i(x, 0), 0).modulate = Color.TRANSPARENT
 	ts.add_source(arena_source, ARENA_SOURCE_ID)
 	var road_coords: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)]
 	var road_edge_source := _load_atlas(ROAD_EDGE_TEXTURE_PATH, 64, road_coords)
