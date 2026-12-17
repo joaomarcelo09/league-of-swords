@@ -446,3 +446,32 @@ func test_flagged_startup_loads_saved_outfit_then_commits_default() -> void:
 	assert_eq(saved.selected_outfit, "default")
 	assert_eq(saved.unlocked_outfits, ["wayfarer"])
 	_clean_dir(temp_root)
+
+
+const PlayerDesignCandidate = preload("res://src/view/player_design_candidate.gd")
+const PlayerDesignSprite = preload("res://src/view/player_design_sprite.gd")
+
+
+func test_default_launch_and_explicit_previous_renderer_selection() -> void:
+	var view := MainView.new()
+	autofree(view)
+	var default_sprite := autofree(view._build_player_sprite()) as PlayerDesignCandidate
+	assert_not_null(default_sprite)
+	if default_sprite == null:
+		return
+	assert_eq(view.player_sprite_source, "player_design_128")
+	assert_eq(default_sprite.scale, Vector2(0.625, 0.625))
+	assert_eq(default_sprite.ground_anchor, Vector2(64, 120))
+	assert_eq(default_sprite.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+	view.force_previous_player_renderer = true
+	var previous := autofree(view._build_player_sprite()) as PlayerDesignSprite
+	assert_not_null(previous)
+	assert_eq(view.player_sprite_source, "player_design")
+	assert_false(previous is PlayerDesignCandidate)
+	view.character_128_candidate = true
+	var flagged := autofree(view._build_player_sprite()) as PlayerDesignCandidate
+	assert_not_null(flagged)
+	if flagged == null:
+		return
+	assert_eq(view.player_sprite_source, "player_design_128")
+	assert_eq(flagged.data, default_sprite.data)

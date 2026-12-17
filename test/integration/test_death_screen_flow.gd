@@ -422,3 +422,82 @@ func test_corrupt_world_file_stays_byte_identical() -> void:
 	assert_push_error_count(1, "Loading corrupt world file must push_error")
 
 	_clean_dir(corrupt_root)
+
+
+const PlayerDesignCandidate = preload("res://src/view/player_design_candidate.gd")
+
+
+func test_guardian_travel_death_successor_and_reload_keep_current_layered_appearance() -> void:
+	LaunchRequest.reset()
+	var view: MainView = autofree(MainView.new())
+	view.save_root = TEST_ROOT
+	view.save_slot = TEST_SLOT
+	view._ready()
+	var old_player_id := view.player.id
+	var owner := "character:%d" % old_player_id
+	assert_true(view._commit_outfit("claim_surveyor", owner))
+	assert_true(view._commit_outfit("surveyor", owner))
+	var bow := view.inventory.create("hunting_bow", owner)
+	var plate := view.inventory.create("iron_plate", owner)
+	assert_true(view.inventory.equip(owner, bow))
+	assert_true(view.inventory.equip(owner, plate))
+	view._update_views()
+	_enter_guardian_room(view)
+	assert_ne(view.player.id, old_player_id)
+	owner = "character:%d" % view.player.id
+	assert_eq(view.inventory.get_equipped(owner, "weapon"), bow)
+	assert_eq(view.inventory.get_equipped(owner, "armor"), plate)
+	var design := view.player_sprite as PlayerDesignCandidate
+	assert_not_null(design)
+	if design == null:
+		return
+	assert_eq(design.weapon_id, "hunting_bow")
+	assert_eq(design.armor_id, "iron_plate")
+	assert_eq(design.armor_outfit, "surveyor")
+	view.world.apply_damage(99, view.player, 1.0)
+	view._update_views()
+	assert_not_null(view.player_flash)
+	if view.player_flash == null:
+		return
+	assert_true(view.player_flash.active)
+	assert_eq(view.player_flash.target, design)
+	view.world.apply_damage(99, view.player, view.player.hp + 1.0)
+	view._update_views()
+	assert_true(view.player.dead)
+	assert_eq(design.current_anim, "death")
+	assert_eq(design.weapon_id, "hunting_bow")
+	assert_true(design.armor_sprite.visible)
+	assert_eq(view.inventory.get_equipped(owner, "weapon"), 0)
+	_finish_death_feedback(view)
+	assert_true(view.death_screen.is_open())
+	var dead_id := view.character_state.id
+	view.death_screen.name_input.text = "Rook"
+	view.death_screen.start_button.pressed.emit()
+	assert_false(view.player.dead)
+	assert_ne(view.character_state.id, dead_id)
+	assert_eq(view.character_state.selected_outfit, "default")
+	var successor := view.player_sprite as PlayerDesignCandidate
+	assert_not_null(successor)
+	if successor == null:
+		return
+	assert_eq(successor.current_anim, "idle")
+	assert_eq(successor.weapon_id, PlayerDesignCandidate.DEFAULT_WEAPON)
+	assert_eq(successor.armor_id, "")
+	var title: TitleMenu = autofree(TitleMenu.new())
+	title.setup(TEST_ROOT, TEST_SLOT)
+	assert_false(title.continue_button.disabled)
+	title.continue_button.pressed.emit()
+	var restored: MainView = autofree(MainView.new())
+	restored.save_root = TEST_ROOT
+	restored.save_slot = TEST_SLOT
+	restored._ready()
+	LaunchRequest.reset()
+	assert_eq(restored.character_state.id, view.character_state.id)
+	assert_eq(restored.character_state.selected_outfit, "default")
+	var reloaded := restored.player_sprite as PlayerDesignCandidate
+	assert_not_null(reloaded)
+	if reloaded == null:
+		return
+	assert_eq(reloaded.current_anim, "idle")
+	assert_eq(reloaded.weapon_id, PlayerDesignCandidate.DEFAULT_WEAPON)
+	assert_eq(reloaded.armor_id, "")

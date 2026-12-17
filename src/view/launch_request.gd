@@ -8,6 +8,11 @@ static var mode: String = ""
 static var character_id: String = ""
 
 
+static func use_layered_player(candidate: bool, previous: bool) -> bool:
+	var args := OS.get_cmdline_user_args()
+	return candidate or args.has("--character-128") or (not previous and not args.has("--character-legacy"))
+
+
 static func reset() -> void:
 	mode = ""
 	character_id = ""

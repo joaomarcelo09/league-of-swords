@@ -237,7 +237,7 @@ func test_main_view_player_is_layered_sprite() -> void:
 	add_child(view)
 	assert_not_null(view.player_marker, "PlayerMarker exists")
 	assert_not_null(view.player_sprite, "player drawn by LayeredSprite")
-	assert_eq(view.player_sprite_source, "player_design")
+	assert_eq(view.player_sprite_source, "player_design_128")
 	assert_eq(view.player_sprite.get_parent(), view.player_marker)
 	assert_eq(view.player_sprite.current_anim, "idle", "player starts idle")
 	assert_not_null(view.player_marker.get_node_or_null("PlayerHPBar"), "HP bar still attached")
@@ -343,6 +343,58 @@ func test_legacy_player_uses_loaded_optional_layers_and_requires_body() -> void:
 	layers.erase("body")
 	assert_null(view._build_legacy_player_sprite(entry))
 	assert_eq(view.player_sprite_source, CharacterAppearance.SOURCE_NONE)
+
+
+class InvalidStackedBodyView extends MainView:
+	var body_path := ""
+
+	func _ready() -> void:
+		pass
+
+	func _player_outfit_entry(outfit: String) -> Dictionary:
+		var entry := super._player_outfit_entry(outfit)
+		entry.erase("candidate_128")
+		entry["layers"]["body"] = body_path
+		return entry
+
+
+func test_stacked_body_validation_and_marker_fallback() -> void:
+	var layout := _layout()
+	var entry := CharacterAppearance.get_appearance(CharacterAppearance.load_json(APPEARANCES_PATH), "player_default")
+	var body := CharacterAppearance.load_image(entry["layers"]["body"])
+	assert_eq(CharacterAppearance.invalid_body_frame(body, CharacterAppearance.extend_stacked(body, layout), layout), "")
+	var blank := Image.create_empty(body.get_width(), body.get_height(), false, Image.FORMAT_RGBA8)
+	assert_ne(CharacterAppearance.invalid_body_frame(blank, CharacterAppearance.extend_stacked(blank, layout), layout), "")
+	var truncated := body.get_region(Rect2i(0, 0, body.get_width(), 20 * FS))
+	assert_ne(CharacterAppearance.invalid_body_frame(truncated, CharacterAppearance.extend_stacked(truncated, layout), layout), "")
+	var narrow := body.get_region(Rect2i(0, 0, 8 * FS + 1, body.get_height()))
+	assert_ne(CharacterAppearance.invalid_body_frame(narrow, CharacterAppearance.extend_stacked(narrow, layout), layout), "")
+	var missing_frame := body.duplicate() as Image
+	missing_frame.fill_rect(Rect2i(4 * FS, 10 * FS, FS, FS), Color.TRANSPARENT)
+	assert_ne(CharacterAppearance.invalid_body_frame(missing_frame, CharacterAppearance.extend_stacked(missing_frame, layout), layout), "")
+	var fallback := body.get_region(Rect2i(0, 0, body.get_width(), 21 * FS))
+	assert_eq(CharacterAppearance.invalid_body_frame(fallback, CharacterAppearance.extend_stacked(fallback, layout), layout), "")
+	var empty_idle := body.duplicate() as Image
+	empty_idle.fill_rect(Rect2i(0, 23 * FS, body.get_width(), FS), Color.TRANSPARENT)
+	assert_eq(CharacterAppearance.invalid_body_frame(empty_idle, CharacterAppearance.extend_stacked(empty_idle, layout), layout), "")
+	var partial_idle := body.duplicate() as Image
+	partial_idle.fill_rect(Rect2i(FS, 23 * FS, FS, FS), Color.TRANSPARENT)
+	assert_ne(CharacterAppearance.invalid_body_frame(partial_idle, CharacterAppearance.extend_stacked(partial_idle, layout), layout), "")
+	var view := InvalidStackedBodyView.new()
+	add_child_autofree(view)
+	view.character_state = CharacterState.new()
+	view.body_path = _write_png(blank, "blank_player_body.png")
+	view.player_design_textures["assets/characters/player_design/locomotion/idle/north.png"] = null
+	view.entities_root = Node2D.new()
+	view.add_child(view.entities_root)
+	view._create_player_marker()
+	assert_null(view.player_sprite)
+	assert_eq(view.player_sprite_source, CharacterAppearance.SOURCE_NONE)
+	assert_not_null(view.player_marker.get_node_or_null("Diamond"))
+	view.body_path = TMP_DIR.path_join("missing_player_body.png")
+	assert_null(view._build_player_sprite())
+	assert_eq(view.player_sprite_source, CharacterAppearance.SOURCE_NONE)
+	assert_not_null(view.player_marker.get_node_or_null("Diamond"))
 
 
 class LegacyOutfitView extends MainView:

@@ -22,17 +22,20 @@ const SOURCE_NONE: String = "none"
 
 
 ## Reads a JSON object from path. Returns {} on any error (with push_warning).
-static func load_json(path: String) -> Dictionary:
+static func load_json(path: String, report_errors: bool = true) -> Dictionary:
 	if not FileAccess.file_exists(path):
-		push_warning("CharacterAppearance: file not found " + path)
+		if report_errors:
+			push_warning("CharacterAppearance: file not found " + path)
 		return {}
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
-		push_warning("CharacterAppearance: cannot open " + path)
+		if report_errors:
+			push_warning("CharacterAppearance: cannot open " + path)
 		return {}
 	var json := JSON.new()
 	if json.parse(file.get_as_text()) != OK or not (json.data is Dictionary):
-		push_warning("CharacterAppearance: invalid JSON object in " + path)
+		if report_errors:
+			push_warning("CharacterAppearance: invalid JSON object in " + path)
 		return {}
 	return json.data as Dictionary
 
@@ -111,13 +114,53 @@ static func extend_stacked(sheet: Image, layout: Dictionary) -> Image:
 
 ## Resolves an appearance entry into {"source": String, "layers": {layer: Texture2D}}.
 ## source is SOURCE_PLACEHOLDER when at least one sheet loads, else SOURCE_NONE.
-static func build_textures(entry: Dictionary, layout: Dictionary) -> Dictionary:
+static func build_textures(entry: Dictionary, layout: Dictionary, require_body: bool = false) -> Dictionary:
 	var images := build_images(entry, layout)
 	var textures: Dictionary = {}
 	var layer_images: Dictionary = images.get("layers", {})
+	if require_body and layer_images.has("body"):
+		var path := str(entry.get("layers", {}).get("body", ""))
+		var sheet := load_image(path)
+		var failure := invalid_body_frame(sheet, layer_images["body"], layout)
+		if not failure.is_empty():
+			push_warning("CharacterAppearance: invalid player body sheet %s (%s)" % [path, failure])
+			layer_images.erase("body")
 	for layer_name: Variant in layer_images.keys():
 		textures[layer_name] = ImageTexture.create_from_image(layer_images[layer_name])
 	return {"source": images.get("source", SOURCE_NONE), "layers": textures}
+
+
+static func invalid_body_frame(sheet: Image, extended: Image, layout: Dictionary) -> String:
+	var fs := frame_size(layout)
+	var bounds := Rect2i(Vector2i.ZERO, sheet.get_size())
+	var anims: Dictionary = layout.get("animations", {})
+	for anim_name: Variant in anims:
+		var info: Dictionary = anims[anim_name]
+		var rows: Dictionary = info.get("rows", {})
+		var count := int(info.get("frame_count", 1))
+		var fallback: Variant = info.get("fallback")
+		for direction: Variant in rows:
+			var y := int(rows[direction]) * fs.y
+			var row := Rect2i(0, y, count * fs.x, fs.y)
+			var original_area := row.intersection(bounds)
+			var original_has_art := false
+			if original_area.has_area():
+				original_has_art = not sheet.get_region(original_area).is_invisible()
+			for frame in range(count):
+				var destination := Rect2i(frame * fs.x, y, fs.x, fs.y)
+				var source := destination
+				if fallback is Dictionary:
+					if not original_has_art or not bounds.encloses(destination):
+						var fb_anim: Dictionary = anims.get(str(fallback.get("anim", "")), {})
+						var fb_rows: Dictionary = fb_anim.get("rows", {})
+						if not fb_rows.has(direction):
+							return "%s %s frame %d" % [anim_name, direction, frame]
+						var fb_count := maxi(1, int(fb_anim.get("frame_count", 1)))
+						var fb_frame := int(fallback.get("frame", frame % fb_count))
+						source = Rect2i(fb_frame * fs.x, int(fb_rows[direction]) * fs.y, fs.x, fs.y)
+				if not bounds.encloses(source) or extended.get_region(destination).is_invisible():
+					return "%s %s frame %d" % [anim_name, direction, frame]
+	return ""
 
 
 ## Like build_textures but returns Images (pure; used by tests).

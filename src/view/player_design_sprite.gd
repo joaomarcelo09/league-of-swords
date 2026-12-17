@@ -36,16 +36,16 @@ func setup(locomotion_path: String = LOCOMOTION_PATH, action_path: String = ACTI
 	if locomotion.is_empty() or actions.is_empty():
 		return false
 	var anchor: Variant = locomotion.get("ground_anchor")
+	var action_anchor: Variant = actions.get("ground_anchor")
 	var pivot: Variant = actions.get("weapon_pivot")
-	if not (anchor is Array) or anchor.size() != 2 or actions.get("ground_anchor") != anchor:
+	if not _valid_point(anchor) or not _valid_point(action_anchor) or action_anchor != anchor:
 		return false
-	if not (pivot is Array) or pivot.size() != 2:
+	if not _valid_point(pivot):
 		return false
-	ground_anchor = Vector2(float(anchor[0]), float(anchor[1]))
-	weapon_pivot = Vector2(float(pivot[0]), float(pivot[1]))
-	data = {"idle": {}, "walk": {}, "attack": {}, "recovery": {}, "death": {}, "slash": {}}
+	var loaded := {"idle": {}, "walk": {}, "attack": {}, "recovery": {}, "death": {}, "slash": {}}
+	var counts := {"idle": 5, "walk": 8, "attack": 6, "recovery": 3, "death": 1}
 	for direction: String in DIRECTIONS.values():
-		for action: String in data:
+		for action: String in loaded:
 			var source: Dictionary = locomotion if action == "idle" or action == "walk" else actions
 			var dirs: Variant = source.get("directions", {})
 			if not (dirs is Dictionary) or not (dirs.get(direction) is Dictionary):
@@ -55,29 +55,29 @@ func setup(locomotion_path: String = LOCOMOTION_PATH, action_path: String = ACTI
 			if not (entry_value is Dictionary):
 				return false
 			var entry: Dictionary = entry_value
-			var path := str(entry.get("image", "")) if action == "slash" else str(entry.get("sheet", ""))
-			if path.is_empty() or not _load_texture(path):
+			var path: Variant = entry.get("image") if action == "slash" else entry.get("sheet")
+			var count: int = counts.get(action, 1)
+			if not _load_pose_sheet(path, count):
 				return false
 			if action != "slash":
-				var count := int(entry.get("frame_count", 0))
 				var frames: Variant = entry.get("frames", [])
-				var counts := {"idle": 5, "walk": 8, "attack": 6, "recovery": 3, "death": 1}
-				if not (frames is Array) or count != counts[action] or frames.size() != count:
+				var frame_count: Variant = entry.get("frame_count")
+				if not (frame_count is int or frame_count is float) or frame_count != count:
 					return false
-				if textures[path].get_size() != Vector2(count * 64, 64):
+				if not (frames is Array) or frames.size() != count:
 					return false
 				for pose: Variant in frames:
 					if not _valid_pose(pose):
 						return false
-			elif textures[path].get_size() != Vector2(64, 64):
-				return false
-			data[action][direction] = entry
+			loaded[action][direction] = entry
 	for key in ["weapon", "grip_mask"]:
-		var path := str(actions.get(key, ""))
-		if path.is_empty() or not _load_texture(path):
+		var path: Variant = actions.get(key)
+		if not _load_pose_sheet(path, 1):
 			return false
-	data["weapon"] = str(actions["weapon"])
-	data["grip_mask"] = str(actions["grip_mask"])
+		loaded[key] = path
+	data = loaded
+	ground_anchor = Vector2(float(anchor[0]), float(anchor[1]))
+	weapon_pivot = Vector2(float(pivot[0]), float(pivot[1]))
 	body = _make_sprite("Body")
 	sword = _make_sprite("Sword")
 	grip = _make_sprite("Grip")
@@ -95,14 +95,40 @@ func _valid_pose(pose: Variant) -> bool:
 		return false
 	var hand: Variant = pose.get("grip")
 	var order: Variant = pose.get("order")
-	if not (hand is Array) or hand.size() != 2 or not (order is Array):
+	var rotation: Variant = pose.get("rotation_degrees")
+	if not _valid_point(hand) or not (order is Array) or not _valid_coordinate(rotation):
 		return false
-	return order.has("body") and order.has("sword") and pose.has("rotation_degrees") and pose.has("visibility")
+	return order.has("body") and order.has("sword") and pose.has("visibility")
+
+
+func _valid_point(value: Variant) -> bool:
+	return value is Array and value.size() == 2 and _valid_coordinate(value[0]) and _valid_coordinate(value[1])
+
+
+func _valid_coordinate(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value))
+
+
+func _load_pose_sheet(path: Variant, count: int) -> bool:
+	if not (path is String) or path.is_empty() or not _load_texture(path):
+		return false
+	var texture: Texture2D = textures[path]
+	if texture.get_size() != Vector2(count * 64, 64):
+		return false
+	if not texture.has_meta("complete_pose_sheet"):
+		var image := texture.get_image()
+		if image == null or image.is_empty():
+			return false
+		for frame in range(count):
+			if image.get_region(Rect2i(frame * 64, 0, 64, 64)).is_invisible():
+				return false
+		texture.set_meta("complete_pose_sheet", true)
+	return true
 
 
 func _load_texture(path: String) -> bool:
 	if textures.has(path):
-		return true
+		return textures[path] is Texture2D
 	var image := CharacterAppearance.load_image("res://" + path)
 	if image == null:
 		return false
@@ -131,7 +157,7 @@ func select_outfit(outfit: String, sheet_root: String = "") -> bool:
 		for direction: String in DIRECTIONS.values():
 			var path := sheet_root.path_join(group).path_join(action).path_join(direction + ".png")
 			var entry: Dictionary = data[action][direction]
-			if not _load_texture(path) or textures[path].get_size() != Vector2(int(entry["frame_count"]) * 64, 64):
+			if not _load_pose_sheet(path, int(entry["frame_count"])):
 				outfit_textures.clear()
 				return false
 			loaded[str(entry["sheet"])] = textures[path]

@@ -284,3 +284,44 @@ func test_continue_walkable_ruin_position_keeps_subtile_offset() -> void:
 	resumed._ready()
 	assert_eq(resumed.player.pos, position)
 	assert_eq(resumed.character_state.chunk, "floor1_x7_y2")
+
+
+const PlayerDesignCandidate = preload("res://src/view/player_design_candidate.gd")
+
+
+func test_title_continue_selects_saved_layered_outfit_and_equipment() -> void:
+	LaunchRequest.mode = "new"
+	var start: MainView = autofree(MainView.new())
+	start.save_root = TEST_ROOT
+	start.save_slot = TEST_SLOT
+	start._ready()
+	assert_eq(start.player_sprite_source, "player_design_128")
+	var owner := "character:%d" % start.player.id
+	assert_true(start._commit_outfit("claim_workshop", owner))
+	assert_true(start._commit_outfit("workshop", owner))
+	assert_true(start.inventory.equip(owner, start.inventory.create("stalker_fang", owner)))
+	assert_true(start.inventory.equip(owner, start.inventory.create("trail_vest", owner)))
+	assert_true(start.save_now().get("ok", false))
+	var title: TitleMenu = autofree(TitleMenu.new())
+	title.setup(TEST_ROOT, TEST_SLOT)
+	assert_false(title.continue_button.disabled)
+	title.continue_button.pressed.emit()
+	assert_eq(LaunchRequest.mode, "continue")
+	assert_eq(LaunchRequest.character_id, start.character_state.id)
+	var restored: MainView = autofree(MainView.new())
+	restored.save_root = TEST_ROOT
+	restored.save_slot = TEST_SLOT
+	restored._ready()
+	var design := restored.player_sprite as PlayerDesignCandidate
+	assert_not_null(design)
+	if design == null:
+		return
+	assert_eq(restored.character_state.id, start.character_state.id)
+	assert_eq(restored.character_state.selected_outfit, "workshop")
+	assert_eq(design.weapon_id, "stalker_fang")
+	assert_eq(design.armor_id, "trail_vest")
+	assert_eq(design.armor_outfit, "workshop")
+	assert_true(design.armor_sprite.visible)
+	assert_true(design.outfit_detail_sprite.visible)
+	assert_eq((design.pose_layers["tee"] as Sprite2D).texture.resource_path,
+		PlayerDesignCandidate.ROOT + "workshop/candidate/locomotion/tee.png")
