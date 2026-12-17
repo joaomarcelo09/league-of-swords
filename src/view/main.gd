@@ -2009,7 +2009,7 @@ func _build_legacy_player_sprite(entry: Dictionary) -> LayeredSprite:
 	if sprite.layout.is_empty():
 		sprite.free()
 		return null
-	var built := CharacterAppearance.build_textures(entry, sprite.layout)
+	var built := CharacterAppearance.build_textures(entry, sprite.layout, true)
 	var textures: Dictionary = built.get("layers", {})
 	if not textures.has("body"):
 		player_sprite_source = CharacterAppearance.SOURCE_NONE

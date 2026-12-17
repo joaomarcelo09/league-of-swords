@@ -67,6 +67,7 @@ def unit_case(suite, name):
 
 def gut_warnings():
     appearance = unit_case("character_appearance", "invalid_configured_candidate_uses_complete_legacy_appearance")
+    stacked = unit_case("character_appearance", "stacked_body_validation_and_marker_fallback")
     outfit_swap = unit_case("player_outfit", "flagged_outfit_swaps_keep_pose_and_in_flight_strike")
     partial = unit_case("player_outfit", "partial_outfit_layer_switches_to_complete_previous_outfit")
     armor = unit_case("player_design_candidate", "invalid_armor_art_clears_active_overlay_and_caches_failure")
@@ -78,6 +79,12 @@ def gut_warnings():
     before = {appearance: [FALLBACK_WARNING]}
     after = {
         appearance: [outfit_warning("surveyor", slots)],
+        stacked: [outfit_warning("default", missing),
+                  f"WARNING: MainView: previous player appearance incomplete (res://{ART}/locomotion/frames.json, "
+                  f"res://{ART}/action/frames.json); trying stacked player sheets",
+                  "WARNING: CharacterAppearance: invalid player body sheet user://test_character_appearance/blank_player_body.png (walk up frame 0)",
+                  "WARNING: MainView: stacked player body unavailable in res://data/appearances.json; using marker",
+                  "WARNING: CharacterAppearance: sheet for layer 'body' missing (user://test_character_appearance/missing_player_body.png)"],
         outfit_swap: [outfit_warning("unsupported", missing)],
         partial: [outfit_warning("workshop", death_tee),
                   f"WARNING: MainView: previous player appearance incomplete (res://{ART}/locomotion/frames.json, "
@@ -304,6 +311,8 @@ def compare_gut(evidence, scratch):
         actual, failures, new_diagnostics, new_markers, *after = read_raw_gut(evidence / f"after-{suite}")
         added = {(f"test/{folder}/test_{name}.gd", case)
                  for name, (folder, _, case) in FOCUSED.items() if case and suite in (name, "full")}
+        if suite in ("character_appearance", "full"):
+            added.add(unit_case("character_appearance", "stacked_body_validation_and_marker_fallback"))
         check(actual.keys() == base.keys() | added,
               f"{suite}: unexpected {actual.keys() - base.keys() - added}, missing {base.keys() - actual.keys()}")
         for case, result in base.items():
@@ -325,7 +334,7 @@ def compare_gut(evidence, scratch):
     check((len(base), sum(base_failures.values()), sum(diagnostics.values()), sum(markers.values())) ==
           (1268, 22, 238, 197), "Wrong 1246/1268 launch baseline")
     check((len(actual), sum(failures.values()), sum(new_diagnostics.values()), sum(new_markers.values())) ==
-          (1273, 22, 245, 197), "Wrong candidate totals or diagnostic delta")
+          (1274, 22, 250, 197), "Wrong candidate totals or diagnostic delta")
     check(all(base[key] == result for key, result in focused_before.items()) and
           all(actual[key] == result for key, result in focused_after.items()), "Focused and full results differ")
     historical = evidence / "historical"
