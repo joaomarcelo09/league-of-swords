@@ -1,5 +1,15 @@
 extends GutTest
 
+
+class CorruptAnimationZoneView extends ZoneView:
+	var animation_texture: Texture2D
+
+	func _load_atlas(path: String, source_px: int, coords: Array[Vector2i]) -> TileSetAtlasSource:
+		if path == PROP_ANIMATION_PATH:
+			return _make_atlas(animation_texture, source_px, coords)
+		return super._load_atlas(path, source_px, coords)
+
+
 const MAP_PATH: String = "res://data/zones/floor1/test_small.map"
 const JSON_PATH: String = "res://data/zones/floor1/test_small.json"
 const DATA_DIR: String = "res://data"
@@ -908,3 +918,43 @@ func test_prop_animation_phase_and_static_fallback() -> void:
 			assert_eq(static_view._animated_props.size(), 0)
 			assert_eq(static_props.get_cell_source_id(Vector2i.ZERO), ZoneView.ATLAS_SOURCE_ID)
 			assert_eq(static_props.get_cell_atlas_coords(Vector2i.ZERO), Vector2i(6, 4))
+
+
+func test_empty_animation_cells_use_visible_static_props() -> void:
+	var zone := Zone.load_from_strings("ff.t.f\nff....", {
+		"legend": {
+			"f": {"type": "floor", "walkable": false, "decor": "fountain"},
+			"t": {"type": "floor", "walkable": false, "decor": "torch"},
+			".": {"type": "floor", "walkable": true},
+		},
+		"entry": [2, 1],
+	})
+	var texture := load(ZoneView.PROP_ANIMATION_PATH) as Texture2D
+	for fallback: bool in [false, true]:
+		for y in range(3):
+			for x in range(6):
+				var image := texture.get_image()
+				image.fill_rect(Rect2i(x * 64, y * 64, 64, 64), Color.TRANSPARENT)
+				var view := CorruptAnimationZoneView.new()
+				view.animation_texture = ImageTexture.create_from_image(image)
+				if fallback:
+					view.tileset = TilesetData.load_file(TilesetData.DEFAULT_PATH)
+					view.tileset.atlas_path = TilesetData.DEFAULT_ATLAS
+				view.build(zone)
+				var props := view.get_node("DecorLayer/LandmarkProps") as TileMapLayer
+				var context := "atlas fallback %s, empty cell (%d, %d)" % [fallback, x, y]
+				assert_eq(view._animated_props.size(), 0, context)
+				assert_false(props.tile_set.has_source(ZoneView.PROP_ANIMATION_SOURCE_ID), context)
+				var source := props.tile_set.get_source(ZoneView.ATLAS_SOURCE_ID) as TileSetAtlasSource
+				var static_image := source.texture.get_image()
+				for cell: Vector2i in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.ONE, Vector2i(3, 0), Vector2i(5, 0)]:
+					var coord := props.get_cell_atlas_coords(cell)
+					assert_eq(props.get_cell_source_id(cell), ZoneView.ATLAS_SOURCE_ID, context)
+					var expected := Vector2i(6, 4) + cell
+					if cell.x == 3:
+						expected = ZoneView.PROP_COORDS["torch"]
+					elif cell.x == 5:
+						expected = ZoneView.PROP_COORDS["fountain"]
+					assert_eq(coord, expected, context)
+					assert_ne(static_image.get_region(Rect2i(coord * 64, Vector2i(64, 64))).get_used_rect().size, Vector2i.ZERO, context)
+				view.free()

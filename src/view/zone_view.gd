@@ -860,9 +860,9 @@ func _valid_prop_animation(source: TileSetAtlasSource, count: int) -> bool:
 	var image := source.texture.get_image()
 	if image == null or image.is_empty():
 		return false
-	for frame in range(3):
-		for rect: Rect2i in [Rect2i(frame * 128, 0, 128, 128), Rect2i(frame * 64, 128, 64, 64), Rect2i((frame + 3) * 64, 128, 64, 64)]:
-			if image.get_region(rect).get_used_rect().size == Vector2i.ZERO:
+	for y in range(3):
+		for x in range(6):
+			if image.get_region(Rect2i(x * 64, y * 64, 64, 64)).get_used_rect().size == Vector2i.ZERO:
 				return false
 	return true
 
