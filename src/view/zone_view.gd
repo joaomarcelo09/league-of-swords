@@ -40,6 +40,9 @@ const RUIN_WAYFINDING_TEXTURE_PATH: String = "res://assets/tiles/ruin_wayfinding
 const EASTERN_BEACON_SOURCE_ID: int = 15
 const EASTERN_BEACON_TEXTURE_PATH: String = "res://assets/tiles/eastern_beacon.svg"
 const PROP_TEXTURE_PATH := "res://assets/tiles/landmark_props.png"
+const PROP_ANIMATION_PATH := "res://assets/tiles/prop_animation.png"
+const PROP_ANIMATION_SOURCE_ID := 1
+const PROP_ANIMATION_INTERVAL_MS := 350
 const PROP_COORDS := {
 	"fountain": Vector2i(2, 2), "torch": Vector2i(3, 2), "bones": Vector2i(4, 2),
 	"crate": Vector2i(5, 2), "barrel": Vector2i(6, 2), "rubble": Vector2i(7, 2),
@@ -94,6 +97,9 @@ var _parapet_backing: TileMapLayer
 var _generic_shop_cues: TileMapLayer
 var _foliage: TileMapLayer
 var _props: TileMapLayer
+var prop_animation_path: String = PROP_ANIMATION_PATH
+var _animated_props: Array[Dictionary] = []
+var _animation_tick: int = -1
 var _road_edge_set: TileSet
 var _path_shoulder_set: TileSet
 var _terrain_sets: Dictionary = {}
@@ -128,6 +134,8 @@ func load_tileset(path: String = tileset_path) -> TilesetData:
 
 func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector2i = Vector2i.ZERO, neighbor_decor: Callable = Callable()) -> void:
 	current_zone = zone
+	_animated_props.clear()
+	_animation_tick = -1
 	if tileset == null:
 		load_tileset(tileset_path)
 	_ensure_tileset()
@@ -285,6 +293,7 @@ func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector
 					if _props != null and PROP_COORDS.get(decor_id) == coord:
 						var prop_coord := _prop_coord(zone, t, decor_id, neighbor_decor, landmark_cells)
 						_props.set_cell(t, ATLAS_SOURCE_ID, prop_coord)
+						_register_animated_prop(t, tile_offset, decor_id, prop_coord)
 						continue
 					if _architecture != null and is_architecture_decor(decor_id):
 						var source := _architecture.tile_set.get_source(ATLAS_SOURCE_ID) as TileSetAtlasSource
@@ -298,6 +307,39 @@ func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector
 				_warned_decor[decor_id] = true
 				push_warning("ZoneView: decor id '%s' not in tileset %s, skipped" % [decor_id, tileset_path])
 	_remove_unused_terrain_layers()
+
+
+func _register_animated_prop(tile: Vector2i, offset: Vector2i, decor_id: String, coord: Vector2i) -> void:
+	if not _props.tile_set.has_source(PROP_ANIMATION_SOURCE_ID):
+		return
+	if decor_id not in ["fountain", "torch"]:
+		return
+	var part := Vector2i.ZERO
+	var joined := decor_id == "fountain" and coord != PROP_COORDS["fountain"]
+	if joined:
+		part = coord - LANDMARK_ORIGINS["fountain"]
+	var origin := tile + offset - part
+	var phase := posmod(origin.x * 7 + origin.y * 11, 3)
+	_animated_props.append({"tile": tile, "id": decor_id, "part": part, "joined": joined, "phase": phase})
+
+
+func _process(_delta: float) -> void:
+	if _animated_props.is_empty():
+		return
+	var tick := int(Time.get_ticks_msec() / PROP_ANIMATION_INTERVAL_MS)
+	if tick == _animation_tick:
+		return
+	_animation_tick = tick
+	_update_prop_animation(tick)
+
+
+func _update_prop_animation(tick: int) -> void:
+	for prop: Dictionary in _animated_props:
+		var frame := posmod(tick + int(prop["phase"]), 3)
+		var coord := Vector2i(frame, 2)
+		if prop["id"] == "fountain":
+			coord = Vector2i(frame * 2, 0) + prop["part"] if prop["joined"] else Vector2i(frame + 3, 2)
+		_props.set_cell(prop["tile"], PROP_ANIMATION_SOURCE_ID, coord)
 
 
 func _prop_coord(zone: Zone, tile: Vector2i, decor_id: String, neighbor_decor: Callable, cached: Dictionary) -> Vector2i:
@@ -800,8 +842,29 @@ func _reset_prop_layer() -> void:
 				coords.append(origin + Vector2i(x, y))
 	var source := _load_atlas(PROP_TEXTURE_PATH, 64, coords)
 	if source != null and source.get_tiles_count() == coords.size():
-		_props = _source_layer(decor_layer, "LandmarkProps", _source_tileset(source))
+		var prop_set := _source_tileset(source)
+		var animation_coords: Array[Vector2i] = []
+		for y in range(3):
+			for x in range(6):
+				animation_coords.append(Vector2i(x, y))
+		var animation := _load_atlas(prop_animation_path, 64, animation_coords)
+		if _valid_prop_animation(animation, animation_coords.size()):
+			prop_set.add_source(animation, PROP_ANIMATION_SOURCE_ID)
+		_props = _source_layer(decor_layer, "LandmarkProps", prop_set)
 		_props.show_behind_parent = true
+
+
+func _valid_prop_animation(source: TileSetAtlasSource, count: int) -> bool:
+	if source == null or source.texture.get_size() != Vector2(384, 192) or source.get_tiles_count() != count:
+		return false
+	var image := source.texture.get_image()
+	if image == null or image.is_empty():
+		return false
+	for y in range(3):
+		for x in range(6):
+			if image.get_region(Rect2i(x * 64, y * 64, 64, 64)).get_used_rect().size == Vector2i.ZERO:
+				return false
+	return true
 
 
 static func is_architecture_decor(decor_id: String) -> bool:

@@ -760,7 +760,7 @@ def _prop_shadow(cv: Canvas, ox: int, oy: int, width: int, y: int = 53) -> None:
     cv.ellipse(ox + 32, oy + y, width - 5, 4, rgba(27, 27, 32, 92))
 
 
-def _basin(cv: Canvas, ox: int, oy: int, size: int) -> None:
+def _basin(cv: Canvas, ox: int, oy: int, size: int, phase: int = 0) -> None:
     center = size // 2
     def oval(y: int, rx: int, ry: int, color: Color) -> None:
         cv.ellipse(ox + center, oy + y * size // 64, rx * size // 64, ry * size // 64, color)
@@ -774,7 +774,7 @@ def _basin(cv: Canvas, ox: int, oy: int, size: int) -> None:
     oval(35, 22, 10, rgba(18, 69, 89))
     oval(34, 20, 8, rgba(30, 111, 129))
     for x, y, length in ((14, 34, 7), (21, 29, 6), (36, 39, 10), (43, 32, 7), (17, 39, 4)):
-        cv.rect(ox + x * size // 64, oy + y * size // 64, length * size // 64, 2, rgba(87, 181, 180))
+        cv.rect(ox + (x + (0, -2, 2)[phase % 3]) * size // 64, oy + y * size // 64, length * size // 64, 2, rgba(87, 181, 180))
     for x, y in ((11, 46), (20, 51), (32, 53), (44, 51), (53, 46)):
         px, py = ox + x * size // 64, oy + y * size // 64
         cv.line(px, py, px, py + size // 16, rgba(51, 69, 75), 2)
@@ -793,7 +793,7 @@ def draw_decor_fountain(cv: Canvas, ox: int, oy: int, rng: random.Random) -> Non
     _basin(cv, ox, oy, PROP_PX)
 
 
-def draw_decor_torch(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
+def draw_decor_torch(cv: Canvas, ox: int, oy: int, rng: random.Random, phase: int = 0) -> None:
     _prop_shadow(cv, ox, oy, 13)
     cv.ellipse(ox + 32, oy + 20, 22, 19, rgba(250, 119, 54, 28))
     cv.ellipse(ox + 32, oy + 20, 16, 14, rgba(253, 161, 58, 46), blended=True)
@@ -803,9 +803,9 @@ def draw_decor_torch(cv: Canvas, ox: int, oy: int, rng: random.Random) -> None:
     cv.rect(ox + 25, oy + 48, 14, 3, rgba(118, 103, 95))
     _facet(cv, ox, oy, ((20, 25), (44, 25), (39, 34), (25, 34)), rgba(48, 44, 49))
     cv.rect(ox + 22, oy + 26, 20, 3, rgba(149, 102, 67))
-    _facet(cv, ox, oy, ((23, 24), (21, 18), (27, 9), (28, 15), (34, 5), (35, 12),
+    _facet(cv, ox, oy, ((23, 24), (21, 18), (27, 9), (28, 15), (34 + phase * 2, 5 + phase), (35 + phase, 12),
                          (41, 15), (43, 22), (38, 27), (27, 27)), rgba(216, 74, 38))
-    _facet(cv, ox, oy, ((26, 24), (25, 20), (32, 13), (32, 18), (37, 15),
+    _facet(cv, ox, oy, ((26, 24), (25, 20), (32 + phase * 2, 13), (32 + phase, 18), (37, 15),
                          (40, 22), (35, 26), (29, 26)), rgba(252, 150, 49))
     _facet(cv, ox, oy, ((29, 24), (32, 18), (33, 21), (36, 19), (37, 23), (34, 26)), rgba(255, 230, 148))
     cv.rect(ox + 23, oy + 8, 2, 3, rgba(242, 139, 55, 216))
@@ -1228,6 +1228,23 @@ def generate_landmark_props(tiles_dir: str, seed: int) -> None:
     write_png(os.path.join(tiles_dir, "landmark_props.png"), atlas.width, atlas.height, atlas.data)
 
 
+def generate_prop_animation(tiles_dir: str, seed: int) -> None:
+    atlas = Canvas(6 * PROP_PX, 3 * PROP_PX)
+    for phase in range(3):
+        basin = Canvas(2 * PROP_PX, 2 * PROP_PX)
+        _basin(basin, 0, 0, basin.width, phase)
+        for y in range(2):
+            for x in range(2):
+                _copy_prop_cell(atlas, (phase * 2 + x, y), basin, (x, y))
+        torch = Canvas(PROP_PX, PROP_PX)
+        draw_decor_torch(torch, 0, 0, random.Random(seed), phase)
+        _copy_prop_cell(atlas, (phase, 2), torch, (0, 0))
+        small_basin = Canvas(PROP_PX, PROP_PX)
+        _basin(small_basin, 0, 0, PROP_PX, phase)
+        _copy_prop_cell(atlas, (phase + 3, 2), small_basin, (0, 0))
+    write_png(os.path.join(tiles_dir, "prop_animation.png"), atlas.width, atlas.height, atlas.data)
+
+
 def generate(out_path: str, seed: int = DEFAULT_SEED, floor1_base: str | None = None) -> None:
     canvas = Canvas(ATLAS_COLS * TILE_PX, ATLAS_ROWS * TILE_PX)
     for (col, row), drawer in TILE_DRAWERS.items():
@@ -1319,6 +1336,7 @@ def main() -> None:
         generate_architecture(args.architecture_dir, args.seed)
     if args.landmark_props_dir:
         generate_landmark_props(args.landmark_props_dir, args.seed)
+        generate_prop_animation(args.landmark_props_dir, args.seed)
     if args.routes_dir:
         generate_routes(args.routes_dir, args.seed)
 

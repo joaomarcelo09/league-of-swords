@@ -1,5 +1,15 @@
 extends GutTest
 
+
+class CorruptAnimationZoneView extends ZoneView:
+	var animation_texture: Texture2D
+
+	func _load_atlas(path: String, source_px: int, coords: Array[Vector2i]) -> TileSetAtlasSource:
+		if path == PROP_ANIMATION_PATH:
+			return _make_atlas(animation_texture, source_px, coords)
+		return super._load_atlas(path, source_px, coords)
+
+
 const MAP_PATH: String = "res://data/zones/floor1/test_small.map"
 const JSON_PATH: String = "res://data/zones/floor1/test_small.json"
 const DATA_DIR: String = "res://data"
@@ -863,3 +873,88 @@ func test_arena_corners_and_nonwalkable_interruptions() -> void:
 		assert_eq(view.arena_layer.get_cell_atlas_coords(cell), Vector2i(3, 0))
 	assert_eq(view.arena_layer.get_cell_source_id(Vector2i(2, 1)), -1)
 	assert_eq(view.arena_layer.get_used_cells().size(), 14)
+
+
+func test_prop_animation_phase_and_static_fallback() -> void:
+	var zone := Zone.load_from_strings("ff.t\nff..", {
+		"legend": {
+			"f": {"type": "floor", "walkable": false, "decor": "fountain"},
+			"t": {"type": "floor", "walkable": false, "decor": "torch"},
+			".": {"type": "floor", "walkable": true},
+		},
+		"entry": [2, 1],
+	})
+	for fallback: bool in [false, true]:
+		var view: ZoneView = autofree(ZoneView.new())
+		if fallback:
+			view.tileset = TilesetData.load_file(TilesetData.DEFAULT_PATH)
+			view.tileset.atlas_path = TilesetData.DEFAULT_ATLAS
+		view.build(zone, Callable(), Vector2i(32, 64))
+		var props := view.get_node("DecorLayer/LandmarkProps") as TileMapLayer
+		assert_eq(view._animated_props.size(), 5)
+		for tick in range(3):
+			view._update_prop_animation(tick)
+			var first := props.get_cell_atlas_coords(Vector2i.ZERO)
+			assert_eq(props.get_cell_atlas_coords(Vector2i(1, 0)), first + Vector2i.RIGHT)
+			assert_eq(props.get_cell_atlas_coords(Vector2i(0, 1)), first + Vector2i.DOWN)
+			assert_eq(props.get_cell_atlas_coords(Vector2i(1, 1)), first + Vector2i.ONE)
+			assert_eq(props.get_cell_source_id(Vector2i(3, 0)), ZoneView.PROP_ANIMATION_SOURCE_ID)
+		view._update_prop_animation(1)
+		var expected := props.get_cell_atlas_coords(Vector2i.ZERO)
+		view.build(zone, Callable(), Vector2i(32, 64))
+		view._update_prop_animation(1)
+		assert_eq(props.get_cell_atlas_coords(Vector2i.ZERO), expected)
+		view.build(null)
+		assert_eq(view._animated_props.size(), 0)
+		assert_eq(props.get_used_cells().size(), 0)
+		for path: String in ["res://missing_prop_animation.png", ZoneView.PROP_TEXTURE_PATH]:
+			var static_view: ZoneView = autofree(ZoneView.new())
+			static_view.prop_animation_path = path
+			if fallback:
+				static_view.tileset = TilesetData.load_file(TilesetData.DEFAULT_PATH)
+				static_view.tileset.atlas_path = TilesetData.DEFAULT_ATLAS
+			static_view.build(zone)
+			var static_props := static_view.get_node("DecorLayer/LandmarkProps") as TileMapLayer
+			assert_eq(static_view._animated_props.size(), 0)
+			assert_eq(static_props.get_cell_source_id(Vector2i.ZERO), ZoneView.ATLAS_SOURCE_ID)
+			assert_eq(static_props.get_cell_atlas_coords(Vector2i.ZERO), Vector2i(6, 4))
+
+
+func test_empty_animation_cells_use_visible_static_props() -> void:
+	var zone := Zone.load_from_strings("ff.t.f\nff....", {
+		"legend": {
+			"f": {"type": "floor", "walkable": false, "decor": "fountain"},
+			"t": {"type": "floor", "walkable": false, "decor": "torch"},
+			".": {"type": "floor", "walkable": true},
+		},
+		"entry": [2, 1],
+	})
+	var texture := load(ZoneView.PROP_ANIMATION_PATH) as Texture2D
+	for fallback: bool in [false, true]:
+		for y in range(3):
+			for x in range(6):
+				var image := texture.get_image()
+				image.fill_rect(Rect2i(x * 64, y * 64, 64, 64), Color.TRANSPARENT)
+				var view := CorruptAnimationZoneView.new()
+				view.animation_texture = ImageTexture.create_from_image(image)
+				if fallback:
+					view.tileset = TilesetData.load_file(TilesetData.DEFAULT_PATH)
+					view.tileset.atlas_path = TilesetData.DEFAULT_ATLAS
+				view.build(zone)
+				var props := view.get_node("DecorLayer/LandmarkProps") as TileMapLayer
+				var context := "atlas fallback %s, empty cell (%d, %d)" % [fallback, x, y]
+				assert_eq(view._animated_props.size(), 0, context)
+				assert_false(props.tile_set.has_source(ZoneView.PROP_ANIMATION_SOURCE_ID), context)
+				var source := props.tile_set.get_source(ZoneView.ATLAS_SOURCE_ID) as TileSetAtlasSource
+				var static_image := source.texture.get_image()
+				for cell: Vector2i in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.ONE, Vector2i(3, 0), Vector2i(5, 0)]:
+					var coord := props.get_cell_atlas_coords(cell)
+					assert_eq(props.get_cell_source_id(cell), ZoneView.ATLAS_SOURCE_ID, context)
+					var expected := Vector2i(6, 4) + cell
+					if cell.x == 3:
+						expected = ZoneView.PROP_COORDS["torch"]
+					elif cell.x == 5:
+						expected = ZoneView.PROP_COORDS["fountain"]
+					assert_eq(coord, expected, context)
+					assert_ne(static_image.get_region(Rect2i(coord * 64, Vector2i(64, 64))).get_used_rect().size, Vector2i.ZERO, context)
+				view.free()
