@@ -207,8 +207,9 @@ func test_main_view_integration() -> void:
 		var ground := chunk_view.tile_set.get_source(ZoneView.ATLAS_SOURCE_ID) as TileSetAtlasSource
 		var ruin := chunk_view.tile_set.get_source(ZoneView.RUIN_SOURCE_ID) as TileSetAtlasSource
 		assert_not_null(ruin.texture)
-		assert_eq(ruin.texture.get_size(), Vector2(96, 576))
-		assert_eq(ruin.texture_region_size, Vector2i(32, 32))
+		assert_eq(ruin.texture.get_size(), Vector2(192, 1152))
+		assert_eq(ruin.texture_region_size, Vector2i(64, 64))
+		assert_eq(ruin.get_tiles_count(), 54)
 		for y in range(18):
 			for x in range(3):
 				assert_true(ruin.has_tile(Vector2i(x, y)))
@@ -222,7 +223,6 @@ func test_main_view_integration() -> void:
 					entrances += 1
 					assert_true(ground.has_tile(chunk_view.get_cell_atlas_coords(cell)))
 		assert_eq(entrances, 1)
-
 	# Check that zone enemies were spawned in world
 	var enemy_count := 0
 	for entity: Entity in view.world.entities.values():

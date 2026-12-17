@@ -75,6 +75,11 @@ func test_guardian_room_masonry_preserves_geometry_and_entry() -> void:
 	assert_lt(inlays, 20)
 	assert_ne(view.get_cell_atlas_coords(zone.entry), Vector2i(3, 0))
 	assert_ne(view.get_cell_atlas_coords(Vector2i(10, 5)), Vector2i(3, 0))
+	assert_eq(zone.decor_at(Vector2i(10, 14)), "guardian_room_floor")
+	assert_eq(view.get_cell_atlas_coords(Vector2i(10, 14)), Vector2i(4, 0))
+	assert_eq(view.guardian_room_layer.get_cell_atlas_coords(Vector2i(10, 14)), Vector2i(4, 0))
+	assert_eq(view.guardian_room_layer.scale, Vector2(0.5, 0.5))
+	assert_eq(view.guardian_room_layer.get_used_cells().size(), zone.width * zone.height)
 	assert_false(zone.find_path(zone.entry, Vector2i(10, 5)).is_empty())
 	var exterior := _load_room("chunk_x7_y2")
 	view.build(exterior)
@@ -177,11 +182,13 @@ func test_entrance_art_is_grounded_on_the_existing_walkable_door() -> void:
 	assert_eq(view.entrance_layer.get_cell_atlas_coords(entrance), Vector2i.ZERO)
 	assert_gt(view.entrance_layer.get_index(), view.ruin_layers.back().get_index())
 	var source := view.tile_set.get_source(ZoneView.ENTRANCE_SOURCE_ID) as TileSetAtlasSource
-	assert_eq(source.texture.get_size(), Vector2(32, 32))
+	assert_eq(source.texture.get_size(), Vector2(64, 64))
+	assert_eq(source.texture_region_size, Vector2i(64, 64))
+	assert_eq(view.entrance_layer.scale, Vector2(0.5, 0.5))
 	var image := source.texture.get_image()
 	assert_eq(image.get_pixel(0, 0).a, 0.0)
-	assert_eq(image.get_pixel(16, 16).a, 1.0)
-	assert_ne(image.get_pixel(16, 16), image.get_pixel(7, 7))
+	assert_eq(image.get_pixel(32, 32).a, 1.0)
+	assert_ne(image.get_pixel(32, 32), image.get_pixel(14, 14))
 	view.build(_load_room("guardian_room"))
 	assert_true(view.entrance_layer.get_used_cells().is_empty())
 	view.build(zone)
@@ -208,17 +215,19 @@ func test_ruin_visual_layers_align_and_clear_on_reload() -> void:
 	assert_eq(shoulders.get_used_cells().size(), 199)
 	assert_eq(view.ruin_layers.size(), 6)
 	var source := view.tile_set.get_source(ZoneView.RUIN_SOURCE_ID) as TileSetAtlasSource
-	assert_eq(source.texture.get_size(), Vector2(96, 576))
-	assert_eq(source.texture_region_size, Vector2i(32, 32))
+	assert_eq(source.texture.get_size(), Vector2(192, 1152))
+	assert_eq(source.texture_region_size, Vector2i(64, 64))
+	assert_eq(source.get_tiles_count(), 54)
 	var image := source.texture.get_image()
 	for index in range(6):
 		var layer := view.ruin_layers[index]
 		assert_eq(layer.name, "Ruin" + ZoneView.RUIN_LAYER_NAMES[index])
 		assert_eq(layer.get_index(), view.decor_layer.get_index() + index + 1)
 		assert_eq(layer.position, Vector2.ZERO)
+		assert_eq(layer.scale, Vector2(0.5, 0.5))
 		assert_eq(layer.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
 		assert_eq(layer.get_used_cells().size(), 9)
-		assert_eq(image.get_pixel(0, index * 96).a, 0.0)
+		assert_eq(image.get_pixel(0, index * 192).a, 0.0)
 		for y in range(3):
 			for x in range(3):
 				var coords := Vector2i(x, index * 3 + y)
@@ -226,6 +235,7 @@ func test_ruin_visual_layers_align_and_clear_on_reload() -> void:
 				assert_true(source.has_tile(coords))
 				assert_eq(layer.get_cell_source_id(cell), ZoneView.RUIN_SOURCE_ID)
 				assert_eq(layer.get_cell_atlas_coords(cell), coords)
+				assert_eq(layer.to_global(layer.map_to_local(cell)), ZoneView.tile_to_world_coords(cell))
 	var props := view.get_node("DecorLayer/LandmarkProps") as TileMapLayer
 	assert_true(props.show_behind_parent)
 	assert_eq(props.get_used_cells().size(), 2)
@@ -237,14 +247,14 @@ func test_ruin_visual_layers_align_and_clear_on_reload() -> void:
 	var exterior_cells := _ruin_visual_cells(view)
 	var retained_layers := view.get_children().slice(3)
 	view.build(room)
-	assert_eq(view.get_children().map(layer_name), room_layers)
-	assert_eq(view.get_children(), retained_layers)
+	assert_eq(view.get_children().map(layer_name), [&"GuardianRoom"] + room_layers)
+	assert_eq(view.get_children().slice(1), retained_layers)
 	assert_eq(view.decor_layer.get_children().map(layer_name), decor_children)
 	assert_false(is_instance_valid(path))
 	assert_false(is_instance_valid(grass))
 	assert_false(is_instance_valid(shoulders))
 	assert_null(view.path_shoulder_layer)
-	for layer: TileMapLayer in view.get_children() + view.decor_layer.get_children():
+	for layer: TileMapLayer in view.get_children().slice(1) + view.decor_layer.get_children():
 		assert_eq(layer.get_used_cells().size(), 0)
 	var room_cells := view.get_used_cells()
 	assert_eq(room_cells.size(), room.width * room.height)
@@ -275,14 +285,68 @@ func _ruin_visual_cells(view: ZoneView) -> Dictionary:
 func test_ruin_southern_stairs_open_onto_terrain() -> void:
 	var texture := load(ZoneView.RUIN_TEXTURE_PATH) as Texture2D
 	var image := texture.get_image()
-	for y in range(80, 96):
-		for x in range(32, 64):
+	for y in range(160, 192):
+		for x in range(64, 128):
 			assert_eq(image.get_pixel(x, y).a, 0.0)
-			assert_eq(image.get_pixel(x, 96 + y).a, 0.0)
-	for x in range(32, 64):
-		assert_eq(image.get_pixel(x, 192 + 78).a, 1.0)
-	for point: Vector2i in [Vector2i(4, 44), Vector2i(92, 35), Vector2i(12, 93), Vector2i(84, 93)]:
+			assert_eq(image.get_pixel(x, 192 + y).a, 0.0)
+	for x in range(64, 128):
+		assert_eq(image.get_pixel(x, 384 + 156).a, 1.0)
+	for y in range(62, 162):
+		assert_eq(image.get_pixel(96, 384 + y).a, 1.0)
+	assert_eq(image.get_pixel(96, 384 + 170).a, 0.0)
+	for point: Vector2i in [Vector2i(8, 88), Vector2i(184, 70), Vector2i(24, 186), Vector2i(168, 186)]:
 		assert_eq(image.get_pixelv(point).a, 0.0)
+
+
+func test_ruin_sources_and_return_cue_in_both_atlas_modes() -> void:
+	var exterior := Zone.load_files(DIR + "/chunk_x7_y2.map", DIR + "/chunk_x7_y2.json")
+	var room := _load_room("guardian_room")
+	var entrance := Vector2i(15, 14)
+	var door: Dictionary = chunked.map.transition_at(CHUNK, entrance)
+	var return_tile: Vector2i = door.get("return_tile")
+	for fallback: bool in [false, true]:
+		var view: ZoneView = autofree(ZoneView.new())
+		if fallback:
+			view.tileset = TilesetData.load_file(TilesetData.DEFAULT_PATH)
+			view.tileset.atlas_path = TilesetData.DEFAULT_ATLAS
+		view.build(exterior)
+		assert_eq(view.entrance_layer.get_used_cells(), [entrance])
+		var entrance_source := view.entrance_layer.tile_set.get_source(ZoneView.ENTRANCE_SOURCE_ID) as TileSetAtlasSource
+		assert_eq(entrance_source.texture.resource_path, ZoneView.ENTRANCE_TEXTURE_PATH)
+		assert_eq(entrance_source.texture_region_size, Vector2i(64, 64))
+		for index in range(6):
+			var layer := view.ruin_layers[index]
+			var source := layer.tile_set.get_source(ZoneView.RUIN_SOURCE_ID) as TileSetAtlasSource
+			assert_eq(source.texture_region_size, Vector2i(64, 64))
+			assert_eq(source.get_tiles_count(), 54)
+			for y in range(3):
+				for x in range(3):
+					var cell := entrance + Vector2i(x - 1, y - 2)
+					assert_eq(layer.get_cell_atlas_coords(cell), Vector2i(x, index * 3 + y))
+					assert_true(source.has_tile(Vector2i(x, index * 3 + y)))
+		view.build(room)
+		assert_true(view.entrance_layer.get_used_cells().is_empty())
+		for layer: TileMapLayer in view.ruin_layers:
+			assert_true(layer.get_used_cells().is_empty())
+		assert_eq(return_tile, Vector2i(10, 14))
+		assert_true(room.is_walkable(return_tile))
+		assert_eq(view.guardian_room_layer.get_cell_atlas_coords(return_tile), Vector2i(4, 0))
+		assert_eq(view.guardian_room_layer.get_used_cells_by_id(ZoneView.GUARDIAN_ROOM_SOURCE_ID, Vector2i(4, 0)), [return_tile])
+		var room_source := view.guardian_room_layer.tile_set.get_source(ZoneView.GUARDIAN_ROOM_SOURCE_ID) as TileSetAtlasSource
+		assert_eq(room_source.texture.get_size(), Vector2(320, 64))
+		assert_eq(room_source.texture_region_size, Vector2i(64, 64))
+		assert_eq(room_source.get_tiles_count(), 5)
+		var marker := view.tile_set.get_source(ZoneView.GUARDIAN_ROOM_SOURCE_ID) as TileSetAtlasSource
+		assert_eq(marker.get_tile_data(Vector2i(4, 0), 0).modulate.a, 0.0)
+		assert_eq(room_source.get_tile_data(Vector2i(4, 0), 0).modulate.a, 1.0)
+		view.build(exterior)
+		assert_null(view.guardian_room_layer)
+		assert_eq(view.entrance_layer.get_used_cells(), [entrance])
+	var other_room := _load_room("guardian_room")
+	other_room.spawns.clear()
+	var other_view: ZoneView = autofree(ZoneView.new())
+	other_view.build(other_room)
+	assert_ne(other_view.guardian_room_layer.get_cell_atlas_coords(return_tile), Vector2i(4, 0))
 
 
 func test_diamond_without_defeat_flag_suppresses_then_allows_respawn() -> void:
