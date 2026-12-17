@@ -122,6 +122,90 @@ func test_storefront_cues_clear_when_view_is_rebuilt() -> void:
 	assert_true(view.shop_cue_layer.get_used_cells().is_empty())
 
 
+func test_profession_cues_and_rebuild_on_both_atlases() -> void:
+	var cases := [
+		["tavi_house", Vector2i(1, 1), ZoneView.TAVI_CUE_SOURCE_ID, 2, Vector2i(9, 1), ZoneView.TAVI_CUE_SOURCE_ID, 3],
+		["orrin_workshop", Vector2i(2, 2), ZoneView.SMITH_CUE_SOURCE_ID, 2, Vector2i(8, 2), ZoneView.SMITH_CUE_SOURCE_ID, 3],
+		["apothecary_house", Vector2i(1, 1), ZoneView.APOTHECARY_CUE_SOURCE_ID, 2, Vector2i(4, 1), ZoneView.APOTHECARY_CUE_SOURCE_ID, 3],
+		["watchkeeper_house", Vector2i(7, 0), ZoneView.SAFETY_NOTICE_SOURCE_ID, 0, Vector2i(4, 1), ZoneView.WATCHKEEPER_CUE_SOURCE_ID, 1],
+		["cartographer_house", Vector2i(3, 1), ZoneView.ROUTE_NOTES_SOURCE_ID, 0, Vector2i(7, 1), ZoneView.CARTOGRAPHER_CUE_SOURCE_ID, 2],
+	]
+	for atlas: String in ["res://assets/tiles/floor1_tiles.png", "res://assets/tiles/world_tiles.png"]:
+		var view: ZoneView = autofree(ZoneView.new())
+		var ts := view.load_tileset()
+		ts.atlas_path = atlas
+		for item: Array in cases:
+			var stem: String = item[0]
+			var zone := Zone.load_files("res://data/zones/floor1/%s.map" % stem, "res://data/zones/floor1/%s.json" % stem)
+			view.build(zone)
+			var cells := view.profession_decor_layer.get_used_cells().duplicate()
+			for offset: int in [1, 4]:
+				assert_eq(view.profession_decor_layer.get_cell_source_id(item[offset]), item[offset + 1], stem)
+				assert_eq(view.profession_decor_layer.get_cell_atlas_coords(item[offset]), Vector2i(item[offset + 2], 0), stem)
+			var exit_layer := view.profession_sign_layer if stem == "orrin_workshop" else view.profession_decor_layer
+			assert_ne(exit_layer.get_cell_source_id(Vector2i(5, 6)), -1, stem)
+			view.build(null)
+			assert_true(view.profession_decor_layer.get_used_cells().is_empty(), stem)
+			assert_true(view.profession_sign_layer.get_used_cells().is_empty(), stem)
+			view.build(zone)
+			assert_eq(view.profession_decor_layer.get_used_cells(), cells, stem)
+			for offset: int in [1, 4]:
+				assert_eq(view.profession_decor_layer.get_cell_source_id(item[offset]), item[offset + 1], stem)
+				assert_eq(view.profession_decor_layer.get_cell_atlas_coords(item[offset]), Vector2i(item[offset + 2], 0), stem)
+			assert_eq(view.profession_decor_layer.tile_set.tile_size, Vector2i(64, 64), atlas)
+			assert_eq(view.profession_decor_layer.scale, Vector2(0.5, 0.5), atlas)
+
+
+func test_all_profession_selectors_have_exact_indices() -> void:
+	var items := [
+		["shop_wall_smith", ZoneView.SMITH_CUE_SOURCE_ID, 0, true],
+		["shop_wall_apothecary", ZoneView.APOTHECARY_CUE_SOURCE_ID, 0, true],
+		["house_b_wall_watchkeeper", ZoneView.WATCHKEEPER_CUE_SOURCE_ID, 0, true],
+		["house_a_wall_cartographer", ZoneView.CARTOGRAPHER_CUE_SOURCE_ID, 0, true],
+		["workshop_exit", ZoneView.SMITH_CUE_SOURCE_ID, 1, true],
+		["workshop_forge", ZoneView.SMITH_CUE_SOURCE_ID, 2, false],
+		["workshop_anvil", ZoneView.SMITH_CUE_SOURCE_ID, 3, false],
+		["apothecary_exit", ZoneView.APOTHECARY_CUE_SOURCE_ID, 1, false],
+		["apothecary_shelf", ZoneView.APOTHECARY_CUE_SOURCE_ID, 2, false],
+		["apothecary_herbs", ZoneView.APOTHECARY_CUE_SOURCE_ID, 3, false],
+		["watchkeeper_map", ZoneView.WATCHKEEPER_CUE_SOURCE_ID, 1, false],
+		["watchkeeper_exit", ZoneView.WATCHKEEPER_CUE_SOURCE_ID, 2, false],
+		["watchkeeper_notice", ZoneView.SAFETY_NOTICE_SOURCE_ID, 0, false],
+		["cartographer_map", ZoneView.CARTOGRAPHER_CUE_SOURCE_ID, 1, false],
+		["cartographer_scrolls", ZoneView.CARTOGRAPHER_CUE_SOURCE_ID, 2, false],
+		["cartographer_exit", ZoneView.CARTOGRAPHER_CUE_SOURCE_ID, 3, false],
+		["cartographer_route_notes", ZoneView.ROUTE_NOTES_SOURCE_ID, 0, false],
+	]
+	for atlas: String in ["res://assets/tiles/floor1_tiles.png", "res://assets/tiles/world_tiles.png"]:
+		var view: ZoneView = autofree(ZoneView.new())
+		var ts := view.load_tileset()
+		ts.atlas_path = atlas
+		for item: Array in items:
+			var zone := Zone.load_from_strings("x", {"entry": [0, 0], "legend": {"x": {"type": "town_floor", "walkable": true, "decor": item[0]}}})
+			view.build(zone)
+			var layer := view.profession_sign_layer if item[3] else view.profession_decor_layer
+			assert_eq(layer.get_cell_source_id(Vector2i.ZERO), item[1], str(item[0]))
+			assert_eq(layer.get_cell_atlas_coords(Vector2i.ZERO), Vector2i(item[2], 0), str(item[0]))
+			var source := layer.tile_set.get_source(item[1]) as TileSetAtlasSource
+			assert_eq(source.texture_region_size, Vector2i(64, 64), str(item[0]))
+			assert_true(source.has_tile(Vector2i(item[2], 0)), str(item[0]))
+			view.build(null)
+			assert_true(view.profession_sign_layer.get_used_cells().is_empty())
+			assert_true(view.profession_decor_layer.get_used_cells().is_empty())
+
+
+func test_tavi_sign_preserves_the_original_wall_selector() -> void:
+	var zone := Zone.load_files("res://data/zones/floor1/chunk_x1_y1.map", "res://data/zones/floor1/chunk_x1_y1.json")
+	var view: ZoneView = autofree(ZoneView.new())
+	view.build(zone)
+	var tile := Vector2i(29, 25)
+	assert_eq(zone.decor_at(tile), "house_b_wall")
+	assert_eq(view.profession_sign_layer.get_cell_source_id(tile), ZoneView.TAVI_CUE_SOURCE_ID)
+	assert_eq(view.profession_sign_layer.get_cell_atlas_coords(tile), Vector2i.ZERO)
+	view.build(null)
+	assert_true(view.profession_sign_layer.get_used_cells().is_empty())
+
+
 func test_merchant_panel_requires_a_new_click_after_walking() -> void:
 	var registry := DataRegistry.new()
 	registry.load_dir("res://data")
