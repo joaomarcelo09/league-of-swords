@@ -1152,3 +1152,54 @@ func test_bad_bow_atlas_falls_back_in_held_death_without_equipment_changes() -> 
 	assert_eq(design.pose_layers["sword"].texture, design.weapon_texture)
 	assert_eq([design.pose_action, design.current_dir, design.current_frame], ["death", "left", 0])
 	assert_eq(inventory.to_dict(), snapshot)
+
+
+func test_default_and_flagged_renderers_match_every_outfit_equipment_pose() -> void:
+	var normal: MainView = autofree(MainView.new())
+	var flagged: MainView = autofree(MainView.new())
+	flagged.character_128_candidate = true
+	flagged.player_design_textures = normal.player_design_textures
+	flagged.player_armor_atlases = normal.player_armor_atlases
+	flagged.player_weapon_atlases = normal.player_weapon_atlases
+	var count := 0
+	for outfit: String in ["default"] + Candidate.OUTFIT_DETAILS:
+		normal.character_state = CharacterState.new()
+		normal.character_state.selected_outfit = outfit
+		flagged.character_state = normal.character_state
+		var first := autofree(normal._build_player_sprite()) as Candidate
+		var second := autofree(flagged._build_player_sprite()) as Candidate
+		assert_not_null(first, outfit)
+		assert_not_null(second, outfit)
+		if first == null or second == null:
+			return
+		for weapon: String in [""] + Candidate.WEAPON_IDS:
+			first.select_weapon(weapon)
+			second.select_weapon(weapon)
+			assert_eq(first.weapon_id, Candidate.DEFAULT_WEAPON if weapon.is_empty() else weapon)
+			for armor: String in [""] + Candidate.ARMOR_IDS:
+				first.select_armor(armor, outfit)
+				second.select_armor(armor, outfit)
+				assert_eq(first.armor_id, armor)
+				count += _assert_matching_launch_poses(first, second, "%s/%s/%s" % [outfit, weapon, armor])
+	assert_eq(count, 14000)
+
+
+func _assert_matching_launch_poses(first: Candidate, second: Candidate, label: String) -> int:
+	var count := 0
+	for action: String in Candidate.FRAME_COUNTS:
+		for direction: String in Candidate.DIRECTIONS:
+			for frame in range(Candidate.FRAME_COUNTS[action]):
+				first._draw_pose(action, direction, frame)
+				second._draw_pose(action, direction, frame)
+				assert_eq(_visible_pose_layers(first), _visible_pose_layers(second),
+					"%s %s %s %d" % [label, action, direction, frame])
+				count += 1
+	return count
+
+
+func _visible_pose_layers(design: Candidate) -> Array:
+	var layers := []
+	for layer: Sprite2D in design.get_children():
+		if layer.visible:
+			layers.append([layer.name, layer.texture, layer.region_rect, layer.position])
+	return layers

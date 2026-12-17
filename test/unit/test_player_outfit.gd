@@ -303,6 +303,7 @@ func test_hud_armor_changes_preserve_active_attack_and_flash() -> void:
 	assert_false(design.armor_sprite.visible)
 	view.player = original
 	view.character_128_candidate = false
+	view.force_previous_player_renderer = true
 	view._install_player_sprite(view._build_player_sprite())
 	assert_false(view.player_sprite is PlayerDesignCandidate)
 	assert_eq(view.inventory.get_equipped(owner, "armor"), vest)
@@ -392,3 +393,34 @@ func _assert_stable_armor_reads(view: MainView, spy: ArmorInventorySpy, scans: i
 		view._apply_player_armor()
 	assert_eq(spy.owner_scans, scans, "ownership scans after 600 unchanged frames")
 	assert_eq(spy.definition_reads, definitions, "definition reads after 600 unchanged frames")
+
+
+func test_partial_outfit_layer_switches_to_complete_previous_outfit() -> void:
+	var view: MainView = autofree(MainView.new())
+	view.character_state = CharacterState.new()
+	view.character_state.selected_outfit = "workshop"
+	var path := PlayerDesignCandidate.ROOT + "workshop/candidate/death/tee.png"
+	var image := Image.create(128, 512, false, Image.FORMAT_RGBA8)
+	image.set_pixel(64, 64, Color.WHITE)
+	view.player_design_textures[path] = ImageTexture.create_from_image(image)
+	for flagged: bool in [false, true]:
+		view.character_128_candidate = flagged
+		var design := autofree(view._build_player_sprite()) as PlayerDesignSprite
+		assert_eq(view.player_sprite_source, "player_design")
+		assert_not_null(design)
+		if design == null:
+			return
+		assert_eq(design.outfit_textures.size(), 20)
+		assert_eq(view.character_state.selected_outfit, "workshop")
+	assert_eq(view._player_appearance_warnings.size(), 1)
+	assert_string_contains(str(view._player_appearance_warnings.keys()[0]), path)
+	var previous_path := "assets/characters/player_design/action/death/west.png"
+	var blank := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	view.player_design_textures[previous_path] = ImageTexture.create_from_image(blank)
+	var stacked := autofree(view._build_player_sprite()) as LayeredSprite
+	assert_eq(view.player_sprite_source, CharacterAppearance.SOURCE_PLACEHOLDER)
+	assert_not_null(stacked)
+	if stacked == null:
+		return
+	assert_not_null(stacked.get_layer_sprite("body"))
+	assert_eq(view._player_appearance_warnings.size(), 2)

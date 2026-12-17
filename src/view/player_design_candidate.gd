@@ -35,24 +35,31 @@ var armor_id := ""
 var armor_outfit := ""
 var armor_sprite: Sprite2D
 var outfit_detail_sprite: Sprite2D
+var setup_failure := ""
 
 
-func setup_candidate(manifests: Variant = null) -> bool:
-	if typeof(manifests) == TYPE_NIL:
+func setup_candidate(manifests: Variant = null, outfit: String = "") -> bool:
+	setup_failure = ""
+	if typeof(manifests) == TYPE_NIL and outfit.is_empty():
 		var appearances := CharacterAppearance.load_json(CharacterAppearance.DEFAULT_APPEARANCES_PATH)
 		manifests = CharacterAppearance.get_appearance(appearances, "player_default").get("candidate_128")
 	if not (manifests is Dictionary):
+		setup_failure = "missing or invalid candidate_128 entry in " + CharacterAppearance.DEFAULT_APPEARANCES_PATH
 		return false
 	var slots: Variant = manifests.get("slots", {})
-	if not _valid_slots(slots):
+	if not _valid_slots(slots) or not _valid_outfit_slots(slots, outfit):
+		setup_failure = "incomplete or invalid clothing/equipment slots in " + CharacterAppearance.DEFAULT_APPEARANCES_PATH
 		return false
 	var loaded := {"slash": {}}
 	for group: String in GROUPS:
 		var path: Variant = manifests.get(group)
 		if not _is_candidate_path(path) or path.get_file() != "frames.json":
+			setup_failure = "invalid %s manifest path in %s" % [group, CharacterAppearance.DEFAULT_APPEARANCES_PATH]
 			return false
-		var metadata := CharacterAppearance.load_json(path)
+		var metadata := CharacterAppearance.load_json(path, false)
 		if not _load_group(loaded, path.get_base_dir(), group, metadata, slots):
+			if setup_failure.is_empty():
+				setup_failure = "missing or incompatible manifest " + path
 			return false
 	data = loaded
 	ground_anchor = ANCHOR
@@ -84,6 +91,22 @@ func _valid_slots(slots: Variant) -> bool:
 		for group: String in GROUPS:
 			var path: Variant = paths.get(group)
 			if not _is_candidate_path(path) or path.get_extension() != "png":
+				return false
+	return true
+
+
+func _valid_outfit_slots(slots: Dictionary, outfit: String) -> bool:
+	if outfit.is_empty():
+		return true
+	if outfit == "default":
+		return not slots.has("tee") and not slots.has("pants")
+	if outfit not in OUTFIT_DETAILS:
+		return false
+	for layer: String in CLOTHING_SLOTS:
+		if not slots.has(layer):
+			return false
+		for group: String in GROUPS:
+			if slots[layer][group] != ROOT.path_join("%s/candidate/%s/%s.png" % [outfit, group, layer]):
 				return false
 	return true
 
@@ -130,6 +153,7 @@ func _load_group(loaded: Dictionary, root: String, group: String, metadata: Dict
 			path = slot_path
 		var needs_socket := layer in ["sword", "grip", "right_arm"]
 		if path.is_empty() or path in paths.values() or not _load_atlas(path, columns, needs_socket):
+			setup_failure = "invalid or missing %s layer in %s (%s)" % [layer, group, path if not path.is_empty() else root]
 			return false
 		paths[layer] = path
 	var used_cells := {}
@@ -185,11 +209,13 @@ func _valid_layer_pose(pose: Dictionary, required: Array, paths: Dictionary, cel
 		var texture: Texture2D = textures[paths[layer]]
 		var occupied: Dictionary = texture.get_meta("occupied_cells")
 		if not occupied.has(cell):
+			setup_failure = "empty %s cell %s in %s" % [layer, cell, paths[layer]]
 			return false
 		if layer in ["sword", "grip", "right_arm"]:
 			var image: Image = texture.get_meta("socket_image")
 			var pixel := cell * FRAME_SIZE + hand
 			if image.get_pixelv(pixel).a == 0.0:
+				setup_failure = "invalid %s grip at cell %s in %s" % [layer, cell, paths[layer]]
 				return false
 	return true
 
@@ -222,6 +248,7 @@ func _load_slashes(loaded: Dictionary, root: String, entry: Variant, pose_paths:
 		return false
 	var path := _sheet_path(root, entry.get("sheet"))
 	if path.is_empty() or path in pose_paths.values() or not _load_atlas(path, 1):
+		setup_failure = "invalid or missing slash layer in " + root
 		return false
 	var used_rows: Array[int] = []
 	var texture: Texture2D = textures[path]
@@ -355,6 +382,9 @@ func _weapon_atlas(id: String) -> Texture2D:
 		if _valid_weapon_poses(atlas.get_meta("socket_image"), id == BOW_ID):
 			texture = atlas
 	weapon_atlases[id] = texture
+	if texture == null:
+		var fallback := "validated outfit weapon" if id == DEFAULT_WEAPON else "default weapon"
+		push_warning("PlayerDesignCandidate: invalid or missing weapon atlas %s; using %s" % [path, fallback])
 	return texture
 
 
@@ -420,6 +450,8 @@ func _armor_atlas(id: String) -> Texture2D:
 		if cells.size() == ARMOR_SHEET_COLUMNS * DIRECTIONS.size():
 			texture = atlas
 	armor_atlases[id] = texture
+	if texture == null:
+		push_warning("PlayerDesignCandidate: invalid or missing armor atlas %s; hiding armor overlay" % path)
 	return texture
 
 

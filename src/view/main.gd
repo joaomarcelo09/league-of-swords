@@ -53,6 +53,8 @@ var player_sprite: LayeredSprite = null
 ## "placeholder" or "none" (diamond marker) - which art the player uses.
 var player_sprite_source: String = CharacterAppearance.SOURCE_NONE
 var character_128_candidate: bool = false
+var force_previous_player_renderer: bool = false
+var _player_appearance_warnings: Dictionary = {}
 var player_design_textures: Dictionary = {}
 var player_armor_atlases: Dictionary = {}
 var player_weapon_atlases: Dictionary = {}
@@ -632,6 +634,8 @@ func _rebuild_after_zone_change() -> void:
 		if m_panel != null:
 			m_panel.outfit_character = character_state
 	_sync_items_to_entity()
+	_apply_player_outfit()
+	_apply_player_armor()
 
 
 ## True when the session currently runs on the chunked floor.
@@ -867,31 +871,25 @@ func _apply_player_outfit() -> void:
 	if outfit == player_rendered_outfit:
 		return
 	var design := player_sprite as PlayerDesignSprite
-	if not _use_player_candidate() and design != null:
-		var entry := _player_outfit_entry(outfit)
-		design.select_outfit(outfit, str(entry.get("sheet_root", "")))
-		design._draw_pose(design.pose_action, design.current_dir, design.current_frame)
-		player_rendered_outfit = outfit
-		return
-	var previous_source := player_sprite_source
 	var replacement := _build_player_sprite()
 	var next_design := replacement as PlayerDesignSprite
-	if design != null and next_design == null:
-		if replacement != null:
-			replacement.free()
-		player_sprite_source = previous_source
-		return
-	if design != null:
+	if design != null and next_design != null:
 		next_design.inherit_pose(design)
 	elif next_design != null:
 		var events: Array[Dictionary] = []
 		next_design.sync_player(player, world, events, 0.0)
 	elif player_sprite != null and replacement != null:
-		replacement.play(player_sprite.current_anim, player_sprite.current_dir)
-		replacement.set_frame(player_sprite.current_frame)
-		replacement.frame_timer = player_sprite.frame_timer
-		replacement.speed_scale = player_sprite.speed_scale
-		replacement.is_playing = player_sprite.is_playing
+		if design != null:
+			if player != null:
+				player_animator.update(replacement, player.pos, player.dead)
+			else:
+				replacement.play("idle", design.current_dir)
+		else:
+			replacement.play(player_sprite.current_anim, player_sprite.current_dir)
+			replacement.set_frame(player_sprite.current_frame)
+			replacement.frame_timer = player_sprite.frame_timer
+			replacement.speed_scale = player_sprite.speed_scale
+			replacement.is_playing = player_sprite.is_playing
 	_install_player_sprite(replacement)
 
 
@@ -1805,6 +1803,7 @@ func _respawn_new_character() -> void:
 	if player_sprite is PlayerDesignSprite:
 		player_sprite.reset_design()
 	_apply_player_outfit()
+	_apply_player_armor()
 
 	if player_input != null:
 		player_input.process_mode = Node.PROCESS_MODE_INHERIT
@@ -1873,6 +1872,7 @@ func _install_player_sprite(sprite: LayeredSprite) -> void:
 	if sprite is PlayerDesignCandidate and player_sprite is PlayerDesignCandidate:
 		if player != null and player.dead and not _pending_death_event.is_empty():
 			sprite.select_weapon(player_sprite.weapon_id)
+			sprite.select_armor(player_sprite.armor_id, player_sprite.armor_outfit)
 	if player_sprite != null:
 		player_marker.remove_child(player_sprite)
 		player_sprite.queue_free()
@@ -1949,12 +1949,18 @@ func _invalidate_player_equipment() -> void:
 
 
 func _use_player_candidate() -> bool:
-	return character_128_candidate or OS.get_cmdline_user_args().has("--character-128")
+	return LaunchRequest.use_layered_player(character_128_candidate, force_previous_player_renderer)
 
 
 func _player_outfit_entry(outfit: String) -> Dictionary:
-	var appearances := CharacterAppearance.load_json(APPEARANCES_PATH)
+	var appearances := CharacterAppearance.load_json(APPEARANCES_PATH, false)
 	return CharacterAppearance.get_appearance(appearances, "player_" + outfit)
+
+
+func _warn_player_appearance(message: String) -> void:
+	if not _player_appearance_warnings.has(message):
+		_player_appearance_warnings[message] = true
+		push_warning(message)
 
 
 ## Returns a LayeredSprite for the player appearance, or null if no art could be loaded.
@@ -1964,31 +1970,38 @@ func _build_player_sprite() -> LayeredSprite:
 	player_rendered_outfit = outfit
 	player_sprite_source = CharacterAppearance.SOURCE_NONE
 	var manifests: Variant = outfit_entry.get("candidate_128")
-	if _use_player_candidate() and manifests is Dictionary:
+	if _use_player_candidate():
 		var candidate := PlayerDesignCandidate.new()
 		candidate.textures = player_design_textures
 		candidate.armor_atlases = player_armor_atlases
 		candidate.weapon_atlases = player_weapon_atlases
-		if candidate.setup_candidate(manifests):
+		var configured := manifests is Dictionary
+		if candidate.setup_candidate(manifests if configured else false, outfit):
 			candidate.name = "PlayerSprite"
 			player_sprite_source = "player_design_128"
 			return candidate
+		_warn_player_appearance("MainView: 128px outfit '%s' unavailable (%s); trying previous player appearance" % [outfit, candidate.setup_failure])
 		candidate.free()
-		push_warning("MainView: 128px character candidate incomplete; using legacy player appearance")
 	var redesigned := PlayerDesignSprite.new()
 	redesigned.textures = player_design_textures
 	if redesigned.setup():
-		redesigned.select_outfit(outfit, str(outfit_entry.get("sheet_root", "")))
+		if not redesigned.select_outfit(outfit, str(outfit_entry.get("sheet_root", ""))):
+			if outfit in PlayerDesignCandidate.OUTFIT_DETAILS:
+				_warn_player_appearance("MainView: previous outfit '%s' incomplete (%s); using its default outfit" % [outfit, outfit_entry.get("sheet_root", APPEARANCES_PATH)])
 		redesigned.name = "PlayerSprite"
 		player_sprite_source = "player_design"
 		return redesigned
 	redesigned.free()
-	push_warning("MainView: player design incomplete; using legacy player appearance")
+	_warn_player_appearance("MainView: previous player appearance incomplete (%s, %s); trying stacked player sheets" % [
+		PlayerDesignSprite.LOCOMOTION_PATH, PlayerDesignSprite.ACTION_PATH])
 	var entry := outfit_entry if outfit_entry.has("layers") else _player_outfit_entry("default")
 	if entry.is_empty():
-		push_warning("MainView: appearance '%s' missing; using marker" % PLAYER_APPEARANCE_ID)
+		_warn_player_appearance("MainView: appearance '%s' missing in %s; using marker" % [PLAYER_APPEARANCE_ID, APPEARANCES_PATH])
 		return null
-	return _build_legacy_player_sprite(entry)
+	var sprite := _build_legacy_player_sprite(entry)
+	if sprite == null:
+		_warn_player_appearance("MainView: stacked player body unavailable in %s; using marker" % APPEARANCES_PATH)
+	return sprite
 
 
 func _build_legacy_player_sprite(entry: Dictionary) -> LayeredSprite:

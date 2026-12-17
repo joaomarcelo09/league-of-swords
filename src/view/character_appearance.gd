@@ -22,17 +22,20 @@ const SOURCE_NONE: String = "none"
 
 
 ## Reads a JSON object from path. Returns {} on any error (with push_warning).
-static func load_json(path: String) -> Dictionary:
+static func load_json(path: String, report_errors: bool = true) -> Dictionary:
 	if not FileAccess.file_exists(path):
-		push_warning("CharacterAppearance: file not found " + path)
+		if report_errors:
+			push_warning("CharacterAppearance: file not found " + path)
 		return {}
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
-		push_warning("CharacterAppearance: cannot open " + path)
+		if report_errors:
+			push_warning("CharacterAppearance: cannot open " + path)
 		return {}
 	var json := JSON.new()
 	if json.parse(file.get_as_text()) != OK or not (json.data is Dictionary):
-		push_warning("CharacterAppearance: invalid JSON object in " + path)
+		if report_errors:
+			push_warning("CharacterAppearance: invalid JSON object in " + path)
 		return {}
 	return json.data as Dictionary
 

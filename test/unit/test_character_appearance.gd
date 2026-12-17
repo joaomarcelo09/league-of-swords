@@ -237,7 +237,7 @@ func test_main_view_player_is_layered_sprite() -> void:
 	add_child(view)
 	assert_not_null(view.player_marker, "PlayerMarker exists")
 	assert_not_null(view.player_sprite, "player drawn by LayeredSprite")
-	assert_eq(view.player_sprite_source, "player_design")
+	assert_eq(view.player_sprite_source, "player_design_128")
 	assert_eq(view.player_sprite.get_parent(), view.player_marker)
 	assert_eq(view.player_sprite.current_anim, "idle", "player starts idle")
 	assert_not_null(view.player_marker.get_node_or_null("PlayerHPBar"), "HP bar still attached")
