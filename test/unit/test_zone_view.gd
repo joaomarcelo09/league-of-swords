@@ -863,3 +863,48 @@ func test_arena_corners_and_nonwalkable_interruptions() -> void:
 		assert_eq(view.arena_layer.get_cell_atlas_coords(cell), Vector2i(3, 0))
 	assert_eq(view.arena_layer.get_cell_source_id(Vector2i(2, 1)), -1)
 	assert_eq(view.arena_layer.get_used_cells().size(), 14)
+
+
+func test_prop_animation_phase_and_static_fallback() -> void:
+	var zone := Zone.load_from_strings("ff.t\nff..", {
+		"legend": {
+			"f": {"type": "floor", "walkable": false, "decor": "fountain"},
+			"t": {"type": "floor", "walkable": false, "decor": "torch"},
+			".": {"type": "floor", "walkable": true},
+		},
+		"entry": [2, 1],
+	})
+	for fallback: bool in [false, true]:
+		var view: ZoneView = autofree(ZoneView.new())
+		if fallback:
+			view.tileset = TilesetData.load_file(TilesetData.DEFAULT_PATH)
+			view.tileset.atlas_path = TilesetData.DEFAULT_ATLAS
+		view.build(zone, Callable(), Vector2i(32, 64))
+		var props := view.get_node("DecorLayer/LandmarkProps") as TileMapLayer
+		assert_eq(view._animated_props.size(), 5)
+		for tick in range(3):
+			view._update_prop_animation(tick)
+			var first := props.get_cell_atlas_coords(Vector2i.ZERO)
+			assert_eq(props.get_cell_atlas_coords(Vector2i(1, 0)), first + Vector2i.RIGHT)
+			assert_eq(props.get_cell_atlas_coords(Vector2i(0, 1)), first + Vector2i.DOWN)
+			assert_eq(props.get_cell_atlas_coords(Vector2i(1, 1)), first + Vector2i.ONE)
+			assert_eq(props.get_cell_source_id(Vector2i(3, 0)), ZoneView.PROP_ANIMATION_SOURCE_ID)
+		view._update_prop_animation(1)
+		var expected := props.get_cell_atlas_coords(Vector2i.ZERO)
+		view.build(zone, Callable(), Vector2i(32, 64))
+		view._update_prop_animation(1)
+		assert_eq(props.get_cell_atlas_coords(Vector2i.ZERO), expected)
+		view.build(null)
+		assert_eq(view._animated_props.size(), 0)
+		assert_eq(props.get_used_cells().size(), 0)
+		for path: String in ["res://missing_prop_animation.png", ZoneView.PROP_TEXTURE_PATH]:
+			var static_view: ZoneView = autofree(ZoneView.new())
+			static_view.prop_animation_path = path
+			if fallback:
+				static_view.tileset = TilesetData.load_file(TilesetData.DEFAULT_PATH)
+				static_view.tileset.atlas_path = TilesetData.DEFAULT_ATLAS
+			static_view.build(zone)
+			var static_props := static_view.get_node("DecorLayer/LandmarkProps") as TileMapLayer
+			assert_eq(static_view._animated_props.size(), 0)
+			assert_eq(static_props.get_cell_source_id(Vector2i.ZERO), ZoneView.ATLAS_SOURCE_ID)
+			assert_eq(static_props.get_cell_atlas_coords(Vector2i.ZERO), Vector2i(6, 4))

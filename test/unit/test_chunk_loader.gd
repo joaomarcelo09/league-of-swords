@@ -216,3 +216,37 @@ func test_missing_zone_loader_reports_error() -> void:
 	_assert_ids(loader.loaded_ids(), [])
 	assert_gt(loader.errors.size(), 0)
 	assert_true(_has_error(loader, "no zone loader configured"), "errors: %s" % str(loader.errors))
+
+
+func _load_animation_zone(_chunk_id: String) -> Zone:
+	return Zone.load_from_strings("ff.t\nff..", {
+		"legend": {
+			"f": {"type": "floor", "walkable": false, "decor": "fountain"},
+			"t": {"type": "floor", "walkable": false, "decor": "torch"},
+			".": {"type": "floor", "walkable": true},
+		},
+		"entry": [2, 1],
+	})
+
+
+func test_chunk_animation_unload_and_return_releases_views() -> void:
+	var main: MainView = autofree(MainView.new())
+	main.zone_view = ZoneView.new()
+	main.add_child(main.zone_view)
+	main.chunks_root = Node2D.new()
+	main.add_child(main.chunks_root)
+	main.chunked_world = ChunkedWorld.new(_make_world(0), Callable(self, "_load_animation_zone"), "c_0_0")
+	for cycle in range(3):
+		main.chunked_world.update(Vector2i.ZERO)
+		main._sync_chunk_views()
+		var view: ZoneView = main.chunk_views["c_0_0"]
+		assert_eq(view._animated_props.size(), 5)
+		view._update_prop_animation(cycle)
+		var old_view: WeakRef = weakref(view)
+		main.chunked_world.update(Vector2i(CHUNK_SIZE, 0))
+		main._sync_chunk_views()
+		assert_eq(main.chunks_root.get_child_count(), 1)
+		assert_true(view.is_queued_for_deletion())
+		view = null
+		await get_tree().process_frame
+		assert_null(old_view.get_ref())

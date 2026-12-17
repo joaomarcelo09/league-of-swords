@@ -560,3 +560,28 @@ func test_fountain_quadrants_join_and_isolated_landmarks_have_their_own_cells() 
 			assert_eq(view.decor_layer.get_cell_atlas_coords(cell), expected)
 		view.build(null)
 		assert_eq(view.decor_layer.get_used_cells().size(), 0)
+
+
+func test_prop_animation_frames_keep_contact_and_change_original_art() -> void:
+	var image := _read_atlas_png(ZoneView.PROP_ANIMATION_PATH)
+	assert_eq(image.get_size(), Vector2i(384, 192))
+	if image.get_size() != Vector2i(384, 192):
+		return
+	for kind in range(3):
+		var width := 128 if kind == 0 else 64
+		var height := 128 if kind == 0 else 64
+		var row := 0 if kind == 0 else 128
+		var start_x := 192 if kind == 2 else 0
+		var bottom := 40
+		if kind == 0:
+			bottom = 100
+		elif kind == 2:
+			bottom = 46
+		for first in range(3):
+			for second in range(first + 1, 3):
+				var base := image.get_region(Rect2i(start_x + first * width, row, width, height))
+				var next := image.get_region(Rect2i(start_x + second * width, row, width, height))
+				assert_ne(base.get_data(), next.get_data())
+				for y in range(bottom, height):
+					for x in range(width):
+						assert_eq(base.get_pixel(x, y), next.get_pixel(x, y))
