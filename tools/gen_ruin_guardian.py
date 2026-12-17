@@ -100,10 +100,13 @@ def draw_collapse(canvas, direction, frame):
     slab(canvas, 68, 105+spread*14, 57, 55-spread*10, 0, 0, 0, 116)
     slab(canvas, 120+spread*2, 120+spread*6, 26, 27, 0, 0, 0, 117)
     if direction == 'up':
+        slab(canvas, 74, 99+spread*14, 42, 18, 0, 0, 0, 118)
         for y in (123, 130, 137):
             line(canvas, [(79,y),(84,y-3),(89,y),(94,y-3),(99,y),(104,y-3)], RUNE, 0, spread*10, width=2)
     else:
         rune(canvas, 96, 131+spread*9, 0, 0, 0)
+        if direction in ('left', 'right'):
+            slab(canvas, 137+spread*2, 139+spread*4, 25, 19, 0, 0, 0, 119)
     line(canvas, [(52,157),(59,154),(65,157)], RUNE, 0, 0, width=2)
     line(canvas, [(124,159),(130,155),(136,158)], RUNE, 0, 0, width=2)
 
@@ -139,10 +142,19 @@ def draw_frame(anim, direction, frame):
             mirror_frame(c)
         return c
     profile = direction in ('left', 'right')
-    stride = [0, 8, 15, 10, 0, -8, -15, -10, -4][frame] if anim == 'walk' else 0
-    bob = [0, -1, -3, -2, 0, -1, -3, -2, 0][frame] if anim == 'walk' else -frame if anim == 'idle' else 0
-    lean = [0, -2, -4, 5, 9, 2][frame] if anim == 'slash' else [0, -3, -6, -4, -2, 0][frame] if anim == 'hurt' else 0
-    if anim == 'death':
+    stride = 0
+    bob = 0
+    lean = 0
+    if anim == 'walk':
+        stride = [0, 8, 15, 10, 0, -8, -15, -10, -4][frame]
+        bob = [0, -1, -3, -2, 0, -1, -3, -2, 0][frame]
+    elif anim == 'idle':
+        bob = -frame
+    elif anim == 'slash':
+        lean = [0, -2, -4, 5, 9, 2][frame]
+    elif anim == 'hurt':
+        lean = [0, -3, -6, -4, -2, 0][frame]
+    elif anim == 'death':
         bob = [0, 4, 12][frame]
         lean = [0, -3, 4][frame]
     if profile:
@@ -171,6 +183,11 @@ def draw_frame(anim, direction, frame):
             polygon(c, [(74,94),(96,88),(118,94),(113,120),(96,130),(79,120)], MID, lean, bob)
             line(c, [(74,93),(96,87),(118,93)], RIM, lean, bob, width=2)
             rune(c, 96, 106, lean, bob, 0)
+        if direction == 'up':
+            polygon(c, [(65,65),(68,52),(75,47),(80,52),(80,69)], DARK, lean, bob)
+            polygon(c, [(112,52),(117,47),(124,52),(127,65),(112,69)], DARK, lean, bob)
+            line(c, [(68,61),(71,53),(76,50)], LIGHT, lean, bob, width=2)
+            line(c, [(116,50),(121,53),(124,61)], LIGHT, lean, bob, width=2)
         slab(c, 75, 43, 42, 43, lean, bob, 0, 60)
         if direction == 'up':
             line(c, [(83,54),(96,49),(109,54),(108,69),(96,74),(84,69),(83,54)], DEEP, lean, bob, width=2)

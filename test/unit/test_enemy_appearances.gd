@@ -362,3 +362,26 @@ func test_cinder_bat_hover_and_flight_have_distinct_wing_spans() -> void:
 			if open_rib >= 0 and folded_rib >= 0:
 				var minimum_lift := 6 if anim == "idle" else 19
 				assert_gte(open_rib - folded_rib, minimum_lift, "Wing lift for " + label)
+
+
+func test_guardian_directional_silhouettes_differ() -> void:
+	var layout := CharacterAppearance.load_json(EntityView.layout_path_for("ruin_guardian"))
+	var sheet := CharacterAppearance.load_image(SHEET_DIR + "ruin_guardian/body.png")
+	assert_not_null(sheet)
+	if sheet == null:
+		return
+	var directions: Array[String] = ["up", "left", "down", "right"]
+	for anim: String in ["idle", "walk", "windup", "slash", "hurt", "death"]:
+		var info: Dictionary = layout["animations"][anim]
+		for frame_index: int in range(int(info["frame_count"])):
+			var silhouettes: Array[PackedByteArray] = []
+			for direction: String in directions:
+				var rect := Rect2i(LayeredSprite.region_for(layout, anim, direction, frame_index))
+				silhouettes.append(sheet.get_region(rect).get_data())
+			for first: int in directions.size():
+				for second: int in range(first + 1, directions.size()):
+					var different_pixels := 0
+					for pixel: int in range(3, silhouettes[first].size(), 4):
+						if (silhouettes[first][pixel] > 0) != (silhouettes[second][pixel] > 0):
+							different_pixels += 1
+					assert_gt(different_pixels, 50, "%s %d %s vs %s silhouette" % [anim, frame_index, directions[first], directions[second]])
