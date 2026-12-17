@@ -24,11 +24,19 @@ func test_fork_preserves_chunk_and_renders_wayfinding() -> void:
 	assert_eq(view.decor_layer.get_cell_source_id(SIGN), ZoneView.RUIN_WAYFINDING_SOURCE_ID)
 	assert_eq(view.decor_layer.get_cell_atlas_coords(SIGN), Vector2i(2, 0))
 	assert_eq(view.fork_labels.size(), 1)
+	var source := view.tile_set.get_source(ZoneView.RUIN_WAYFINDING_SOURCE_ID) as TileSetAtlasSource
+	assert_eq(source.texture.resource_path, ZoneView.RUIN_WAYFINDING_TEXTURE_PATH)
+	assert_eq(source.get_tiles_count(), 3)
+	assert_eq(source.texture_region_size, Vector2i(64, 64))
+	assert_eq((view.decor_layer.get_node("Foliage") as TileMapLayer).get_cell_atlas_coords(SIGN), Vector2i(2, 0))
+	assert_eq((view.decor_layer.get_node("Foliage") as TileMapLayer).get_cell_atlas_coords(Vector2i(24, 2)), Vector2i.ZERO)
 	var label: Label = view.fork_labels[0]
+	assert_eq(label.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_eq(label.get_parent(), view.decor_layer)
 	assert_eq(label.text, "< CITY\nRUIN >\nBOSS v")
 	assert_eq(label.get_theme_font_size("font_size"), 12)
 	assert_eq(label.get_theme_constant("outline_size"), 2)
-	assert_eq(label.position, Vector2(SIGN * view.tile_px) + Vector2(-10, -48))
+	assert_eq(label.position, Vector2(SIGN * view.tile_px) + Vector2(minf(-34.0, 6.0 - label.get_combined_minimum_size().x), 36))
 	assert_eq(view.decor_layer.get_cell_atlas_coords(Vector2i(24, 2)), Vector2i(0, 0))
 	assert_true(zone.is_walkable(SIGN))
 	assert_false(zone.is_safe(SIGN))
@@ -46,8 +54,12 @@ func test_fork_preserves_chunk_and_renders_wayfinding() -> void:
 	assert_true(world.transition_at("floor1_x6_y2", SIGN).is_empty())
 	view.build(zone)
 	assert_eq(view.fork_labels.size(), 1)
+	assert_false(is_instance_valid(label))
+	label = view.fork_labels[0]
 	view.build(null)
 	assert_true(view.fork_labels.is_empty())
+	assert_false(is_instance_valid(label))
+	assert_null(view.decor_layer.get_node_or_null("EasternForkLabel"))
 
 
 func test_gate_fork_and_branches_are_reachable_both_ways() -> void:
