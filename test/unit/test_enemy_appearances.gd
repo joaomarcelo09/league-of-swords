@@ -165,13 +165,13 @@ func test_guardian_uses_original_complete_directional_art() -> void:
 	assert_eq(layers.size(), 1)
 	assert_eq(str(layers.get("body", "")), SHEET_DIR + "ruin_guardian/body.png")
 	var layout := CharacterAppearance.load_json(EntityView.layout_path_for("ruin_guardian"))
-	assert_eq(CharacterAppearance.frame_size(layout), Vector2i(96, 96))
+	assert_eq(CharacterAppearance.frame_size(layout), Vector2i(192, 192))
 	var sheet: Image = CharacterAppearance.load_image(str(layers.get("body", "")))
 	assert_not_null(sheet)
 	if sheet == null:
 		return
 	var animations: Dictionary = layout.get("animations", {})
-	for anim: String in ["idle", "walk", "slash", "hurt", "death"]:
+	for anim: String in ["idle", "walk", "windup", "slash", "hurt", "death"]:
 		var info: Dictionary = animations.get(anim, {})
 		var rows: Dictionary = info.get("rows", {})
 		assert_gt(int(info.get("frame_count", 0)), 0, anim)
@@ -180,28 +180,28 @@ func test_guardian_uses_original_complete_directional_art() -> void:
 			if not rows.has(direction):
 				continue
 			for frame_index: int in range(int(info.get("frame_count", 0))):
-				var rect := Rect2i(frame_index * 96, int(rows[direction]) * 96, 96, 96)
+				var rect := Rect2i(frame_index * 192, int(rows[direction]) * 192, 192, 192)
 				assert_lte(rect.end.x, sheet.get_width())
 				assert_lte(rect.end.y, sheet.get_height())
 				if rect.end.x > sheet.get_width() or rect.end.y > sheet.get_height():
 					continue
 				var frame := sheet.get_region(rect)
 				assert_true(_has_art(frame), "%s %s %d has art" % [anim, direction, frame_index])
-				assert_false(_has_art(frame.get_region(Rect2i(0, 0, 96, 1))), "top edge clear")
-				assert_false(_has_art(frame.get_region(Rect2i(0, 95, 96, 1))), "bottom edge clear")
-				assert_false(_has_art(frame.get_region(Rect2i(0, 0, 1, 96))), "left edge clear")
-				assert_false(_has_art(frame.get_region(Rect2i(95, 0, 1, 96))), "right edge clear")
+				assert_false(_has_art(frame.get_region(Rect2i(0, 0, 192, 1))), "top edge clear")
+				assert_false(_has_art(frame.get_region(Rect2i(0, 191, 192, 1))), "bottom edge clear")
+				assert_false(_has_art(frame.get_region(Rect2i(0, 0, 1, 192))), "left edge clear")
+				assert_false(_has_art(frame.get_region(Rect2i(191, 0, 1, 192))), "right edge clear")
 	var idle_rows: Dictionary = animations["idle"]["rows"]
 	var slash_rows: Dictionary = animations["slash"]["rows"]
 	for direction: String in ["up", "left", "down", "right"]:
-		var idle := sheet.get_region(Rect2i(0, int(idle_rows[direction]) * 96, 96, 96))
-		var strike := sheet.get_region(Rect2i(3 * 96, int(slash_rows[direction]) * 96, 96, 96))
+		var idle := sheet.get_region(Rect2i(0, int(idle_rows[direction]) * 192, 192, 192))
+		var strike := sheet.get_region(Rect2i(3 * 192, int(slash_rows[direction]) * 192, 192, 192))
 		var extended_pixels := 0
-		for y: int in 96:
-			for x: int in 96:
+		for y: int in 192:
+			for x: int in 192:
 				if idle.get_pixel(x, y).a == 0.0 and strike.get_pixel(x, y).a > 0.0:
 					extended_pixels += 1
-		assert_gt(extended_pixels, 60, "%s strike extends beyond idle" % direction)
+		assert_gt(extended_pixels, 240, "%s strike extends beyond idle" % direction)
 
 
 func test_bog_slime_sheet_has_authored_directional_frames() -> void:
@@ -362,3 +362,26 @@ func test_cinder_bat_hover_and_flight_have_distinct_wing_spans() -> void:
 			if open_rib >= 0 and folded_rib >= 0:
 				var minimum_lift := 6 if anim == "idle" else 19
 				assert_gte(open_rib - folded_rib, minimum_lift, "Wing lift for " + label)
+
+
+func test_guardian_directional_silhouettes_differ() -> void:
+	var layout := CharacterAppearance.load_json(EntityView.layout_path_for("ruin_guardian"))
+	var sheet := CharacterAppearance.load_image(SHEET_DIR + "ruin_guardian/body.png")
+	assert_not_null(sheet)
+	if sheet == null:
+		return
+	var directions: Array[String] = ["up", "left", "down", "right"]
+	for anim: String in ["idle", "walk", "windup", "slash", "hurt", "death"]:
+		var info: Dictionary = layout["animations"][anim]
+		for frame_index: int in range(int(info["frame_count"])):
+			var silhouettes: Array[PackedByteArray] = []
+			for direction: String in directions:
+				var rect := Rect2i(LayeredSprite.region_for(layout, anim, direction, frame_index))
+				silhouettes.append(sheet.get_region(rect).get_data())
+			for first: int in directions.size():
+				for second: int in range(first + 1, directions.size()):
+					var different_pixels := 0
+					for pixel: int in range(3, silhouettes[first].size(), 4):
+						if (silhouettes[first][pixel] > 0) != (silhouettes[second][pixel] > 0):
+							different_pixels += 1
+					assert_gt(different_pixels, 50, "%s %d %s vs %s silhouette" % [anim, frame_index, directions[first], directions[second]])

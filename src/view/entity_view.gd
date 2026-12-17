@@ -367,8 +367,10 @@ func _build_sprite() -> void:
 	if type_id in REGULAR_ENEMY_TYPES:
 		new_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if type_id == "ruin_guardian":
+		new_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var material := ShaderMaterial.new()
 		material.shader = load("res://assets/characters/ruin_guardian/windup.gdshader")
+		material.set_shader_parameter("rune_mask", load("res://assets/characters/ruin_guardian/rune_mask.png"))
 		new_sprite.get_layer_sprite("body").material = material
 	new_sprite.play(CharacterAnimator.ANIM_IDLE, AnimState.DIR_DOWN)
 	new_sprite.scale = Vector2(view_scale, view_scale)

@@ -848,3 +848,27 @@ func test_legacy_animated_fallback_advances_visible_layers_together() -> void:
 		assert_false(frame.is_invisible(), layer)
 		assert_eq(frame.get_data(), source.get_data(), layer)
 		assert_eq(layer_sprite.offset, Vector2(0, -30), layer)
+
+
+func test_guardian_charge_frames_and_reset_for_each_direction() -> void:
+	var directions := {"up": Vector2.UP, "left": Vector2.LEFT, "down": Vector2.DOWN, "right": Vector2.RIGHT}
+	for direction: String in directions:
+		var sprite: LayeredSprite = autofree(LayeredSprite.new("res://data/sprites/layout_ruin_guardian.json"))
+		var image := Image.create_empty(1, 1, false, Image.FORMAT_RGBA8)
+		sprite.set_layer_textures({"body": ImageTexture.create_from_image(image)})
+		var material := ShaderMaterial.new()
+		material.shader = load("res://assets/characters/ruin_guardian/windup.gdshader")
+		sprite.get_layer_sprite("body").material = material
+		var animator := CharacterAnimator.new()
+		animator.reset(P)
+		for tick: int in [0, 5, 10]:
+			animator.update_guardian_windup(sprite, P, directions[direction], tick, 10, 10)
+			assert_eq(sprite.current_dir, direction)
+			assert_eq(sprite.current_frame, mini(int(float(tick) / 10.0 * 3.0), 2))
+			assert_almost_eq(float(material.get_shader_parameter("charge")), 0.35 + 0.65 * float(tick) / 10.0, 0.001)
+		animator.update(sprite, P, false, null, 11)
+		assert_eq(float(material.get_shader_parameter("charge")), 0.0)
+		animator.update_guardian_windup(sprite, P, directions[direction], 12, 22, 10)
+		assert_almost_eq(float(material.get_shader_parameter("charge")), 0.35, 0.001)
+		animator.update(sprite, P, true, null, 13)
+		assert_eq(float(material.get_shader_parameter("charge")), 0.0)

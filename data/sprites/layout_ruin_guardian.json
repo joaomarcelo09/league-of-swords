@@ -1,15 +1,15 @@
 {
-  "frame_width": 96,
-  "frame_height": 96,
+  "frame_width": 192,
+  "frame_height": 192,
   "frame_size": [
-    96,
-    96
+    192,
+    192
   ],
   "sprite_offset": [
     0,
-    -40
+    -80
   ],
-  "sprite_scale": 1.0,
+  "sprite_scale": 0.5,
   "hp_bar_y_offset": -76.0,
   "hurt_seconds": 0.4,
   "octant_dirs": [
