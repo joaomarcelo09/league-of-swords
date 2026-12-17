@@ -335,3 +335,11 @@ func test_real_world_json_transitions_are_valid_and_walkable() -> void:
 			assert_true(door_zone.is_walkable(to_tile), "to tile %s of '%s' must be walkable in '%s'" % [str(to_tile), transition_id, zone_stem])
 
 	assert_eq(gate_count + door_count, transitions.size(), "every transition is a gate or a door")
+	var guardian := map.transition_at("floor1_x7_y2", Vector2i(15, 14))
+	assert_eq(guardian.get("id"), "guardian_hole")
+	assert_eq(guardian.get("return_tile"), Vector2i(10, 14))
+	var room := _load_zone("guardian_room")
+	assert_true(room.is_walkable(guardian.get("return_tile")))
+	var view: ZoneView = autofree(ZoneView.new())
+	view.build(room)
+	assert_eq(view.guardian_room_layer.get_cell_atlas_coords(guardian.get("return_tile")), Vector2i(4, 0))

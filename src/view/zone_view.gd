@@ -68,6 +68,10 @@ var profession_sign_layer: TileMapLayer = null
 var _profession_source_set: TileSet = null
 var ruin_layers: Array[TileMapLayer] = []
 var entrance_layer: TileMapLayer = null
+var guardian_room_layer: TileMapLayer = null
+var _ruin_source_set: TileSet = null
+var _entrance_source_set: TileSet = null
+var _guardian_room_source_set: TileSet = null
 var road_edge_layers: Array[TileMapLayer] = []
 var path_shoulder_layer: TileMapLayer = null
 var fork_labels: Array[Label] = []
@@ -159,6 +163,9 @@ func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector
 		layer.clear()
 	if entrance_layer != null:
 		entrance_layer.clear()
+	if guardian_room_layer != null:
+		guardian_room_layer.free()
+		guardian_room_layer = null
 	if zone == null:
 		_remove_unused_terrain_layers()
 		return
@@ -167,6 +174,10 @@ func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector
 	for npc: Dictionary in zone.npcs:
 		if npc.get("id", "") == "floor1_city_merchant":
 			tavi_house = true
+	var guardian_room := false
+	for spawn: Dictionary in zone.spawns:
+		if spawn.get("id", "") == "floor1_ruin_guardian":
+			guardian_room = true
 	var arena := _arena_bounds(zone)
 	var landmark_cells: Dictionary = {}
 	for y in range(zone.height):
@@ -245,13 +256,15 @@ func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector
 				_set_profession_cue(shop_cue_layer, t, SMITH_CUE_SOURCE_ID, Vector2i(1, 0))
 				continue
 			if decor_id == "guardian_room_wall":
-				set_cell(t, GUARDIAN_ROOM_SOURCE_ID, Vector2i(2, 0))
+				_set_guardian_room_cell(t, Vector2i(2, 0))
 				continue
 			if decor_id == "guardian_room_floor":
 				var variant := (x + y * 3) % 2
 				if x % 6 == 3 and y % 5 == 2:
 					variant = 3
-				set_cell(t, GUARDIAN_ROOM_SOURCE_ID, Vector2i(variant, 0))
+				if guardian_room and t == Vector2i(10, 14):
+					variant = 4
+				_set_guardian_room_cell(t, Vector2i(variant, 0))
 				continue
 			if decor_id.is_empty():
 				continue
@@ -433,24 +446,31 @@ func _arena_tile(t: Vector2i, bounds: Rect2i) -> Vector2i:
 func _build_ruin(entrance: Vector2i) -> void:
 	if ruin_layers.is_empty():
 		for layer_name: String in RUIN_LAYER_NAMES:
-			var layer := TileMapLayer.new()
-			layer.name = "Ruin" + layer_name
+			var layer := _source_layer(self, "Ruin" + layer_name, _ruin_source_set)
 			layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			add_child(layer)
 			ruin_layers.append(layer)
 	for index in range(ruin_layers.size()):
 		var layer := ruin_layers[index]
-		layer.tile_set = tile_set
+		layer.tile_set = _ruin_source_set
+		layer.scale = Vector2.ONE * (float(tile_px) / 64.0)
 		for y in range(3):
 			for x in range(3):
 				layer.set_cell(entrance + Vector2i(x - 1, y - 2), RUIN_SOURCE_ID, Vector2i(x, index * 3 + y))
 	if entrance_layer == null:
-		entrance_layer = TileMapLayer.new()
-		entrance_layer.name = "RuinEntrance"
+		entrance_layer = _source_layer(self, "RuinEntrance", _entrance_source_set)
 		entrance_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		add_child(entrance_layer)
-	entrance_layer.tile_set = tile_set
+	entrance_layer.tile_set = _entrance_source_set
+	entrance_layer.scale = Vector2.ONE * (float(tile_px) / 64.0)
 	entrance_layer.set_cell(entrance, ENTRANCE_SOURCE_ID, Vector2i.ZERO)
+
+
+func _set_guardian_room_cell(tile: Vector2i, coord: Vector2i) -> void:
+	set_cell(tile, GUARDIAN_ROOM_SOURCE_ID, coord)
+	if guardian_room_layer == null:
+		guardian_room_layer = _source_layer(self, "GuardianRoom", _guardian_room_source_set)
+		guardian_room_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		move_child(guardian_room_layer, 0)
+	guardian_room_layer.set_cell(tile, GUARDIAN_ROOM_SOURCE_ID, coord)
 
 
 func _ensure_decor_layer() -> void:
@@ -639,22 +659,27 @@ func _ensure_tileset() -> void:
 		ts.add_source(_atlas_source, ATLAS_SOURCE_ID)
 	var ruin_source := TileSetAtlasSource.new()
 	ruin_source.texture = load(RUIN_TEXTURE_PATH) as Texture2D
-	ruin_source.texture_region_size = Vector2i(32, 32)
+	ruin_source.texture_region_size = Vector2i(64, 64)
 	for y in range(18):
 		for x in range(3):
 			ruin_source.create_tile(Vector2i(x, y))
 	ts.add_source(ruin_source, RUIN_SOURCE_ID)
+	_ruin_source_set = _source_tileset(ruin_source.duplicate() as TileSetAtlasSource, RUIN_SOURCE_ID)
 	var room_source := TileSetAtlasSource.new()
 	room_source.texture = load(GUARDIAN_ROOM_TEXTURE_PATH) as Texture2D
-	room_source.texture_region_size = Vector2i(32, 32)
-	for x in range(4):
+	room_source.texture_region_size = Vector2i(64, 64)
+	for x in range(5):
 		room_source.create_tile(Vector2i(x, 0))
+	_guardian_room_source_set = _source_tileset(room_source.duplicate() as TileSetAtlasSource, GUARDIAN_ROOM_SOURCE_ID)
+	for x in range(5):
+		room_source.get_tile_data(Vector2i(x, 0), 0).modulate = Color.TRANSPARENT
 	ts.add_source(room_source, GUARDIAN_ROOM_SOURCE_ID)
 	var entrance_source := TileSetAtlasSource.new()
 	entrance_source.texture = load(ENTRANCE_TEXTURE_PATH) as Texture2D
-	entrance_source.texture_region_size = Vector2i(32, 32)
+	entrance_source.texture_region_size = Vector2i(64, 64)
 	entrance_source.create_tile(Vector2i.ZERO)
 	ts.add_source(entrance_source, ENTRANCE_SOURCE_ID)
+	_entrance_source_set = _source_tileset(entrance_source.duplicate() as TileSetAtlasSource, ENTRANCE_SOURCE_ID)
 	var arena_source := TileSetAtlasSource.new()
 	arena_source.texture = load(ARENA_TEXTURE_PATH) as Texture2D
 	arena_source.texture_region_size = Vector2i(32, 32)

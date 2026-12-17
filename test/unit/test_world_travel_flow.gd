@@ -310,6 +310,30 @@ func test_door_enters_the_dungeon_zone_and_the_return_link_comes_back() -> void:
 	assert_true(session.world.chunked_world.is_loaded(CENTER_CHUNK), "the center chunk is streamed back in")
 
 
+func test_guardian_return_cue_preserves_real_door_travel() -> void:
+	var dir := "res://data/zones/floor1"
+	var chunked := ChunkedWorld.load_file(dir + "/world.json", dir)
+	var entrance := chunked.map.chunk_to_world("floor1_x7_y2", Vector2i(15, 14))
+	var approach := chunked.map.chunk_to_world("floor1_x7_y2", Vector2i(15, 16))
+	chunked.update(approach)
+	var session := GameSession.new(ChunkedZone.new(chunked), _registry)
+	session.zone_loader = func(stem: String) -> Zone:
+		return Zone.load_files(dir + "/" + stem + ".map", dir + "/" + stem + ".json")
+	session.spawn_player(approach)
+	_place(session, entrance)
+	assert_true(session.check_world_travel(session.player.id).get("ok", false))
+	assert_eq(session.zone_id, "guardian_room")
+	assert_eq(session.player.tile(), Vector2i(10, 13))
+	assert_true(session.zone.is_walkable(Vector2i(10, 14)))
+	var view: ZoneView = autofree(ZoneView.new())
+	view.build(session.zone)
+	assert_eq(view.guardian_room_layer.get_cell_atlas_coords(Vector2i(10, 14)), Vector2i(4, 0))
+	_place(session, Vector2i(10, 14))
+	assert_true(session.check_world_travel(session.player.id).get("ok", false))
+	assert_true(session.in_chunked_world())
+	assert_eq(session.player.tile(), approach)
+
+
 func test_door_without_a_zone_loader_keeps_the_player_in_the_world() -> void:
 	var map := _make_map()
 	var session := _make_session(map)
