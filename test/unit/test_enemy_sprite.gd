@@ -316,8 +316,8 @@ func test_comparison_includes_guardian_and_both_boss_phases_at_both_scales() -> 
 		scene.set_gameplay_scale(enabled)
 		var bounds: Array[Rect2] = []
 		for sprite: LayeredSprite in scene._comparison_sprites:
-			var frame_size := Vector2(CharacterAppearance.frame_size(sprite.layout)) * sprite.scale
-			var offset := LayeredSprite.offset_from_layout(sprite.layout) * sprite.scale
+			var frame_size := Vector2(CharacterAppearance.frame_size(sprite.layout)) * sprite.scale * LayeredSprite.scale_from_layout(sprite.layout)
+			var offset := LayeredSprite.offset_from_layout(sprite.layout) * sprite.scale * LayeredSprite.scale_from_layout(sprite.layout)
 			var world_rect := Rect2(sprite.position + offset - frame_size / 2.0, frame_size)
 			assert_true(Rect2(Vector2.ZERO, Vector2(scene.FLOOR_SIZE * scene.TILE_PX)).encloses(world_rect))
 			var screen_rect := Rect2(Vector2(640, 360) + (world_rect.position - scene.CAMERA_TILE * scene.TILE_PX) * scene.CAMERA_ZOOM, world_rect.size * scene.CAMERA_ZOOM)
@@ -408,3 +408,92 @@ func test_cinder_bat_preserves_ground_anchor_and_hp_bar_clearance() -> void:
 					var shadow := pose.get_region(Rect2i(0, 112, 128, 16)).get_data()
 					assert_true(_shadow_pixels_match(shadow, expected_shadow), "Shadow band for " + label)
 					assert_gt(top, view.hp_bar_y_offset + view.hp_bar_height + 1.0, label)
+
+
+func test_guardian_directional_art_anchor_and_rune_mask() -> void:
+	var session := GameSession.new(_zone, _registry)
+	var enemy := session.world.spawn_enemy("ruin_guardian", Vector2i(4, 10))
+	var view := _new_view(session, enemy)
+	assert_true(view.has_sprite())
+	if not view.has_sprite():
+		return
+	var body := view.sprite.get_layer_sprite("body")
+	var material := body.material as ShaderMaterial
+	var mask_texture := material.get_shader_parameter("rune_mask") as Texture2D
+	assert_not_null(mask_texture)
+	if mask_texture == null:
+		return
+	assert_eq(view.sprite.scale, Vector2(1.25, 1.25))
+	assert_eq(body.scale, Vector2(0.5, 0.5))
+	assert_eq(body.offset, Vector2(0, -80))
+	assert_eq(view.sprite.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+	var sheet := body.texture.get_image()
+	var mask := mask_texture.get_image()
+	assert_eq(sheet.get_size(), Vector2i(1728, 3840))
+	assert_eq(mask.get_size(), sheet.get_size())
+	var animations: Dictionary = view.sprite.layout["animations"]
+	for anim: String in animations:
+		for direction: String in ["up", "left", "down", "right"]:
+			view.sprite.play(anim, direction)
+			for index: int in int(animations[anim]["frame_count"]):
+				view.sprite.set_frame(index)
+				var rect := Rect2i(body.region_rect)
+				var pose := sheet.get_region(rect)
+				var rune := mask.get_region(rect)
+				var bounds := pose.get_used_rect()
+				var label := "%s %s %d" % [anim, direction, index]
+				assert_gt(bounds.position.x, 0, label)
+				assert_gt(bounds.position.y, 0, label)
+				assert_lt(bounds.end.x, 192, label)
+				assert_lt(bounds.end.y, 192, label)
+				assert_almost_eq(pose.get_pixel(96, 182).a, 92.0 / 255.0, 0.01, label)
+				var top := (float(bounds.position.y) - 96.0 + body.offset.y) * body.scale.y * view.sprite.scale.y
+				assert_gt(top, view.hp_bar_y_offset + view.hp_bar_height + 1.0, label)
+				var pixels := pose.get_data()
+				var mask_pixels := rune.get_data()
+				var rune_count := 0
+				var mismatches := 0
+				for p in range(0, pixels.size(), 4):
+					var is_rune := pixels[p] == 36 and pixels[p + 1] == 179 and pixels[p + 2] == 184 and pixels[p + 3] == 255
+					var selected := mask_pixels[p + 3] == 255
+					if is_rune != selected:
+						mismatches += 1
+					if selected:
+						rune_count += 1
+				assert_eq(mismatches, 0, label)
+				assert_gt(rune_count, 50, label)
+
+
+func _guardian_alpha(image: Image, rect: Rect2i) -> PackedByteArray:
+	var pixels := image.get_region(rect).get_data()
+	var alpha := PackedByteArray()
+	for i in range(3, pixels.size(), 4):
+		alpha.append(pixels[i])
+	return alpha
+
+
+func test_guardian_profiles_stride_and_grounded_collapse() -> void:
+	var layout := CharacterAppearance.load_json(EntityView.layout_path_for("ruin_guardian"))
+	var sheet := CharacterAppearance.load_image("res://assets/characters/ruin_guardian/body.png")
+	assert_not_null(sheet)
+	if sheet == null:
+		return
+	var front := sheet.get_region(Rect2i(LayeredSprite.region_for(layout, "idle", "down", 0)))
+	var back := sheet.get_region(Rect2i(LayeredSprite.region_for(layout, "idle", "up", 0)))
+	var left := sheet.get_region(Rect2i(LayeredSprite.region_for(layout, "idle", "left", 0)))
+	var right := sheet.get_region(Rect2i(LayeredSprite.region_for(layout, "idle", "right", 0)))
+	var silhouette := Rect2i(30, 45, 132, 120)
+	assert_ne(_guardian_alpha(front, silhouette), _guardian_alpha(left, silhouette))
+	assert_ne(_guardian_alpha(front, silhouette), _guardian_alpha(right, silhouette))
+	assert_ne(_guardian_alpha(left, silhouette), _guardian_alpha(right, silhouette))
+	assert_ne(front.get_pixel(96, 106), back.get_pixel(96, 106))
+	for direction: String in ["up", "left", "down", "right"]:
+		var walk_a := sheet.get_region(Rect2i(LayeredSprite.region_for(layout, "walk", direction, 2)))
+		var walk_b := sheet.get_region(Rect2i(LayeredSprite.region_for(layout, "walk", direction, 6)))
+		assert_ne(_guardian_alpha(walk_a, Rect2i(30, 135, 132, 42)), _guardian_alpha(walk_b, Rect2i(30, 135, 132, 42)), direction)
+		var raised := sheet.get_region(Rect2i(LayeredSprite.region_for(layout, "windup", direction, 2)))
+		var strike := sheet.get_region(Rect2i(LayeredSprite.region_for(layout, "slash", direction, 3)))
+		assert_ne(_guardian_alpha(raised, silhouette), _guardian_alpha(strike, silhouette), direction)
+		var fallen := sheet.get_region(Rect2i(LayeredSprite.region_for(layout, "death", direction, 5)))
+		assert_gt(fallen.get_used_rect().position.y, 100, direction)
+		assert_almost_eq(fallen.get_pixel(96, 182).a, 92.0 / 255.0, 0.01, direction)

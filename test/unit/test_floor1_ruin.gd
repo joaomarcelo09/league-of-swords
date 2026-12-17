@@ -684,3 +684,43 @@ func test_clearing_visit_and_guardian_return() -> void:
 		if session.player.tile() == Vector2i(229, 79):
 			break
 	assert_eq(session.player.tile(), Vector2i(229, 79))
+
+
+func test_guardian_room_cone_boundary_clears_charge_art() -> void:
+	var guardian := _guardian()
+	assert_not_null(guardian)
+	if guardian == null:
+		return
+	var zone_view := ZoneView.new()
+	autofree(zone_view)
+	zone_view.setup(registry)
+	zone_view.build(sim.zone)
+	var view := EntityView.new()
+	autofree(view)
+	view.tick_length = sim.tick_length
+	view.setup(guardian, zone_view, registry)
+	assert_true(view.has_sprite())
+	if not view.has_sprite():
+		return
+	var attack: Dictionary = registry.get_entry("enemies", "ruin_guardian")["attack"]
+	var telegraph := TelegraphView.new()
+	autofree(telegraph)
+	telegraph.range_val = float(attack["range"])
+	telegraph.angle_deg = float(attack["angle_deg"])
+	telegraph.tile_px = int(registry.get_balance("view.tile_px"))
+	var body := view.sprite.get_layer_sprite("body")
+	var sheet := body.texture.get_image()
+	var directions := {"up": Vector2.UP, "left": Vector2.LEFT, "down": Vector2.DOWN, "right": Vector2.RIGHT}
+	for direction: String in directions:
+		telegraph.dir = directions[direction]
+		view.sprite.play("windup", direction)
+		for frame: int in 3:
+			view.sprite.set_frame(frame)
+			var pose := sheet.get_region(Rect2i(body.region_rect))
+			for margin: float in [-3.0, 0.0, 3.0]:
+				var points := telegraph.cone_points(telegraph.range_val * float(telegraph.tile_px) + margin)
+				for i: int in range(1, points.size()):
+					var pixel := points[i] / (view.sprite.scale * body.scale) + Vector2(96, 96) - body.offset
+					var at := Vector2i(roundi(pixel.x), roundi(pixel.y))
+					if at.x >= 0 and at.x < 192 and at.y >= 0 and at.y < 192:
+						assert_eq(pose.get_pixelv(at).a, 0.0, "%s frame %d cone point %d" % [direction, frame, i])
