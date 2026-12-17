@@ -156,3 +156,15 @@ func test_resume_from_dungeon_returns_north_of_the_gate() -> void:
 	assert_eq(world_tile.x, gate_world.x)
 	assert_lt(world_tile.y, gate_world.y, "resume lands north of the gate")
 	assert_true(_chunked.is_walkable(world_tile))
+
+
+func test_gate_chunk_has_no_arena_overlay() -> void:
+	var zone := _chunked.zone_for(GATE_CHUNK)
+	var view: ZoneView = autofree(ZoneView.new())
+	view.build(zone, Callable(), _chunked.chunk_offset(GATE_CHUNK))
+	assert_eq(view._arena_bounds(zone), Rect2i())
+	assert_null(view.arena_layer)
+	for transition: Dictionary in _gate_transitions():
+		var tile: Vector2i = transition["from_tile"]
+		assert_true(zone.is_walkable(tile))
+		assert_ne(view.get_cell_source_id(tile), ZoneView.ARENA_SOURCE_ID)

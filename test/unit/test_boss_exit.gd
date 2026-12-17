@@ -202,3 +202,11 @@ func test_floor1_exit_requires_warden() -> void:
 			warden = e
 	assert_not_null(warden)
 	assert_true(warden.is_boss)
+
+
+func test_boss_without_arena_bounds_does_not_create_arena() -> void:
+	var view: ZoneView = autofree(ZoneView.new())
+	view.build(_zone)
+	assert_eq(view._arena_bounds(_zone), Rect2i())
+	assert_null(view.arena_layer)
+	assert_eq(view.get_cell_source_id(LOCKED_EXIT), -1)
