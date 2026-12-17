@@ -721,3 +721,77 @@ func test_stonework_variants_and_aliases_keep_world_alignment() -> void:
 		var road := full_view.get_node("Terrain_road") as TileMapLayer
 		assert_eq(court.get_cell_atlas_coords(Vector2i(0, 2)), Vector2i(5, 1))
 		assert_eq(road.get_cell_atlas_coords(Vector2i(1, 2)), Vector2i.ZERO)
+
+
+func test_wayfinding_and_profession_layers_rebuild_in_both_atlas_modes() -> void:
+	var markers := Zone.load_from_strings("nfs", {"legend": {
+		"n": {"type": "grass", "walkable": true, "decor": "ruin_way_north"},
+		"f": {"type": "grass", "walkable": true, "decor": "eastern_fork"},
+		"s": {"type": "grass", "walkable": true, "decor": "ruin_way_south"},
+	}, "entry": [0, 0]})
+	var shop := Zone.load_from_strings("s", {"legend": {
+		"s": {"type": "grass", "walkable": true, "decor": "workshop_exit"},
+	}, "entry": [0, 0]})
+	var empty := Zone.load_from_strings(".", {"legend": {
+		".": {"type": "grass", "walkable": true},
+	}, "entry": [0, 0]})
+	var main: MainView = autofree(load("res://scenes/main.tscn").instantiate())
+	main._ensure_chunks_root()
+	assert_lt(main.get_node("Chunks").get_index(), main.get_node("Entities").get_index())
+	assert_eq((main.get_node("Chunks") as CanvasItem).z_index, 0)
+	assert_eq((main.get_node("Entities") as CanvasItem).z_index, 0)
+	for fallback: bool in [false, true]:
+		var view: ZoneView = autofree(ZoneView.new())
+		if fallback:
+			view.tileset = TilesetData.make_default()
+		view.build(markers)
+		var source := view.tile_set.get_source(ZoneView.RUIN_WAYFINDING_SOURCE_ID) as TileSetAtlasSource
+		var visual := view.decor_layer.get_node("Foliage") as TileMapLayer
+		var visual_source := visual.tile_set.get_source(ZoneView.RUIN_WAYFINDING_SOURCE_ID) as TileSetAtlasSource
+		assert_eq(source.texture_region_size, Vector2i(64, 64))
+		assert_eq(source.texture.get_size(), Vector2(192, 64))
+		assert_eq(visual.scale, Vector2(0.5, 0.5))
+		assert_eq(visual.get_used_cells().size(), 3)
+		for x in range(3):
+			var tile := Vector2i(x, 0)
+			var coord := Vector2i([0, 2, 1][x], 0)
+			assert_eq(view.decor_layer.get_cell_source_id(tile), ZoneView.RUIN_WAYFINDING_SOURCE_ID)
+			assert_eq(view.decor_layer.get_cell_atlas_coords(tile), coord)
+			assert_eq(visual.get_cell_atlas_coords(tile), coord)
+			assert_eq(source.get_tile_data(coord, 0).modulate.a, 0.0)
+			assert_eq(visual_source.get_tile_data(coord, 0).modulate.a, 1.0)
+		var label := view.fork_labels[0]
+		assert_eq(label.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+		var sign_origin := Vector2(view.tile_px, 0)
+		var label_rect := Rect2(label.position, label.get_combined_minimum_size())
+		assert_eq(label.position.y, sign_origin.y + 36.0)
+		assert_lte(label.position.x, sign_origin.x - 34.0)
+		assert_gte(label_rect.end.x, sign_origin.x)
+		assert_lte(label_rect.end.x, sign_origin.x + 6.0)
+		assert_eq(label.z_index, 0)
+		assert_eq(view.z_index, 0)
+		assert_eq(view.decor_layer.z_index, 0)
+		for row in [-2, 0]:
+			for x in range(-4, 5):
+				var feet := Vector2((1.0 + float(x) * 0.5) * view.tile_px, (float(row) + 0.5) * view.tile_px)
+				var hero_rect := Rect2(feet + Vector2(-40, -75), Vector2(80, 80))
+				assert_false(label_rect.intersects(hero_rect), "row %d, step %d" % [row, x])
+		for step in range(13):
+			var feet := sign_origin + Vector2(48, 16 + step * 16)
+			var hero_rect := Rect2(feet + Vector2(-40, -75), Vector2(80, 80))
+			assert_false(label_rect.intersects(hero_rect), "southbound step %d" % step)
+		view.build(shop)
+		assert_false(is_instance_valid(label))
+		assert_true(view.fork_labels.is_empty())
+		assert_true(visual.get_used_cells().is_empty())
+		assert_eq(view.profession_sign_layer.get_cell_source_id(Vector2i.ZERO), ZoneView.SMITH_CUE_SOURCE_ID)
+		view.build(empty)
+		assert_true(visual.get_used_cells().is_empty())
+		assert_null(view.profession_sign_layer.get_parent())
+		assert_null(view.decor_layer.get_node_or_null("EasternForkLabel"))
+		view.build(markers)
+		assert_eq(view.fork_labels.size(), 1)
+		assert_eq(visual.get_used_cells().size(), 3)
+		view.build(null)
+		assert_true(view.fork_labels.is_empty())
+		assert_true(visual.get_used_cells().is_empty())

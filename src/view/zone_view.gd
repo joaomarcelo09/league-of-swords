@@ -201,6 +201,10 @@ func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector
 			if decor_id in ["ruin_way_north", "ruin_way_south", "eastern_fork"]:
 				var direction := ["ruin_way_north", "ruin_way_south", "eastern_fork"].find(decor_id)
 				decor_layer.set_cell(t, RUIN_WAYFINDING_SOURCE_ID, Vector2i(direction, 0))
+				if _foliage != null:
+					_foliage.set_cell(t, RUIN_WAYFINDING_SOURCE_ID, Vector2i(direction, 0))
+				else:
+					_set_profession_cue(decor_layer, t, RUIN_WAYFINDING_SOURCE_ID, Vector2i(direction, 0))
 				if decor_id == "eastern_fork":
 					_build_fork_label(t)
 				continue
@@ -353,13 +357,18 @@ func _build_fork_label(tile: Vector2i) -> void:
 	var label := Label.new()
 	label.name = "EasternForkLabel"
 	label.text = "< CITY\nRUIN >\nBOSS v"
-	label.position = Vector2(tile * tile_px) + Vector2(-10, -48)
 	label.add_theme_font_size_override("font_size", 12)
 	label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.73))
 	label.add_theme_color_override("font_outline_color", Color(0.15, 0.09, 0.05))
 	label.add_theme_constant_override("outline_size", 2)
+	label.add_theme_constant_override("line_spacing", -2)
+	var backing := StyleBoxFlat.new()
+	backing.bg_color = Color(0.12, 0.16, 0.14, 0.9)
+	label.add_theme_stylebox_override("normal", backing)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	decor_layer.add_child(label)
+	var left := minf(-34.0, 6.0 - label.get_combined_minimum_size().x)
+	label.position = Vector2(tile * tile_px) + Vector2(left, 36)
 	fork_labels.append(label)
 
 
@@ -498,7 +507,7 @@ func _reset_profession_layers() -> void:
 		profession_sign_layer = null
 	var source_set := TileSet.new()
 	source_set.tile_size = Vector2i(64, 64)
-	for source_id: int in [SMITH_CUE_SOURCE_ID, APOTHECARY_CUE_SOURCE_ID, WATCHKEEPER_CUE_SOURCE_ID, CARTOGRAPHER_CUE_SOURCE_ID, SAFETY_NOTICE_SOURCE_ID, ROUTE_NOTES_SOURCE_ID, TAVI_CUE_SOURCE_ID]:
+	for source_id: int in [SMITH_CUE_SOURCE_ID, APOTHECARY_CUE_SOURCE_ID, WATCHKEEPER_CUE_SOURCE_ID, CARTOGRAPHER_CUE_SOURCE_ID, SAFETY_NOTICE_SOURCE_ID, ROUTE_NOTES_SOURCE_ID, TAVI_CUE_SOURCE_ID, RUIN_WAYFINDING_SOURCE_ID]:
 		var marker := tile_set.get_source(source_id) as TileSetAtlasSource
 		var visual := TileSetAtlasSource.new()
 		visual.texture = marker.texture
@@ -701,7 +710,7 @@ func _ensure_tileset() -> void:
 	ts.add_source(tavi_cue_source, TAVI_CUE_SOURCE_ID)
 	var wayfinding_source := TileSetAtlasSource.new()
 	wayfinding_source.texture = load(RUIN_WAYFINDING_TEXTURE_PATH) as Texture2D
-	wayfinding_source.texture_region_size = Vector2i(32, 32)
+	wayfinding_source.texture_region_size = Vector2i(64, 64)
 	for x in range(3):
 		wayfinding_source.create_tile(Vector2i(x, 0))
 	ts.add_source(wayfinding_source, RUIN_WAYFINDING_SOURCE_ID)
@@ -728,6 +737,7 @@ func _ensure_tileset() -> void:
 		if source != null and source.get_tiles_count() == foliage_coords.size():
 			_foliage = _source_layer(decor_layer, "Foliage", _source_tileset(source, FOLIAGE_SOURCE_ID))
 			_foliage.show_behind_parent = true
+			_foliage.tile_set.add_source(_profession_source_set.get_source(RUIN_WAYFINDING_SOURCE_ID).duplicate(), RUIN_WAYFINDING_SOURCE_ID)
 
 
 func _reset_prop_layer() -> void:

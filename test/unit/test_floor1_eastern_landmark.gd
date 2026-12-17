@@ -19,6 +19,9 @@ func test_landmark_preserves_tiles_and_spawns() -> void:
 	view.build(zone)
 	var path_layer := view.get_node("Terrain_path") as TileMapLayer
 	var beacon_source := view.tile_set.get_source(15) as TileSetAtlasSource
+	assert_eq(beacon_source.texture.resource_path, ZoneView.EASTERN_BEACON_TEXTURE_PATH)
+	assert_eq(beacon_source.get_tiles_count(), 1)
+	assert_eq(beacon_source.get_tile_data(Vector2i.ZERO, 0).modulate.a, 1.0)
 	assert_eq(beacon_source.texture.get_size(), Vector2(64, 96))
 	assert_eq(beacon_source.texture_region_size, Vector2i(64, 96))
 	assert_eq(beacon_source.get_tile_data(Vector2i.ZERO, 0).texture_origin, Vector2i(0, 32))

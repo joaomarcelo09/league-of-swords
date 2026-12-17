@@ -111,3 +111,15 @@ func test_bounded_movement_around_circuit_and_back() -> void:
 			if session.player.tile() == target:
 				break
 		assert_eq(session.player.tile(), target, str(target))
+
+
+func test_south_marker_uses_directional_wayfinding_source() -> void:
+	var zone := Zone.load_files(DIR.path_join("chunk_x7_y2.map"), DIR.path_join("chunk_x7_y2.json"))
+	var view: ZoneView = autofree(ZoneView.new())
+	view.build(zone)
+	var tile := Vector2i(7, 2)
+	assert_eq(zone.decor_at(tile), "ruin_way_south")
+	assert_eq(view.decor_layer.get_cell_source_id(tile), ZoneView.RUIN_WAYFINDING_SOURCE_ID)
+	assert_eq(view.decor_layer.get_cell_atlas_coords(tile), Vector2i(1, 0))
+	assert_eq((view.decor_layer.get_node("Foliage") as TileMapLayer).get_cell_atlas_coords(tile), Vector2i(1, 0))
+	assert_true(zone.is_walkable(tile))
