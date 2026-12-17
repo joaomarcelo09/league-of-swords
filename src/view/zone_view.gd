@@ -33,6 +33,8 @@ const SAFETY_NOTICE_SOURCE_ID: int = 13
 const SAFETY_NOTICE_TEXTURE_PATH: String = "res://assets/tiles/safety_notice.svg"
 const ROUTE_NOTES_SOURCE_ID: int = 12
 const ROUTE_NOTES_TEXTURE_PATH: String = "res://assets/tiles/route_notes.svg"
+const TAVI_CUE_SOURCE_ID: int = 16
+const TAVI_CUE_TEXTURE_PATH: String = "res://assets/tiles/tavi_cues.svg"
 const RUIN_WAYFINDING_SOURCE_ID: int = 14
 const RUIN_WAYFINDING_TEXTURE_PATH: String = "res://assets/tiles/ruin_wayfinding.svg"
 const EASTERN_BEACON_SOURCE_ID: int = 15
@@ -61,6 +63,9 @@ var current_zone: Zone = null
 ## so props stay below entities. Purely visual: walkability is the zone legend's.
 var decor_layer: TileMapLayer = null
 var shop_cue_layer: TileMapLayer = null
+var profession_decor_layer: TileMapLayer = null
+var profession_sign_layer: TileMapLayer = null
+var _profession_source_set: TileSet = null
 var ruin_layers: Array[TileMapLayer] = []
 var entrance_layer: TileMapLayer = null
 var road_edge_layers: Array[TileMapLayer] = []
@@ -133,6 +138,7 @@ func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector
 	if _generic_shop_cues != null:
 		_generic_shop_cues.clear()
 	shop_cue_layer.clear()
+	_clear_profession_layers()
 	if _base_ground != self:
 		_base_ground.clear()
 		_base_decor.clear()
@@ -157,6 +163,10 @@ func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector
 		_remove_unused_terrain_layers()
 		return
 
+	var tavi_house := false
+	for npc: Dictionary in zone.npcs:
+		if npc.get("id", "") == "floor1_city_merchant":
+			tavi_house = true
 	var arena := _arena_bounds(zone)
 	var landmark_cells: Dictionary = {}
 	for y in range(zone.height):
@@ -177,14 +187,17 @@ func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector
 					_generic_shop_cues.set_cell(t, SHOP_CUE_SOURCE_ID, Vector2i(1, 0))
 				elif decor_id == "shop_parapet_l":
 					_generic_shop_cues.set_cell(t, SHOP_CUE_SOURCE_ID, Vector2i.ZERO)
+			if decor_id == "house_b_wall" and zone.decor_at(t + Vector2i.RIGHT) == "house_b_door" and zone.decor_at(t + Vector2i(1, -1)) == "shop_parapet_m":
+				_ensure_profession_layers()
+				profession_sign_layer.set_cell(t, TAVI_CUE_SOURCE_ID, Vector2i.ZERO)
 			if decor_id == "shop_wall_smith":
-				shop_cue_layer.set_cell(t, SMITH_CUE_SOURCE_ID, Vector2i.ZERO)
+				_set_profession_cue(shop_cue_layer, t, SMITH_CUE_SOURCE_ID, Vector2i.ZERO)
 			if decor_id == "shop_wall_apothecary":
-				shop_cue_layer.set_cell(t, APOTHECARY_CUE_SOURCE_ID, Vector2i.ZERO)
+				_set_profession_cue(shop_cue_layer, t, APOTHECARY_CUE_SOURCE_ID, Vector2i.ZERO)
 			if decor_id == "house_b_wall_watchkeeper":
-				shop_cue_layer.set_cell(t, WATCHKEEPER_CUE_SOURCE_ID, Vector2i.ZERO)
+				_set_profession_cue(shop_cue_layer, t, WATCHKEEPER_CUE_SOURCE_ID, Vector2i.ZERO)
 			if decor_id == "house_a_wall_cartographer":
-				shop_cue_layer.set_cell(t, CARTOGRAPHER_CUE_SOURCE_ID, Vector2i.ZERO)
+				_set_profession_cue(shop_cue_layer, t, CARTOGRAPHER_CUE_SOURCE_ID, Vector2i.ZERO)
 			if decor_id in ["ruin_way_north", "ruin_way_south", "eastern_fork"]:
 				var direction := ["ruin_way_north", "ruin_way_south", "eastern_fork"].find(decor_id)
 				decor_layer.set_cell(t, RUIN_WAYFINDING_SOURCE_ID, Vector2i(direction, 0))
@@ -194,30 +207,38 @@ func build(zone: Zone, neighbor_type: Callable = Callable(), tile_offset: Vector
 			if decor_id == "eastern_beacon":
 				decor_layer.set_cell(t, EASTERN_BEACON_SOURCE_ID, Vector2i.ZERO)
 				continue
+			if tavi_house and t == Vector2i(5, 6):
+				_ensure_profession_layers()
+				profession_decor_layer.set_cell(t, TAVI_CUE_SOURCE_ID, Vector2i(1, 0))
+			if tavi_house and decor_id in ["crate", "barrel"]:
+				_ensure_profession_layers()
+				var cue := 2 if decor_id == "crate" else 3
+				profession_decor_layer.set_cell(t, TAVI_CUE_SOURCE_ID, Vector2i(cue, 0))
+				continue
 			if decor_id == "watchkeeper_notice":
-				decor_layer.set_cell(t, SAFETY_NOTICE_SOURCE_ID, Vector2i.ZERO)
+				_set_profession_cue(decor_layer, t, SAFETY_NOTICE_SOURCE_ID, Vector2i.ZERO)
 				continue
 			if decor_id == "cartographer_route_notes":
-				decor_layer.set_cell(t, ROUTE_NOTES_SOURCE_ID, Vector2i.ZERO)
+				_set_profession_cue(decor_layer, t, ROUTE_NOTES_SOURCE_ID, Vector2i.ZERO)
 				continue
 			if decor_id in ["cartographer_map", "cartographer_scrolls", "cartographer_exit"]:
 				var cue := ["cartographer_map", "cartographer_scrolls", "cartographer_exit"].find(decor_id) + 1
-				decor_layer.set_cell(t, CARTOGRAPHER_CUE_SOURCE_ID, Vector2i(cue, 0))
+				_set_profession_cue(decor_layer, t, CARTOGRAPHER_CUE_SOURCE_ID, Vector2i(cue, 0))
 				continue
 			if decor_id in ["watchkeeper_map", "watchkeeper_exit"]:
 				var cue := 1 if decor_id == "watchkeeper_map" else 2
-				decor_layer.set_cell(t, WATCHKEEPER_CUE_SOURCE_ID, Vector2i(cue, 0))
+				_set_profession_cue(decor_layer, t, WATCHKEEPER_CUE_SOURCE_ID, Vector2i(cue, 0))
 				continue
 			if decor_id in ["apothecary_shelf", "apothecary_herbs", "apothecary_exit"]:
 				var cue := ["apothecary_exit", "apothecary_shelf", "apothecary_herbs"].find(decor_id) + 1
-				decor_layer.set_cell(t, APOTHECARY_CUE_SOURCE_ID, Vector2i(cue, 0))
+				_set_profession_cue(decor_layer, t, APOTHECARY_CUE_SOURCE_ID, Vector2i(cue, 0))
 				continue
 			if decor_id in ["workshop_forge", "workshop_anvil"]:
 				var cue := Vector2i(2, 0) if decor_id == "workshop_forge" else Vector2i(3, 0)
-				decor_layer.set_cell(t, SMITH_CUE_SOURCE_ID, cue)
+				_set_profession_cue(decor_layer, t, SMITH_CUE_SOURCE_ID, cue)
 				continue
 			if decor_id == "workshop_exit":
-				shop_cue_layer.set_cell(t, SMITH_CUE_SOURCE_ID, Vector2i(1, 0))
+				_set_profession_cue(shop_cue_layer, t, SMITH_CUE_SOURCE_ID, Vector2i(1, 0))
 				continue
 			if decor_id == "guardian_room_wall":
 				set_cell(t, GUARDIAN_ROOM_SOURCE_ID, Vector2i(2, 0))
@@ -436,6 +457,60 @@ func _ensure_decor_layer() -> void:
 	shop_cue_layer.tile_set = tile_set
 
 
+func _set_profession_cue(layer: TileMapLayer, tile: Vector2i, source_id: int, coord: Vector2i) -> void:
+	layer.set_cell(tile, source_id, coord)
+	_ensure_profession_layers()
+	var visual := profession_sign_layer if layer == shop_cue_layer else profession_decor_layer
+	visual.set_cell(tile, source_id, coord)
+
+
+func _clear_profession_layers() -> void:
+	for layer: TileMapLayer in [profession_decor_layer, profession_sign_layer]:
+		if layer != null:
+			layer.clear()
+			if layer.get_parent() != null:
+				layer.get_parent().remove_child(layer)
+
+
+func _ensure_profession_layers() -> void:
+	if profession_decor_layer == null:
+		profession_decor_layer = _source_layer(decor_layer, "ProfessionDecor", _profession_source_set)
+		profession_sign_layer = _source_layer(shop_cue_layer, "ProfessionSigns", _profession_source_set)
+		decor_layer.move_child(profession_decor_layer, 1)
+	elif profession_decor_layer.get_parent() == null:
+		decor_layer.add_child(profession_decor_layer)
+		shop_cue_layer.add_child(profession_sign_layer)
+		decor_layer.move_child(profession_decor_layer, 1)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for layer: TileMapLayer in [profession_decor_layer, profession_sign_layer]:
+			if layer != null and layer.get_parent() == null:
+				layer.free()
+
+
+func _reset_profession_layers() -> void:
+	if profession_decor_layer != null:
+		profession_decor_layer.free()
+		profession_sign_layer.free()
+		profession_decor_layer = null
+		profession_sign_layer = null
+	var source_set := TileSet.new()
+	source_set.tile_size = Vector2i(64, 64)
+	for source_id: int in [SMITH_CUE_SOURCE_ID, APOTHECARY_CUE_SOURCE_ID, WATCHKEEPER_CUE_SOURCE_ID, CARTOGRAPHER_CUE_SOURCE_ID, SAFETY_NOTICE_SOURCE_ID, ROUTE_NOTES_SOURCE_ID, TAVI_CUE_SOURCE_ID]:
+		var marker := tile_set.get_source(source_id) as TileSetAtlasSource
+		var visual := TileSetAtlasSource.new()
+		visual.texture = marker.texture
+		visual.texture_region_size = Vector2i(64, 64)
+		for index in range(marker.get_tiles_count()):
+			var coord := marker.get_tile_id(index)
+			visual.create_tile(coord)
+			marker.get_tile_data(coord, 0).modulate = Color.TRANSPARENT
+		source_set.add_source(visual, source_id)
+	_profession_source_set = source_set
+
+
 func _load_atlas(path: String, source_px: int, coords: Array[Vector2i]) -> TileSetAtlasSource:
 	var tex: Texture2D
 	if ResourceLoader.exists(path, "Texture2D"):
@@ -584,7 +659,7 @@ func _ensure_tileset() -> void:
 		_road_edge_set = _source_tileset(road_edge_source, ROAD_EDGE_SOURCE_ID)
 	var smith_cue_source := TileSetAtlasSource.new()
 	smith_cue_source.texture = load(SMITH_CUE_TEXTURE_PATH) as Texture2D
-	smith_cue_source.texture_region_size = Vector2i(32, 32)
+	smith_cue_source.texture_region_size = Vector2i(64, 64)
 	smith_cue_source.create_tile(Vector2i.ZERO)
 	smith_cue_source.create_tile(Vector2i(1, 0))
 	smith_cue_source.create_tile(Vector2i(2, 0))
@@ -592,32 +667,38 @@ func _ensure_tileset() -> void:
 	ts.add_source(smith_cue_source, SMITH_CUE_SOURCE_ID)
 	var apothecary_cue_source := TileSetAtlasSource.new()
 	apothecary_cue_source.texture = load(APOTHECARY_CUE_TEXTURE_PATH) as Texture2D
-	apothecary_cue_source.texture_region_size = Vector2i(32, 32)
+	apothecary_cue_source.texture_region_size = Vector2i(64, 64)
 	for x in range(4):
 		apothecary_cue_source.create_tile(Vector2i(x, 0))
 	ts.add_source(apothecary_cue_source, APOTHECARY_CUE_SOURCE_ID)
 	var watchkeeper_cue_source := TileSetAtlasSource.new()
 	watchkeeper_cue_source.texture = load(WATCHKEEPER_CUE_TEXTURE_PATH) as Texture2D
-	watchkeeper_cue_source.texture_region_size = Vector2i(32, 32)
+	watchkeeper_cue_source.texture_region_size = Vector2i(64, 64)
 	for x in range(3):
 		watchkeeper_cue_source.create_tile(Vector2i(x, 0))
 	ts.add_source(watchkeeper_cue_source, WATCHKEEPER_CUE_SOURCE_ID)
 	var cartographer_cue_source := TileSetAtlasSource.new()
 	cartographer_cue_source.texture = load(CARTOGRAPHER_CUE_TEXTURE_PATH) as Texture2D
-	cartographer_cue_source.texture_region_size = Vector2i(32, 32)
+	cartographer_cue_source.texture_region_size = Vector2i(64, 64)
 	for x in range(4):
 		cartographer_cue_source.create_tile(Vector2i(x, 0))
 	ts.add_source(cartographer_cue_source, CARTOGRAPHER_CUE_SOURCE_ID)
 	var route_notes_source := TileSetAtlasSource.new()
 	route_notes_source.texture = load(ROUTE_NOTES_TEXTURE_PATH) as Texture2D
-	route_notes_source.texture_region_size = Vector2i(32, 32)
+	route_notes_source.texture_region_size = Vector2i(64, 64)
 	route_notes_source.create_tile(Vector2i.ZERO)
 	ts.add_source(route_notes_source, ROUTE_NOTES_SOURCE_ID)
 	var safety_notice_source := TileSetAtlasSource.new()
 	safety_notice_source.texture = load(SAFETY_NOTICE_TEXTURE_PATH) as Texture2D
-	safety_notice_source.texture_region_size = Vector2i(32, 32)
+	safety_notice_source.texture_region_size = Vector2i(64, 64)
 	safety_notice_source.create_tile(Vector2i.ZERO)
 	ts.add_source(safety_notice_source, SAFETY_NOTICE_SOURCE_ID)
+	var tavi_cue_source := TileSetAtlasSource.new()
+	tavi_cue_source.texture = load(TAVI_CUE_TEXTURE_PATH) as Texture2D
+	tavi_cue_source.texture_region_size = Vector2i(64, 64)
+	for x in range(4):
+		tavi_cue_source.create_tile(Vector2i(x, 0))
+	ts.add_source(tavi_cue_source, TAVI_CUE_SOURCE_ID)
 	var wayfinding_source := TileSetAtlasSource.new()
 	wayfinding_source.texture = load(RUIN_WAYFINDING_TEXTURE_PATH) as Texture2D
 	wayfinding_source.texture_region_size = Vector2i(32, 32)
@@ -633,6 +714,7 @@ func _ensure_tileset() -> void:
 	tile_set = ts
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_ensure_decor_layer()
+	_reset_profession_layers()
 	_reset_terrain_layers(source_px)
 	_reset_architecture_layers()
 	_reset_prop_layer()
