@@ -276,9 +276,9 @@ func test_boss_scream_layout_rows_exist_in_the_generated_sheet() -> void:
 	for dir: String in ["up", "left", "down", "right"]:
 		var row := int(rows.get(dir, -1))
 		assert_true(row >= 0, "scream has a %s row" % dir)
-		assert_true((row + 1) * 96 <= body.get_height(), "scream %s row is inside the sheet" % dir)
+		assert_true((row + 1) * 192 <= body.get_height(), "scream %s row is inside the sheet" % dir)
 		var rect := LayeredSprite.region_for(layout, "scream", dir, 5)
-		assert_eq(rect.size, Vector2(96, 96), "scream frames are 96px")
+		assert_eq(rect.size, Vector2(192, 192), "scream frames are 192px")
 
 
 func test_dead_hexagon_view_frees_immediately() -> void:

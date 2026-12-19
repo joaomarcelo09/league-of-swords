@@ -6,3 +6,4 @@
 .team/worktrees/
 .team/runs/
 .team/agents.json
+tools/__pycache__/
