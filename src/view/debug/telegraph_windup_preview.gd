@@ -67,5 +67,4 @@ static func _prepare(main: MainView) -> void:
 	if entity_layer != null:
 		for tele: TelegraphView in entity_layer.get_telegraph_views():
 			tele.set_process(false)
-			tele.progress = _requested_progress()
-			tele.queue_redraw()
+			tele.set_preview_progress_override(_requested_progress())

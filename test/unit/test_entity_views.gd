@@ -355,6 +355,36 @@ func test_telegraph_charge_stages_do_not_change_the_locked_shape_geometry() -> v
 	assert_true(tele.is_queued_for_deletion())
 
 
+func test_narrow_cardinal_line_charge_clusters_stay_inside_the_attack() -> void:
+	var bat_attack: Dictionary = _registry.get_entry("enemies", "cinder_bat")["attack"]
+	assert_eq(bat_attack["shape"], "line")
+	assert_almost_eq(float(bat_attack["width"]), 0.6, 0.001)
+	for direction: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+		var tele: TelegraphView = autofree(TelegraphView.new())
+		tele.setup({
+			"shape": bat_attack["shape"],
+			"dir": direction,
+			"range": bat_attack["range"],
+			"width": bat_attack["width"],
+		}, 32, _registry, 0.1)
+		var stage_counts: Array[int] = []
+		for preview_progress: float in [0.2, 0.5, 0.95]:
+			tele.progress = preview_progress
+			var length_px := tele.range_val * float(tele.tile_px) * tele.progress
+			var points := tele.line_points(length_px)
+			var samples := tele._charge_cluster_samples(points)
+			assert_gt(samples.size(), 0, "line charge remains visible for %s at progress %.2f" % [direction, preview_progress])
+			stage_counts.append(samples.size())
+			var direction_unit := direction.normalized()
+			var perpendicular := Vector2(-direction_unit.y, direction_unit.x)
+			var clearance := tele.charge_cluster_size_px() / 2.0 + 1.0
+			for sample: Vector2 in samples:
+				assert_gte(sample.dot(direction_unit) - clearance, 0.0)
+				assert_lte(sample.dot(direction_unit) + clearance, length_px)
+				assert_lte(absf(sample.dot(perpendicular)) + clearance, tele.width_val * float(tele.tile_px) / 2.0)
+		assert_gt(stage_counts[2], stage_counts[1], "final charge adds clustered pixels along the narrow line")
+
+
 func test_normal_telegraph_rendering_colors_keep_fill_translucent() -> void:
 	var tele: TelegraphView = autofree(TelegraphView.new())
 	var event: Dictionary = {"shape": "circle", "radius": 1.0}
@@ -927,6 +957,35 @@ func test_telegraph_windup_preview_exposes_comparison_stages() -> void:
 	assert_eq(TelegraphWindupPreview.progress_for_stage("midpoint"), 0.5)
 	assert_eq(TelegraphWindupPreview.progress_for_stage("final"), 0.95)
 	assert_eq(TelegraphWindupPreview.progress_for_stage("unknown"), 0.5)
+
+
+func test_preview_telegraph_stage_survives_entity_layer_sync() -> void:
+	var session := GameSession.new(_zone, _registry)
+	var layer := EntityLayer.new()
+	autofree(layer)
+	layer.setup(session, _zone_view, _registry)
+	session.world.record_event({
+		"type": "telegraph_start",
+		"tick": session.world.tick_count,
+		"source": 1,
+		"shape": "cone",
+		"duration_s": 1.0,
+		"duration_ticks": 10,
+		"origin": Vector2(4.5, 4.5),
+		"dir": Vector2.RIGHT,
+		"range": 2.5,
+		"angle_deg": 90.0,
+	})
+	layer.sync()
+	var tele: TelegraphView = layer.get_telegraph_views()[0]
+	var stages: Array[float] = [0.0, 0.5, 0.95]
+	for expected_progress: float in stages:
+		tele.set_preview_progress_override(expected_progress)
+		for _frame: int in range(2):
+			session.world.step(session.world.tick_length)
+			layer.sync()
+			assert_almost_eq(tele.progress, expected_progress, 0.001)
+			assert_false(tele.is_queued_for_deletion())
 
 
 func test_bog_slime_final_defeat_pose_is_visible_until_last_tick() -> void:

@@ -13,6 +13,7 @@ const DEFAULT_TRANSITION_TELEGRAPH_LINE_COLOR := Color(1.0, 0.88, 0.45, 1.0)
 const DEFAULT_TRANSITION_LINE_WIDTH: float = 4.0
 
 var progress: float = 0.0
+var preview_progress_override: float = -1.0
 var elapsed: float = 0.0
 var duration_s: float = 1.0
 var start_tick: int = 0
@@ -129,11 +130,19 @@ func sync_tick(now_tick: int) -> void:
 		progress = clampf(float(elapsed_ticks) / float(duration_ticks), 0.0, 1.0)
 	else:
 		progress = 1.0
+	if preview_progress_override >= 0.0:
+		progress = preview_progress_override
 
 	queue_redraw()
 
 	if elapsed_ticks >= duration_ticks:
 		queue_free()
+
+
+func set_preview_progress_override(value: float) -> void:
+	preview_progress_override = clampf(value, 0.0, 1.0)
+	progress = preview_progress_override
+	queue_redraw()
 
 
 func _draw() -> void:
@@ -272,6 +281,19 @@ func _draw_charge_clusters(points: PackedVector2Array, circle_center: Vector2 = 
 	if circle_radius <= 0.0 and points.is_empty():
 		return
 
+	var samples := _charge_cluster_samples(points, circle_center, circle_radius)
+	var stage := charge_stage()
+	var pixel_size := charge_cluster_size_px()
+	for sample: Vector2 in samples:
+		_draw_charge_pixel(sample, pixel_size, stage)
+
+
+func _charge_cluster_samples(points: PackedVector2Array, circle_center: Vector2 = Vector2.ZERO, circle_radius: float = 0.0) -> PackedVector2Array:
+	if progress <= 0.0:
+		return PackedVector2Array()
+	if circle_radius <= 0.0 and points.is_empty():
+		return PackedVector2Array()
+
 	var bounds: Rect2
 	if circle_radius > 0.0:
 		bounds = Rect2(circle_center - Vector2.ONE * circle_radius, Vector2.ONE * circle_radius * 2.0)
@@ -288,6 +310,7 @@ func _draw_charge_clusters(points: PackedVector2Array, circle_center: Vector2 = 
 	var stage := charge_stage()
 	var pixel_size := charge_cluster_size_px()
 	var grid_step := charge_cluster_spacing_px()
+	var samples := PackedVector2Array()
 	var sample_y := floorf(bounds.position.y / grid_step) * grid_step + grid_step / 2.0
 	var row := 0
 	while sample_y <= bounds.end.y:
@@ -297,11 +320,29 @@ func _draw_charge_clusters(points: PackedVector2Array, circle_center: Vector2 = 
 			var sample := Vector2(sample_x, sample_y)
 			var inside := _charge_cluster_fits(sample, pixel_size, points, circle_center, circle_radius)
 			if inside and _charge_cluster_is_visible(column, row, stage):
-				_draw_charge_pixel(sample, pixel_size, stage)
+				samples.append(sample)
 			sample_x += grid_step
 			column += 1
 		sample_y += grid_step
 		row += 1
+	if samples.is_empty() and shape_type == "line" and circle_radius <= 0.0:
+		return _line_charge_cluster_samples(points, stage, pixel_size, grid_step)
+	return samples
+
+
+func _line_charge_cluster_samples(points: PackedVector2Array, stage: int, pixel_size: float, grid_step: float) -> PackedVector2Array:
+	var samples := PackedVector2Array()
+	var direction: Vector2 = dir.normalized() if not dir.is_zero_approx() else Vector2.RIGHT
+	var length_px := range_val * float(tile_px) * progress
+	var distance := grid_step / 2.0
+	var column := 0
+	while distance <= length_px:
+		var sample := direction * distance
+		if _charge_cluster_fits(sample, pixel_size, points, Vector2.ZERO, 0.0) and _charge_cluster_is_visible(column, 0, stage):
+			samples.append(sample)
+		distance += grid_step
+		column += 1
+	return samples
 
 
 func _charge_cluster_fits(sample: Vector2, pixel_size: float, points: PackedVector2Array, circle_center: Vector2, circle_radius: float) -> bool:
