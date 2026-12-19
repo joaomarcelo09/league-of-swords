@@ -207,16 +207,31 @@ func test_first_floor_telegraphs_lock_shapes_and_hit_boundaries() -> void:
 		assert_eq(tele.origin, origin, enemy_id)
 		assert_eq(tele.dir, Vector2.RIGHT, enemy_id)
 		assert_eq(tele.shape_type, attack["shape"], enemy_id)
+		assert_eq(tele.start_tick, int(event["tick"]), enemy_id)
+		assert_eq(tele.duration_ticks, ticks, enemy_id)
 		assert_almost_eq(tele.duration_s, ticks * sim.tick_length, 0.00001, enemy_id)
 		assert_almost_eq(tele.range_val, float(attack["range"]), 0.00001, enemy_id)
 		var edge := float(attack["range"])
 		if attack["shape"] == "circle":
 			edge = tele.get_circle_center_px().x / 32.0 + float(attack["radius"])
 			assert_almost_eq(tele.radius_val, float(attack["radius"]), 0.00001, enemy_id)
+			var circle_offset := tele.dir
+			if circle_offset.length() > tele.range_val:
+				circle_offset = circle_offset.normalized() * tele.range_val
+			assert_eq(tele.get_circle_center_px(), circle_offset * 32.0, enemy_id)
+			assert_almost_eq(tele.circle_radius_px(), float(attack["radius"]) * 32.0, 0.00001, enemy_id)
 		elif attack["shape"] == "line":
 			assert_almost_eq(tele.width_val, float(attack["width"]), 0.00001, enemy_id)
+			var points := tele.line_points(tele.range_val * 32.0)
+			assert_almost_eq(points[0].y, -tele.width_val * 16.0, 0.00001, enemy_id)
+			assert_almost_eq(points[2].x, tele.range_val * 32.0, 0.00001, enemy_id)
 		else:
 			assert_almost_eq(tele.angle_deg, float(attack["angle_deg"]), 0.00001, enemy_id)
+			var points := tele.cone_points(tele.range_val * 32.0)
+			assert_eq(points[0], Vector2.ZERO, enemy_id)
+			assert_almost_eq(points[1].length(), tele.range_val * 32.0, 0.00001, enemy_id)
+			assert_almost_eq(rad_to_deg(points[1].angle()), -tele.angle_deg / 2.0, 0.00001, enemy_id)
+			assert_almost_eq(rad_to_deg(points[points.size() - 1].angle()), tele.angle_deg / 2.0, 0.00001, enemy_id)
 		inside.pos = origin + Vector2(edge - 0.01, 0.0)
 		outside.pos = origin + Vector2(edge + 0.01, 0.0)
 		target.pos = origin + Vector2(0.0, -4.0)

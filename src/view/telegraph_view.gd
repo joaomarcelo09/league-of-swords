@@ -1,13 +1,14 @@
 class_name TelegraphView
 extends Node2D
 
-const DEFAULT_TELEGRAPH_COLOR := Color(1.0, 0.15, 0.15, 0.12)
-const DEFAULT_TELEGRAPH_FILL_COLOR := Color(1.0, 0.1, 0.1, 0.25)
+const DEFAULT_TELEGRAPH_COLOR := Color(0.35, 0.05, 0.07, 0.12)
+const DEFAULT_TELEGRAPH_FILL_COLOR := Color(0.85, 0.1, 0.06, 0.16)
 const DEFAULT_TELEGRAPH_LINE_COLOR := Color(1.0, 0.25, 0.2, 1.0)
 const TELEGRAPH_EDGE_COLOR := Color(0.12, 0.02, 0.02, 0.95)
-const TELEGRAPH_EDGE_WIDTH: float = 5.0
-const DEFAULT_TRANSITION_TELEGRAPH_COLOR := Color(1.0, 0.55, 0.12, 0.16)
-const DEFAULT_TRANSITION_TELEGRAPH_FILL_COLOR := Color(1.0, 0.62, 0.15, 0.32)
+const TELEGRAPH_EDGE_WIDTH: float = 6.0
+const TELEGRAPH_CHARGE_PIXEL_COLOR := Color(1.0, 0.86, 0.52, 0.96)
+const DEFAULT_TRANSITION_TELEGRAPH_COLOR := Color(0.45, 0.2, 0.05, 0.14)
+const DEFAULT_TRANSITION_TELEGRAPH_FILL_COLOR := Color(1.0, 0.38, 0.07, 0.22)
 const DEFAULT_TRANSITION_TELEGRAPH_LINE_COLOR := Color(1.0, 0.88, 0.45, 1.0)
 const DEFAULT_TRANSITION_LINE_WIDTH: float = 4.0
 
@@ -63,6 +64,11 @@ func setup(event: Dictionary, p_tile_px: int, registry: DataRegistry = null, p_t
 
 func _load_balance_config(registry: DataRegistry) -> void:
 	if registry == null:
+		if transition:
+			telegraph_color = DEFAULT_TRANSITION_TELEGRAPH_COLOR
+			telegraph_fill_color = DEFAULT_TRANSITION_TELEGRAPH_FILL_COLOR
+			telegraph_line_color = DEFAULT_TRANSITION_TELEGRAPH_LINE_COLOR
+			telegraph_line_width = DEFAULT_TRANSITION_LINE_WIDTH
 		return
 
 	var color_val: Variant = registry.get_balance("view.telegraph_color")
@@ -166,9 +172,12 @@ func _draw_cone() -> void:
 
 	draw_colored_polygon(points, telegraph_color)
 	if progress > 0.0:
-		draw_colored_polygon(cone_points(r_px * progress), telegraph_fill_color)
+		var charged_points := cone_points(r_px * progress)
+		_draw_charge_clusters(charged_points)
+		_draw_charge_front(charged_points)
 	points.append(Vector2.ZERO)
 	_draw_boundary(points)
+	_draw_origin_marker(Vector2.ZERO)
 
 
 func line_points(length_px: float) -> PackedVector2Array:
@@ -190,14 +199,16 @@ func _draw_line() -> void:
 
 	draw_colored_polygon(points, telegraph_color)
 	if progress > 0.0:
-		draw_colored_polygon(line_points(length_px * progress), telegraph_fill_color)
+		var charged_points := line_points(length_px * progress)
+		_draw_charge_clusters(charged_points)
+		_draw_charge_front(charged_points)
 	points.append(points[0])
 	_draw_boundary(points)
+	_draw_origin_marker(Vector2.ZERO)
 
 
 func _draw_boundary(points: PackedVector2Array) -> void:
-	if not transition:
-		draw_polyline(points, TELEGRAPH_EDGE_COLOR, TELEGRAPH_EDGE_WIDTH)
+	draw_polyline(points, TELEGRAPH_EDGE_COLOR, TELEGRAPH_EDGE_WIDTH)
 	draw_polyline(points, telegraph_line_color, telegraph_line_width)
 
 
@@ -222,6 +233,22 @@ func current_circle_radius_px() -> float:
 	return circle_radius_px() * progress
 
 
+func charge_stage() -> int:
+	if progress >= 0.7:
+		return 2
+	if progress >= 0.35:
+		return 1
+	return 0
+
+
+func charge_cluster_size_px() -> float:
+	return float(charge_stage() + 2) * maxf(1.0, float(tile_px) / 32.0)
+
+
+func charge_cluster_spacing_px() -> float:
+	return maxf(8.0, roundf(float(tile_px) * 0.75 - float(charge_stage()) * 3.0))
+
+
 func _draw_circle() -> void:
 	var radius_px := circle_radius_px()
 	if radius_px <= 0.0:
@@ -229,15 +256,107 @@ func _draw_circle() -> void:
 
 	var center := get_circle_center_px()
 
-	# Full background circle with an outline at the final radius, so the player can
-	# read the whole danger zone while the fill grows from the centre.
 	draw_circle(center, radius_px, telegraph_color)
 
-	# Filling progress circle
 	if progress > 0.0:
-		draw_circle(center, current_circle_radius_px(), telegraph_fill_color)
-		if transition and progress < 1.0:
-			draw_arc(center, current_circle_radius_px(), 0.0, TAU, 48, telegraph_line_color, maxf(1.0, telegraph_line_width - 1.0))
-	if not transition:
-		draw_arc(center, radius_px, 0.0, TAU, 48, TELEGRAPH_EDGE_COLOR, TELEGRAPH_EDGE_WIDTH)
+		_draw_charge_clusters(PackedVector2Array(), center, current_circle_radius_px())
+		_draw_circle_edge(center, current_circle_radius_px(), telegraph_line_color, maxf(1.0, telegraph_line_width - 1.0))
+	_draw_circle_edge(center, radius_px, TELEGRAPH_EDGE_COLOR, TELEGRAPH_EDGE_WIDTH)
 	draw_arc(center, radius_px, 0.0, TAU, 48, telegraph_line_color, telegraph_line_width)
+	_draw_origin_marker(center)
+
+
+func _draw_charge_clusters(points: PackedVector2Array, circle_center: Vector2 = Vector2.ZERO, circle_radius: float = 0.0) -> void:
+	if progress <= 0.0:
+		return
+	if circle_radius <= 0.0 and points.is_empty():
+		return
+
+	var bounds: Rect2
+	if circle_radius > 0.0:
+		bounds = Rect2(circle_center - Vector2.ONE * circle_radius, Vector2.ONE * circle_radius * 2.0)
+	else:
+		var minimum := points[0]
+		var maximum := points[0]
+		for point: Vector2 in points:
+			minimum.x = minf(minimum.x, point.x)
+			minimum.y = minf(minimum.y, point.y)
+			maximum.x = maxf(maximum.x, point.x)
+			maximum.y = maxf(maximum.y, point.y)
+		bounds = Rect2(minimum, maximum - minimum)
+
+	var stage := charge_stage()
+	var pixel_size := charge_cluster_size_px()
+	var grid_step := charge_cluster_spacing_px()
+	var sample_y := floorf(bounds.position.y / grid_step) * grid_step + grid_step / 2.0
+	var row := 0
+	while sample_y <= bounds.end.y:
+		var sample_x := floorf(bounds.position.x / grid_step) * grid_step + grid_step / 2.0
+		var column := 0
+		while sample_x <= bounds.end.x:
+			var sample := Vector2(sample_x, sample_y)
+			var inside := _charge_cluster_fits(sample, pixel_size, points, circle_center, circle_radius)
+			if inside and _charge_cluster_is_visible(column, row, stage):
+				_draw_charge_pixel(sample, pixel_size, stage)
+			sample_x += grid_step
+			column += 1
+		sample_y += grid_step
+		row += 1
+
+
+func _charge_cluster_fits(sample: Vector2, pixel_size: float, points: PackedVector2Array, circle_center: Vector2, circle_radius: float) -> bool:
+	var half_size := pixel_size / 2.0 + 1.0
+	if circle_radius > 0.0:
+		return sample.distance_to(circle_center) + half_size * 1.41421356 <= circle_radius
+
+	for offset: Vector2 in [Vector2(-half_size, -half_size), Vector2(half_size, -half_size), Vector2(half_size, half_size), Vector2(-half_size, half_size)]:
+		if not Geometry2D.is_point_in_polygon(sample + offset, points):
+			return false
+	return true
+
+
+func _charge_cluster_is_visible(column: int, row: int, stage: int) -> bool:
+	if stage == 0:
+		return (column + row) % 3 == 0
+	if stage == 1:
+		return (column + row) % 2 == 0
+	return true
+
+
+func _draw_charge_pixel(sample: Vector2, pixel_size: float, stage: int) -> void:
+	var shadow_size := pixel_size + 2.0
+	draw_rect(Rect2(sample - Vector2.ONE * shadow_size / 2.0, Vector2.ONE * shadow_size), TELEGRAPH_EDGE_COLOR)
+	var pixel_color := telegraph_fill_color.lerp(TELEGRAPH_CHARGE_PIXEL_COLOR, 0.8)
+	pixel_color.a = TELEGRAPH_CHARGE_PIXEL_COLOR.a
+	draw_rect(Rect2(sample - Vector2.ONE * pixel_size / 2.0, Vector2.ONE * pixel_size), pixel_color)
+	if stage > 0:
+		var highlight_size := float(stage)
+		draw_rect(Rect2(sample - Vector2.ONE * highlight_size / 2.0, Vector2.ONE * highlight_size), telegraph_line_color)
+
+
+func _draw_charge_front(points: PackedVector2Array) -> void:
+	if points.size() < 2:
+		return
+	var front_width := maxf(1.0, telegraph_line_width - 1.0)
+	if shape_type == "cone":
+		var arc_points := PackedVector2Array()
+		for index in range(1, points.size()):
+			arc_points.append(points[index])
+		draw_polyline(arc_points, telegraph_line_color, front_width)
+	elif shape_type == "line" and points.size() >= 4:
+		draw_line(points[2], points[3], telegraph_line_color, front_width)
+
+
+func _draw_circle_edge(center: Vector2, radius: float, color: Color, width: float) -> void:
+	if radius <= 0.0:
+		return
+	draw_arc(center, radius, 0.0, TAU, 48, color, width)
+
+
+func _draw_origin_marker(center: Vector2) -> void:
+	var horizontal_shadow := Rect2(center + Vector2(-5.0, -2.0), Vector2(10.0, 4.0))
+	var vertical_shadow := Rect2(center + Vector2(-2.0, -5.0), Vector2(4.0, 10.0))
+	draw_rect(horizontal_shadow, TELEGRAPH_EDGE_COLOR)
+	draw_rect(vertical_shadow, TELEGRAPH_EDGE_COLOR)
+	draw_rect(Rect2(center + Vector2(-4.0, -1.0), Vector2(8.0, 2.0)), telegraph_line_color)
+	draw_rect(Rect2(center + Vector2(-1.0, -4.0), Vector2(2.0, 8.0)), TELEGRAPH_CHARGE_PIXEL_COLOR)

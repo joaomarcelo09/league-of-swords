@@ -96,6 +96,33 @@ func test_scream_starts_when_entering_phase2_and_emits_the_events() -> void:
 	assert_almost_eq(float(start.get("duration_s", 0.0)), 2.0, 0.001)
 
 
+func test_scream_telegraph_keeps_its_exact_center_radius_and_end_tick() -> void:
+	var ctx := _spawn_boss_with_players()
+	var sim: WorldSim = ctx["sim"]
+	var boss: Entity = ctx["boss"]
+	var charge_ticks := _start_scream(sim, boss)
+	var event := _first_event(sim.drain_events(), "telegraph_start")
+	var tele: TelegraphView = autofree(TelegraphView.new())
+	tele.setup(event, 32, _registry, sim.tick_length)
+	var end_tick := int(event["tick"]) + charge_ticks
+
+	assert_eq(tele.origin, boss.pos)
+	assert_eq(tele.position, boss.pos * 32.0)
+	assert_eq(tele.get_circle_center_px(), Vector2.ZERO)
+	assert_almost_eq(tele.circle_radius_px(), float(event["radius"]) * 32.0, 0.00001)
+	assert_eq(tele.start_tick, int(event["tick"]))
+	assert_eq(tele.duration_ticks, charge_ticks)
+
+	tele.sync_tick(int(event["tick"]) + floori(float(charge_ticks) / 2.0))
+	assert_eq(tele.charge_stage(), 1)
+	assert_almost_eq(tele.current_circle_radius_px(), tele.circle_radius_px() * 0.5, 0.01)
+	tele.sync_tick(end_tick - 1)
+	assert_eq(tele.charge_stage(), 2)
+	assert_false(tele.is_queued_for_deletion())
+	tele.sync_tick(end_tick)
+	assert_true(tele.is_queued_for_deletion())
+
+
 func test_the_boss_does_not_move_while_screaming() -> void:
 	var ctx := _spawn_boss_with_players()
 	var sim: WorldSim = ctx["sim"]

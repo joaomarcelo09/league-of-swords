@@ -203,6 +203,63 @@ func test_telegraph_start_event_creates_telegraph_view_progress_0_to_1_and_frees
 	assert_true(tele.is_queued_for_deletion(), "TelegraphView must queue_free after duration elapsed")
 
 
+func test_overlapping_telegraphs_keep_independent_geometry_and_end_ticks() -> void:
+	var session := GameSession.new(_zone, _registry)
+	var layer := EntityLayer.new()
+	autofree(layer)
+	layer.setup(session, _zone_view, _registry)
+	var origin := Vector2(4.5, 10.5)
+	session.world.record_event({
+		"type": "telegraph_start",
+		"tick": 0,
+		"source": 10,
+		"shape": "cone",
+		"duration_s": 0.4,
+		"duration_ticks": 4,
+		"origin": origin,
+		"dir": Vector2.RIGHT,
+		"range": 3.0,
+		"angle_deg": 90.0,
+	})
+	session.world.record_event({
+		"type": "telegraph_start",
+		"tick": 0,
+		"source": 11,
+		"shape": "line",
+		"duration_s": 0.8,
+		"duration_ticks": 8,
+		"origin": origin,
+		"dir": Vector2.RIGHT,
+		"range": 2.0,
+		"width": 1.5,
+	})
+	layer.sync()
+
+	var telegraphs := layer.get_telegraph_views()
+	assert_eq(telegraphs.size(), 2, "overlapping warnings each retain a view")
+	var cone: TelegraphView = telegraphs[0]
+	var line: TelegraphView = telegraphs[1]
+	assert_eq(cone.origin, origin)
+	assert_eq(cone.range_val, 3.0)
+	assert_eq(cone.angle_deg, 90.0)
+	assert_eq(line.origin, origin)
+	assert_eq(line.range_val, 2.0)
+	assert_eq(line.width_val, 1.5)
+
+	session.world.step(session.world.tick_length * 3.0)
+	layer.sync()
+	assert_eq(cone.charge_stage(), 2)
+	assert_eq(line.charge_stage(), 1)
+	assert_almost_eq(cone.progress, 0.75, 0.001)
+	assert_almost_eq(line.progress, 0.375, 0.001)
+
+	session.world.step(session.world.tick_length)
+	layer.sync()
+	assert_true(cone.is_queued_for_deletion(), "the shorter warning ends at its own tick")
+	assert_false(line.is_queued_for_deletion(), "the overlapping warning remains until its end tick")
+	assert_almost_eq(line.progress, 0.5, 0.001)
+
+
 func test_telegraph_view_line_and_circle_shapes() -> void:
 	var line_tele := TelegraphView.new()
 	autofree(line_tele)
@@ -266,6 +323,38 @@ func test_telegraph_boundaries_follow_event_geometry_and_ticks() -> void:
 		assert_true(tele.is_queued_for_deletion())
 
 
+func test_telegraph_charge_stages_do_not_change_the_locked_shape_geometry() -> void:
+	var tele: TelegraphView = autofree(TelegraphView.new())
+	tele.setup({
+		"shape": "line",
+		"tick": 10,
+		"duration_ticks": 10,
+		"origin": Vector2(3.5, 4.5),
+		"dir": Vector2.UP,
+		"range": 3.25,
+		"width": 1.25,
+	}, 32, _registry, 0.1)
+	var locked_points := tele.line_points(tele.range_val * 32.0)
+
+	assert_eq(tele.charge_stage(), 0)
+	assert_eq(tele.charge_cluster_size_px(), 2.0)
+	assert_eq(tele.charge_cluster_spacing_px(), 24.0)
+	assert_eq(tele.line_points(tele.range_val * 32.0), locked_points)
+	tele.sync_tick(14)
+	assert_eq(tele.charge_stage(), 1)
+	assert_eq(tele.charge_cluster_size_px(), 3.0)
+	assert_eq(tele.charge_cluster_spacing_px(), 21.0)
+	assert_eq(tele.line_points(tele.range_val * 32.0), locked_points)
+	tele.sync_tick(17)
+	assert_eq(tele.charge_stage(), 2)
+	assert_eq(tele.charge_cluster_size_px(), 4.0)
+	assert_eq(tele.charge_cluster_spacing_px(), 18.0)
+	assert_eq(tele.line_points(tele.range_val * 32.0), locked_points)
+	assert_false(tele.is_queued_for_deletion())
+	tele.sync_tick(20)
+	assert_true(tele.is_queued_for_deletion())
+
+
 func test_normal_telegraph_rendering_colors_keep_fill_translucent() -> void:
 	var tele: TelegraphView = autofree(TelegraphView.new())
 	var event: Dictionary = {"shape": "circle", "radius": 1.0}
@@ -278,6 +367,15 @@ func test_normal_telegraph_rendering_colors_keep_fill_translucent() -> void:
 	assert_gt(TelegraphView.TELEGRAPH_EDGE_COLOR.a, 0.9)
 	assert_lt(TelegraphView.TELEGRAPH_EDGE_COLOR.r, 0.2)
 	assert_gt(TelegraphView.TELEGRAPH_EDGE_WIDTH, tele.telegraph_line_width)
+
+
+func test_transition_telegraph_uses_its_palette_without_balance_data() -> void:
+	var tele: TelegraphView = autofree(TelegraphView.new())
+	tele.setup({"shape": "circle", "radius": 1.0, "transition": true}, 32)
+	assert_eq(tele.telegraph_color, TelegraphView.DEFAULT_TRANSITION_TELEGRAPH_COLOR)
+	assert_eq(tele.telegraph_fill_color, TelegraphView.DEFAULT_TRANSITION_TELEGRAPH_FILL_COLOR)
+	assert_eq(tele.telegraph_line_color, TelegraphView.DEFAULT_TRANSITION_TELEGRAPH_LINE_COLOR)
+	assert_eq(tele.telegraph_line_width, TelegraphView.DEFAULT_TRANSITION_LINE_WIDTH)
 
 
 func test_telegraph_follows_batched_simulation_ticks_through_activation() -> void:
@@ -524,6 +622,8 @@ func test_transition_telegraph_clears_when_scream_is_interrupted() -> void:
 	var tele: TelegraphView = layer.get_telegraph_views()[0]
 	assert_false(tele.is_queued_for_deletion())
 	assert_eq(tele.source_id, boss.id)
+	assert_true(tele.transition)
+	assert_eq(tele.get_circle_center_px(), Vector2.ZERO, "the scream charge stays on the caster")
 	boss.state = "chase"
 	layer.sync()
 	assert_true(tele.is_queued_for_deletion())
@@ -820,6 +920,13 @@ func test_telegraph_windup_preview_inactive_by_default() -> void:
 	autofree(main_view)
 	TelegraphWindupPreview.setup_if_requested(main_view)
 	assert_false(TelegraphWindupPreview.is_active, "TelegraphWindupPreview must remain inactive without --preview=telegraph_windup")
+
+
+func test_telegraph_windup_preview_exposes_comparison_stages() -> void:
+	assert_eq(TelegraphWindupPreview.progress_for_stage("start"), 0.0)
+	assert_eq(TelegraphWindupPreview.progress_for_stage("midpoint"), 0.5)
+	assert_eq(TelegraphWindupPreview.progress_for_stage("final"), 0.95)
+	assert_eq(TelegraphWindupPreview.progress_for_stage("unknown"), 0.5)
 
 
 func test_bog_slime_final_defeat_pose_is_visible_until_last_tick() -> void:
