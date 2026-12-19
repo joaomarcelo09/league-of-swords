@@ -188,10 +188,18 @@ func test_phase2_sweep_keeps_its_area_when_boss_and_players_move() -> void:
 	var tele := TelegraphView.new()
 	autofree(tele)
 	tele.setup(event, 32)
+	assert_eq(tele.start_tick, int(event["tick"]))
+	assert_eq(tele.duration_ticks, ticks)
 	assert_almost_eq(tele.duration_s, ticks * sim.tick_length, 0.00001)
 	assert_eq(tele.origin, origin)
 	assert_eq(tele.dir, direction)
+	assert_almost_eq(tele.range_val, float(event["range"]), 0.00001)
 	assert_almost_eq(tele.angle_deg, 220.0, 0.001)
+	var points := tele.cone_points(tele.range_val * 32.0)
+	assert_eq(points[0], Vector2.ZERO)
+	assert_almost_eq(points[1].length(), tele.range_val * 32.0, 0.00001)
+	assert_almost_eq(points[1].angle(), direction.angle() - deg_to_rad(110.0), 0.00001)
+	assert_almost_eq(points[points.size() - 1].angle(), direction.angle() + deg_to_rad(110.0), 0.00001)
 	boss.pos = origin + Vector2(0.0, 5.0)
 	near.pos = origin + direction.rotated(deg_to_rad(111.0)) * 2.0
 	wide.pos = origin + direction.rotated(deg_to_rad(109.0)) * 2.0

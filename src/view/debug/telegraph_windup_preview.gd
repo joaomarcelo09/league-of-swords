@@ -11,6 +11,24 @@ static func check_preview_flag() -> bool:
 	return false
 
 
+static func progress_for_stage(stage: String) -> float:
+	match stage:
+		"start":
+			return 0.0
+		"midpoint":
+			return 0.5
+		"final":
+			return 0.95
+	return 0.5
+
+
+static func _requested_progress() -> float:
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--preview=telegraph_windup:"):
+			return progress_for_stage(arg.trim_prefix("--preview=telegraph_windup:"))
+	return 0.5
+
+
 static func setup_if_requested(main: MainView) -> void:
 	is_active = false
 	if not check_preview_flag():
@@ -49,5 +67,4 @@ static func _prepare(main: MainView) -> void:
 	if entity_layer != null:
 		for tele: TelegraphView in entity_layer.get_telegraph_views():
 			tele.set_process(false)
-			tele.progress = 0.5
-			tele.queue_redraw()
+			tele.set_preview_progress_override(_requested_progress())
