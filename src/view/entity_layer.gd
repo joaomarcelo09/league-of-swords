@@ -2,6 +2,7 @@ class_name EntityLayer
 extends Node2D
 
 signal event_emitted(event: Dictionary)
+signal visual_event_emitted(event: Dictionary)
 
 class PlayerHPBar extends Node2D:
 	var width: float = 24.0
@@ -63,10 +64,7 @@ func reset() -> void:
 			if is_instance_valid(child):
 				child.queue_free()
 
-	if floating_texts_root != null:
-		for child: Node in floating_texts_root.get_children():
-			if is_instance_valid(child):
-				child.queue_free()
+	clear_floating_texts()
 
 	last_events.clear()
 
@@ -89,7 +87,8 @@ func setup(
 	p_session: GameSession,
 	p_zone_view: ZoneView,
 	p_registry: DataRegistry,
-	p_player_marker: Node2D = null
+	p_player_marker: Node2D = null,
+	suppress_visual_events: bool = false
 ) -> void:
 	session = p_session
 	world = p_session.world if p_session != null else null
@@ -99,7 +98,7 @@ func setup(
 
 	_init_containers()
 	_setup_player_hp_bar()
-	sync()
+	sync(suppress_visual_events)
 
 
 func setup_world(
@@ -157,7 +156,7 @@ func _setup_player_hp_bar() -> void:
 	player_marker.add_child(player_hp_bar)
 
 
-func sync() -> void:
+func sync(suppress_visual_events: bool = false) -> void:
 	# 1. Drain events once per frame
 	var events: Array[Dictionary] = []
 	if session != null:
@@ -167,8 +166,11 @@ func sync() -> void:
 
 	last_events = events
 	for ev: Dictionary in events:
+		if not suppress_visual_events:
+			visual_event_emitted.emit(ev)
 		event_emitted.emit(ev)
-		_handle_sim_event(ev)
+		if not suppress_visual_events:
+			_handle_sim_event(ev)
 
 	# 2. Sync entity views with world.entities
 	if world == null:
@@ -293,8 +295,12 @@ func _handle_sim_event(event: Dictionary) -> void:
 			_spawn_telegraph(event)
 			_notify_view_attack(event)
 		"damage":
-			_spawn_floating_text(event)
+			_spawn_floating_text(event, false)
 			_notify_view_hurt(event)
+		"heal":
+			_spawn_floating_text(event, true)
+		"death":
+			_clear_floating_texts_for(int(event.get("target", -1)))
 		"phase_transition_impact":
 			_shake_camera()
 
@@ -337,7 +343,7 @@ func _spawn_telegraph(event: Dictionary) -> void:
 	telegraph.setup(event, tile_px, registry, world.tick_length)
 
 
-func _spawn_floating_text(event: Dictionary) -> void:
+func _spawn_floating_text(event: Dictionary, is_healing: bool) -> void:
 	_init_containers()
 	var target_id: int = int(event.get("target", 0))
 	var target_entity: Entity = world.get_entity(target_id) if world != null else null
@@ -353,9 +359,40 @@ func _spawn_floating_text(event: Dictionary) -> void:
 		is_player = target_entity.kind == "player"
 
 	var amount: float = float(event.get("amount", 0.0))
+	var lane := _next_text_lane(world_pos)
 	var ft := FloatingText.new()
 	floating_texts_root.add_child(ft)
-	ft.setup(amount, world_pos, is_player, registry)
+	ft.setup(amount, world_pos, is_player, registry, is_healing, lane, target_id)
+
+
+func _next_text_lane(world_pos: Vector2) -> int:
+	var texts := get_floating_texts()
+	for lane in range(texts.size() * 2 + 1):
+		var candidate_bounds := FloatingText.text_bounds_at(world_pos, lane)
+		var occupied := false
+		for text: FloatingText in texts:
+			if text.label_bounds().grow(2.0).intersects(candidate_bounds):
+				occupied = true
+				break
+		if not occupied:
+			return lane
+	return texts.size() * 2
+
+
+func _clear_floating_texts_for(target_id: int) -> void:
+	if floating_texts_root == null:
+		return
+	for child: Node in floating_texts_root.get_children():
+		if child is FloatingText and (child as FloatingText).target_id == target_id:
+			child.queue_free()
+
+
+func clear_floating_texts() -> void:
+	if floating_texts_root == null:
+		return
+	for child: Node in floating_texts_root.get_children():
+		if is_instance_valid(child):
+			child.queue_free()
 
 
 func get_entity_view(id: int) -> EntityView:
@@ -383,6 +420,6 @@ func get_floating_texts() -> Array[FloatingText]:
 	var result: Array[FloatingText] = []
 	if floating_texts_root != null:
 		for child: Node in floating_texts_root.get_children():
-			if child is FloatingText:
+			if child is FloatingText and not child.is_queued_for_deletion():
 				result.append(child)
 	return result

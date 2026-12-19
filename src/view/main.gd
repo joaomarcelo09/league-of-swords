@@ -72,6 +72,7 @@ var vfx_layer: VfxLayer = null
 ## White hit flash on the player sprite (or the diamond marker), JGT-87.
 var player_flash: HitFlash = null
 var pending_player_hit_feedback: int = 0
+var pending_player_hit_shakes: int = 0
 var max_frame_dt_s: float = 0.0
 
 var world_state: WorldState = null
@@ -368,7 +369,10 @@ func _init_game() -> void:
 	# 7b2. Skill VFX layer (world space, fed every sim event)
 	if entities_root != null and vfx_layer == null:
 		vfx_layer = VfxLayer.create(entities_root, world, zone_view, registry)
-		event_emitted.connect(vfx_layer.handle_event)
+	if entity_layer != null and vfx_layer != null and not entity_layer.visual_event_emitted.is_connected(vfx_layer.handle_event):
+		entity_layer.visual_event_emitted.connect(vfx_layer.handle_event)
+	if player_sprite is PlayerDesignSprite and vfx_layer != null:
+		player_sprite.set_external_strike_feedback(true)
 
 	# 7c. Draw zone NPCs
 	_create_npc_views()
@@ -587,10 +591,21 @@ func _update_chunks() -> void:
 ## Reacts to a gate/door travel resolved by the session. A gate only changes the
 ## loaded chunks; a door switches the whole zone, so every view is rebound.
 func _handle_travel(travel: Dictionary) -> void:
+	if bool(travel.get("ok", false)) or bool(travel.get("zone_changed", false)):
+		pending_player_hit_feedback = 0
+		pending_player_hit_shakes = 0
+		if entity_layer != null:
+			entity_layer.clear_floating_texts()
+		if vfx_layer != null:
+			vfx_layer.clear()
+		if player_flash != null:
+			player_flash.stop()
+		if camera != null:
+			camera.stop_shake()
 	if player_sprite is PlayerDesignSprite:
 		player_sprite.reset_design()
 	if bool(travel.get("zone_changed", false)):
-		_rebuild_after_zone_change()
+		_rebuild_after_zone_change(true)
 		return
 	if bool(travel.get("ok", false)) and (str(travel.get("kind", "")) == "gate" or str(travel.get("kind", "")) == "door"):
 		if player_input != null:
@@ -600,7 +615,7 @@ func _handle_travel(travel: Dictionary) -> void:
 
 
 ## Rebinds the simulation world and every view after a door switched zones.
-func _rebuild_after_zone_change() -> void:
+func _rebuild_after_zone_change(suppress_visual_events: bool = false) -> void:
 	if session == null or session.player == null:
 		return
 	zone = session.zone
@@ -624,7 +639,7 @@ func _rebuild_after_zone_change() -> void:
 		player_input.setup(player.id, world, zone_view, registry)
 	if entity_layer != null:
 		entity_layer.reset()
-		entity_layer.setup(session, zone_view, registry, player_marker)
+		entity_layer.setup(session, zone_view, registry, player_marker, suppress_visual_events)
 	if vfx_layer != null:
 		vfx_layer.setup(world, zone_view, registry)
 	if hud != null:
@@ -1710,7 +1725,10 @@ func _handle_player_death(death_event: Dictionary) -> void:
 func _show_pending_death_screen() -> void:
 	if death_screen == null or death_screen.is_open() or _pending_death_event.is_empty():
 		return
-	if pending_player_hit_feedback > 0 or (player_flash != null and player_flash.active) or (camera != null and camera.shaking):
+	var hit_feedback_pending := pending_player_hit_feedback > 0 or pending_player_hit_shakes > 0
+	var flash_active := player_flash != null and player_flash.active
+	var camera_shaking := camera != null and camera.shaking
+	if hit_feedback_pending or flash_active or camera_shaking:
 		return
 	death_screen.show_death(_pending_death_entry)
 	if not _death_persisted:
@@ -1784,6 +1802,12 @@ func _stream_chunks_to_start() -> void:
 
 func _respawn_new_character() -> void:
 	_stream_chunks_to_start()
+	pending_player_hit_feedback = 0
+	pending_player_hit_shakes = 0
+	if player_flash != null:
+		player_flash.stop()
+	if camera != null:
+		camera.stop_shake()
 	session = GameSession.new(zone, registry, inventory, item_db)
 	session.zone_loader = Callable(self, "_load_travel_zone")
 	world = session.world
@@ -1881,6 +1905,8 @@ func _install_player_sprite(sprite: LayeredSprite) -> void:
 		player_marker.remove_child(diamond)
 		diamond.queue_free()
 	player_sprite = sprite
+	if sprite is PlayerDesignSprite:
+		sprite.set_external_strike_feedback(vfx_layer != null)
 	var shadow := player_marker.get_node("Shadow") as Polygon2D
 	shadow.visible = not (sprite is PlayerDesignCandidate)
 	var hp_offset := -29.0
@@ -2175,9 +2201,11 @@ func _update_views() -> void:
 	if player == null or zone_view == null:
 		return
 
+	var suppress_travel_visuals := false
 	if session != null:
 		var travel := session.take_travel()
 		if not travel.is_empty():
+			suppress_travel_visuals = bool(travel.get("ok", false)) or bool(travel.get("zone_changed", false))
 			_handle_travel(travel)
 
 	_update_chunks()
@@ -2187,16 +2215,21 @@ func _update_views() -> void:
 		player_marker.position = world_pos
 
 	if entity_layer != null:
-		entity_layer.sync()
+		entity_layer.sync(suppress_travel_visuals)
 
 	var events: Array[Dictionary] = []
-	if entity_layer != null:
+	if entity_layer != null and not suppress_travel_visuals:
 		events = entity_layer.last_events
 	var player_hit := _player_was_damaged(events)
 	for event: Dictionary in events:
 		if str(event.get("type", "")) == "damage" and int(event.get("target", -1)) == player.id:
 			pending_player_hit_feedback += 1
+			pending_player_hit_shakes += 1
 	_advance_player_hit_feedback()
+	if player.dead:
+		pending_player_hit_feedback = 0
+		if player_flash != null:
+			player_flash.stop()
 	_apply_player_armor()
 	if player_sprite is PlayerDesignSprite:
 		player_sprite.sync_player(player, world, events, get_process_delta_time())
@@ -2220,19 +2253,31 @@ func _update_views() -> void:
 
 ## View-only: the player was hit this frame -> flash the player and shake the camera.
 func _advance_player_hit_feedback() -> void:
+	var player_is_dead := player == null or player.dead
+	if player_is_dead and player_flash != null:
+		player_flash.stop()
+	var flash_active := player_flash != null and player_flash.active
+	var camera_was_shaking := camera != null and camera.shaking
+	if camera == null:
+		pending_player_hit_shakes = 0
+	elif pending_player_hit_shakes > 0 and not camera_was_shaking and (player_is_dead or not flash_active):
+		pending_player_hit_shakes -= 1
+		camera.shake()
+
+	if player_is_dead:
+		pending_player_hit_feedback = 0
+		return
 	if pending_player_hit_feedback <= 0:
 		return
-	if player_flash != null and player_flash.active:
+	if flash_active:
 		return
-	if camera != null and camera.shaking:
+	if camera_was_shaking:
 		return
 	pending_player_hit_feedback -= 1
 	if player_flash == null and player_marker != null:
 		player_flash = HitFlash.attach(player_marker, player_sprite if player_sprite != null else player_marker, registry)
 	if player_flash != null:
 		player_flash.trigger()
-	if camera != null:
-		camera.shake()
 
 
 ## Records where the player stands in the save: chunk + chunk-local position on

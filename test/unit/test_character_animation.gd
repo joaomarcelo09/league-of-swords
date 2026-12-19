@@ -460,6 +460,29 @@ func test_player_design_walk_phase_and_strike_deduplication() -> void:
 	assert_eq(design.extra_slashes.size(), 0)
 
 
+func test_external_strike_feedback_does_not_duplicate_renderer_slashes() -> void:
+	var player := Entity.new()
+	player.id = 1
+	player.swing_phase = "attacking"
+	player.swing_facing = "right"
+	player.swing_start_tick = 9
+	var world := WorldSim.new(null, null)
+	world.tick_count = 9
+	var strike: Dictionary = {"type": "swing_strike", "entity": 1, "swing_id": 8, "tick": 9, "facing": "right"}
+	for path in ["res://src/view/player_design_sprite.gd", "res://src/view/player_design_candidate.gd"]:
+		var design = autofree(load(path).new())
+		if path.ends_with("player_design_sprite.gd"):
+			assert_true(design.setup())
+		else:
+			assert_true(design.setup_candidate())
+		design.set_external_strike_feedback(true)
+		design.sync_player(player, world, [strike, strike], 0.0)
+		assert_eq(design.current_anim, "attack")
+		assert_eq(design.current_dir, "right")
+		assert_eq(design.last_strike_id, 8)
+		assert_eq(design.extra_slashes.size(), 0)
+
+
 func test_player_design_samples_exact_attack_timeline() -> void:
 	var design = autofree(load("res://src/view/player_design_sprite.gd").new())
 	assert_true(design.setup())

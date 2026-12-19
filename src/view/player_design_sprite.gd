@@ -24,6 +24,7 @@ var weapon_pivot: Vector2 = Vector2(32, 35)
 var outfit_textures: Dictionary = {}
 var pose_action := "idle"
 var skill_cue_active := false
+var external_strike_feedback := false
 
 
 func _init() -> void:
@@ -202,6 +203,15 @@ func reset_design() -> void:
 		slash.visible = false
 
 
+func set_external_strike_feedback(active: bool) -> void:
+	external_strike_feedback = active
+	if not active:
+		return
+	for effect: Dictionary in extra_slashes:
+		(effect["sprite"] as Sprite2D).queue_free()
+	extra_slashes.clear()
+
+
 func sync_player(entity: Entity, world: WorldSim, events: Array[Dictionary], delta: float) -> void:
 	if entity == null or world == null:
 		return
@@ -224,9 +234,10 @@ func sync_player(entity: Entity, world: WorldSim, events: Array[Dictionary], del
 				seen_strikes[strike_id] = true
 				last_strike_id = maxi(last_strike_id, strike_id)
 				var direction := str(event.get("facing", facing))
-				var effect_sprite := _make_strike(strike_id, direction)
-				extra_slashes.append({"sprite": effect_sprite, "until": now + 0.075})
-				slash_until = now + 0.075
+				if not external_strike_feedback:
+					var effect_sprite := _make_strike(strike_id, direction)
+					extra_slashes.append({"sprite": effect_sprite, "until": now + 0.075})
+					slash_until = now + 0.075
 		if event_type == "skill_cast" and int(event.get("source", -1)) == entity.id:
 			cue_until = maxf(cue_until, event_time + 0.12)
 		if event_type == "damage" and int(event.get("target", -1)) == entity.id:

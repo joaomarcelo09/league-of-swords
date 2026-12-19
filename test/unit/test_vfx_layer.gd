@@ -133,6 +133,94 @@ func test_damage_in_cast_tick_aims_the_effect() -> void:
 	assert_almost_eq((fx.params["dir"] as Vector2).y, 1.0, 0.001)
 
 
+func test_swing_strikes_draw_one_directional_arc_per_swing_id() -> void:
+	var world := _world()
+	var player := world.spawn("player", Vector2i(2, 2), 4.0, 100.0)
+	var layer := _layer(world)
+	var facings: Array[String] = ["up", "down", "left", "right"]
+	var directions := {1: Vector2.UP, 2: Vector2.DOWN, 3: Vector2.LEFT, 4: Vector2.RIGHT}
+	for swing_id in range(1, 5):
+		var event := {
+			"type": "swing_strike", "entity": player.id, "swing_id": swing_id,
+			"tick": swing_id, "facing": facings[swing_id - 1], "hit": false,
+		}
+		layer.handle_event(event)
+		layer.handle_event(event.duplicate())
+	var arcs: Array[VfxLayer.VfxEffect] = []
+	for fx: VfxLayer.VfxEffect in layer.get_effects():
+		if fx.kind == VfxLayer.KIND_SLASH:
+			arcs.append(fx)
+	assert_eq(arcs.size(), 4)
+	for fx: VfxLayer.VfxEffect in arcs:
+		assert_eq(fx.params["dir"], directions[fx.swing_id])
+		assert_almost_eq(fx.duration_s, VfxLayer.STRIKE_DURATION_S, 0.0001)
+
+
+func test_rapid_swing_hits_share_one_cluster_and_clear_on_death() -> void:
+	var world := _world()
+	var player := world.spawn("player", Vector2i(2, 2), 4.0, 100.0)
+	var enemy := world.spawn("enemy", Vector2i(3, 2), 1.0, 100.0)
+	var layer := _layer(world)
+	for swing_id in [1, 2]:
+		var tick := int(swing_id)
+		var strike := {
+			"type": "swing_strike", "entity": player.id, "swing_id": swing_id,
+			"target": enemy.id, "tick": tick, "facing": "right", "hit": true,
+		}
+		layer.handle_event(strike)
+		layer.handle_event(strike.duplicate())
+		var damage := {"type": "damage", "source": player.id, "target": enemy.id, "tick": tick, "amount": 3.0}
+		layer.handle_event(damage)
+		layer.handle_event(damage.duplicate())
+	var arcs: Array[VfxLayer.VfxEffect] = []
+	var sparks: Array[VfxLayer.VfxEffect] = []
+	for fx: VfxLayer.VfxEffect in layer.get_effects():
+		if fx.kind == VfxLayer.KIND_SLASH:
+			arcs.append(fx)
+		elif fx.kind == VfxLayer.KIND_SPARK:
+			sparks.append(fx)
+	assert_eq(arcs.size(), 2)
+	assert_eq(sparks.size(), 2)
+	assert_ne(arcs[0].position, arcs[1].position)
+	assert_ne(sparks[0].position, sparks[1].position)
+	layer.handle_event({"type": "death", "target": enemy.id, "tick": 3})
+	assert_eq(layer.get_effects().size(), 0)
+	layer.clear()
+	assert_eq(layer.get_effects().size(), 0)
+
+
+func test_swing_arc_pixel_scale_and_expiration_match_tile_scale() -> void:
+	var world := _world()
+	var player := world.spawn("player", Vector2i(2, 2), 4.0, 100.0)
+	var zone_32 := autofree(ZoneView.new())
+	zone_32.tile_px = 32
+	var layer_32 := VfxLayer.new()
+	add_child_autofree(layer_32)
+	layer_32.setup(world, zone_32, _registry)
+	var event := {"type": "swing_strike", "entity": player.id, "swing_id": 1, "facing": "right", "tick": 1}
+	layer_32.handle_event(event)
+	var arc_32 := layer_32.get_effects()[0]
+	var spark_32 := layer_32.spawn_spark(Vector2.ZERO)
+	var zone_64 := autofree(ZoneView.new())
+	zone_64.tile_px = 64
+	var layer_64 := VfxLayer.new()
+	add_child_autofree(layer_64)
+	layer_64.setup(world, zone_64, _registry)
+	event["swing_id"] = 2
+	layer_64.handle_event(event)
+	var arc_64 := layer_64.get_effects()[0]
+	var spark_64 := layer_64.spawn_spark(Vector2.ZERO)
+	assert_almost_eq(float(arc_32.params["pixel_scale"]), 1.0, 0.0001)
+	assert_almost_eq(float(arc_64.params["pixel_scale"]), 2.0, 0.0001)
+	assert_almost_eq(float(spark_32.params["pixel_scale"]), 1.0, 0.0001)
+	assert_almost_eq(float(spark_64.params["pixel_scale"]), 2.0, 0.0001)
+	assert_almost_eq(arc_64.duration_s, arc_32.duration_s, 0.0001)
+	assert_true(arc_64.advance(arc_64.duration_s))
+	assert_eq(VfxLayer.fade_alpha(arc_64.elapsed, arc_64.duration_s), 0.0)
+	arc_64._process(0.0)
+	assert_true(arc_64.is_queued_for_deletion())
+
+
 func test_phase_transition_impact_spawns_an_expanding_ring() -> void:
 	var world := _world()
 	var enemy := world.spawn("enemy", Vector2i(4, 2), 1.0, 10.0)

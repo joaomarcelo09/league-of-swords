@@ -988,6 +988,10 @@ func test_immediate_swing_strikes_once_on_start_tick() -> void:
 	assert_eq(strikes[0].swing_id, start[0].swing_id)
 	assert_eq(strikes[0].tick, start[0].tick)
 	assert_eq(_events_of_type(events, "damage").size(), 1)
+	sim._update_swing(player)
+	var repeated := sim.drain_events()
+	assert_eq(_events_of_type(repeated, "swing_strike").size(), 0)
+	assert_eq(_events_of_type(repeated, "damage").size(), 0)
 	_advance(sim, 20)
 	assert_eq(_events_of_type(sim.drain_events(), "swing_strike").size(), 0)
 
