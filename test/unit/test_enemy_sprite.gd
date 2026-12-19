@@ -8,6 +8,7 @@ const JSON_PATH := "res://data/zones/floor1/test_arena.json"
 const DATA_DIR := "res://data"
 const TMP_DIR := "user://test_enemy_sprite"
 const ENEMY_ID := "ash_stalker"
+const BOSS_ID := "thornback_warden"
 
 var _registry: DataRegistry = null
 var _zone: Zone = null
@@ -107,6 +108,20 @@ func test_real_art_builds_sprite() -> void:
 	assert_eq(body.offset + Vector2(0, 124 - 64), Vector2.ZERO)
 	assert_eq(view.sprite.scale * body.scale, Vector2(0.5, 0.5))
 	assert_almost_eq(view.hp_bar_y_offset, float(_layout()["hp_bar_y_offset"]), 0.001, "HP bar uses layout offset")
+
+
+func test_gorvak_sprite_uses_nearest_filter_at_its_existing_scale() -> void:
+	var session := GameSession.new(_zone, _registry)
+	var enemy := session.world.spawn_enemy(BOSS_ID, Vector2i(4, 10))
+	assert_not_null(enemy, "Gorvak spawns")
+	if enemy == null:
+		return
+	var view := _new_view(session, enemy)
+	assert_true(view.has_sprite(), "Gorvak builds its layered sprite")
+	if not view.has_sprite():
+		return
+	assert_eq(view.sprite.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+	assert_eq(view.sprite.scale, Vector2(1.5, 1.5))
 
 
 func test_missing_art_falls_back_to_hexagon() -> void:
@@ -276,9 +291,9 @@ func test_boss_scream_layout_rows_exist_in_the_generated_sheet() -> void:
 	for dir: String in ["up", "left", "down", "right"]:
 		var row := int(rows.get(dir, -1))
 		assert_true(row >= 0, "scream has a %s row" % dir)
-		assert_true((row + 1) * 96 <= body.get_height(), "scream %s row is inside the sheet" % dir)
+		assert_true((row + 1) * 192 <= body.get_height(), "scream %s row is inside the sheet" % dir)
 		var rect := LayeredSprite.region_for(layout, "scream", dir, 5)
-		assert_eq(rect.size, Vector2(96, 96), "scream frames are 96px")
+		assert_eq(rect.size, Vector2(192, 192), "scream frames are 192px")
 
 
 func test_dead_hexagon_view_frees_immediately() -> void:

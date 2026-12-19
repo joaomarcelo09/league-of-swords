@@ -1,16 +1,16 @@
 {
-  "_comment": "Stacked boss sheet layout for Gorvak the Ashen Warden (data/enemies.json thornback_warden). Same rows and animations as the shared layout plus the phase 2 scream rows 16-19, but 96px frames so the top-heavy beast has room for its war pick and targe. sprite_offset [0, -41] puts the feet on the tile centre (ground line at frame y=89); view_scale 1.5 in enemies.json then draws it about twice the player's height. Both held items sit on the weapon layer: weapon.png (pick + targe) for phase 1 and weapon_phase2.png (cleaver, targe dropped) for phase 2, so the body art is shared by both phases.",
-  "frame_width": 96,
-  "frame_height": 96,
+  "_comment": "Directional 192px Gorvak frames. Layer scale preserves the original footprint; both equipment sheets share the body poses.",
+  "frame_width": 192,
+  "frame_height": 192,
   "frame_size": [
-    96,
-    96
+    192,
+    192
   ],
   "sprite_offset": [
     0,
-    -41
+    -82
   ],
-  "sprite_scale": 1.0,
+  "sprite_scale": 0.5,
   "hp_bar_y_offset": -74.0,
   "hurt_seconds": 0.4,
   "octant_dirs": [
@@ -74,10 +74,10 @@
       "fps": 10.0,
       "loop": false,
       "rows": {
-        "up": 20,
-        "left": 20,
-        "down": 20,
-        "right": 20
+        "up": 25,
+        "left": 26,
+        "down": 27,
+        "right": 28
       }
     },
     "idle": {
@@ -89,10 +89,6 @@
         "left": 22,
         "down": 23,
         "right": 24
-      },
-      "fallback": {
-        "anim": "walk",
-        "frame": 0
       }
     },
     "death": {
@@ -100,12 +96,11 @@
       "fps": 8.0,
       "loop": false,
       "hold_last": true,
-      "source_anim": "hurt",
       "rows": {
-        "up": 20,
-        "left": 20,
-        "down": 20,
-        "right": 20
+        "up": 29,
+        "left": 30,
+        "down": 31,
+        "right": 32
       }
     }
   }

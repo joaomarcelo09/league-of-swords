@@ -82,3 +82,30 @@ func test_boss_view_swaps_the_weapon_texture_and_swaps_it_back() -> void:
 	view.sync()
 	assert_eq(view.weapon_layer, "weapon", "healing back restores phase 1")
 	assert_eq(weapon.texture, phase1_texture, "the phase 1 sheet is restored")
+
+
+func test_phase_swap_keeps_the_transition_frame_and_layer_alignment() -> void:
+	var session := GameSession.new(_zone, _registry)
+	var enemy := session.world.spawn_enemy(BOSS_ID, Vector2i(4, 10))
+	var view := EntityView.new()
+	add_child_autofree(view)
+	view.setup(enemy, _zone_view, _registry)
+	var sprite := view.sprite
+	var body := sprite.get_layer_sprite("body")
+	var weapon := sprite.get_layer_sprite("weapon")
+	for anim: String in ["walk", "slash", "scream", "hurt", "death"]:
+		sprite.play(anim, "left")
+		sprite.advance(0.25)
+		var frame := sprite.current_frame
+		var region := body.region_rect
+		view.hp_ratio = 0.2
+		view._update_weapon_phase()
+		assert_eq(sprite.current_frame, frame, anim)
+		assert_eq(body.region_rect, region, anim)
+		assert_eq(weapon.region_rect, region, anim)
+		assert_eq(view.weapon_layer, "weapon_phase2", anim)
+		view.hp_ratio = 1.0
+		view._update_weapon_phase()
+		assert_eq(sprite.current_frame, frame, anim)
+		assert_eq(weapon.region_rect, region, anim)
+		assert_eq(view.weapon_layer, "weapon", anim)

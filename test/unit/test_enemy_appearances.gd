@@ -104,7 +104,7 @@ func test_boss_has_own_appearance_with_separate_weapon_layer() -> void:
 
 	var layout := CharacterAppearance.load_json(EntityView.layout_path_for(str(boss.get("layout", ""))))
 	assert_false(layout.is_empty(), "boss layout loads")
-	assert_eq(CharacterAppearance.frame_size(layout), Vector2i(96, 96), "boss uses the bigger 96px frame")
+	assert_eq(CharacterAppearance.frame_size(layout), Vector2i(192, 192), "boss uses native 192px frames")
 
 	var built := CharacterAppearance.build_images(appearance, layout)
 	var images: Dictionary = built.get("layers", {})
@@ -385,3 +385,139 @@ func test_guardian_directional_silhouettes_differ() -> void:
 						if (silhouettes[first][pixel] > 0) != (silhouettes[second][pixel] > 0):
 							different_pixels += 1
 					assert_gt(different_pixels, 50, "%s %d %s vs %s silhouette" % [anim, frame_index, directions[first], directions[second]])
+
+
+func _boss_wrists(anim: String, direction: String, frame: int) -> Array[Vector2i]:
+	var side := -1 if direction in ["left", "up"] else 1
+	var bob := 0
+	var lean := 0
+	var fall := 0
+	var weight := 0
+	var shift := Vector2i.ZERO
+	match anim:
+		"walk":
+			bob = [0, -1, -2, -1, 0, -1, -2, -1, 0][frame]
+			weight = [-3, -4, -1, 2, 4, 3, 0, -2, -3][frame]
+		"idle":
+			bob = -frame
+		"scream":
+			bob = [0, -1, -2, -1, -2, -1][frame]
+		"slash":
+			lean = [-5, -8, 4, 9, 5, 0][frame]
+			bob = [-2, -4, 1, 2, 1, 0][frame]
+			shift = [Vector2i(-8, -2), Vector2i(-10, -14), Vector2i(-20, -7), Vector2i(-27, 2), Vector2i(-23, 4), Vector2i.ZERO][frame]
+		"hurt":
+			lean = [-4, -8, -7, -4, -2, 0][frame]
+			bob = [0, 3, 4, 2, 1, 0][frame]
+		"death":
+			fall = [0, 4, 8, 12, 0, 0][frame]
+	if anim == "death" and frame >= 4:
+		var lift := 4 if frame == 4 else 0
+		match direction:
+			"left":
+				return [Vector2i(65, 160 - lift), Vector2i(125, 158 - lift)]
+			"right":
+				return [Vector2i(126, 160 - lift), Vector2i(66, 158 - lift)]
+			"up":
+				return [Vector2i(65, 156 - lift), Vector2i(127, 156 - lift)]
+			"down":
+				return [Vector2i(127, 162 - lift), Vector2i(65, 162 - lift)]
+	if anim == "scream":
+		return [Vector2i(96 + side * 29, 103 + bob), Vector2i(96 - side * 33, 106 + bob)]
+	if anim == "walk":
+		lean = weight if direction in ["up", "down"] else weight * side
+	return [Vector2i(96 + side * (29 + shift.x) + lean + fall / 2, 126 + bob + shift.y + fall), Vector2i(96 - side * 35 + lean + fall / 2, 127 + bob + fall)]
+
+
+func test_boss_phase_sheets_cover_every_direction_and_frame() -> void:
+	var layout := CharacterAppearance.load_json(EntityView.layout_path_for(BOSS_ID))
+	var root := SHEET_DIR + BOSS_ID + "/"
+	var body := CharacterAppearance.load_image(root + "body.png")
+	var phase1 := CharacterAppearance.load_image(root + "weapon.png")
+	var phase2 := CharacterAppearance.load_image(root + "weapon_phase2.png")
+	assert_not_null(body)
+	assert_not_null(phase1)
+	assert_not_null(phase2)
+	if body == null or phase1 == null or phase2 == null:
+		return
+	assert_eq(phase1.get_size(), body.get_size())
+	assert_eq(phase2.get_size(), body.get_size())
+	var walk_rows: Dictionary = layout["animations"]["walk"]["rows"]
+	for direction: String in ["up", "left", "down", "right"]:
+		var row := int(walk_rows[direction])
+		var both_grounded := _boss_ground_boot_pixels(body, row, 0)
+		var one_grounded := _boss_ground_boot_pixels(body, row, 1)
+		assert_gt(both_grounded, one_grounded, direction + " alternates planted and lifted feet")
+		assert_gt(one_grounded, 0, direction + " keeps a planted foot at the ground anchor")
+	var death_rows: Dictionary = layout["animations"]["death"]["rows"]
+	for frame in [4, 5]:
+		var fallen_directions: Array[PackedByteArray] = []
+		for direction: String in ["up", "left", "down", "right"]:
+			var body_rect := Rect2i(frame * 192, int(death_rows[direction]) * 192, 192, 192)
+			var fallen_data := body.get_region(body_rect).get_data()
+			for previous: PackedByteArray in fallen_directions:
+				assert_ne(fallen_data, previous, "death %d preserves the %s facing" % [frame, direction])
+			fallen_directions.append(fallen_data)
+		for sheet: Image in [phase1, phase2]:
+			var weapon_directions: Array[PackedByteArray] = []
+			for direction: String in ["up", "left", "down", "right"]:
+				var weapon_rect := Rect2i(frame * 192, int(death_rows[direction]) * 192, 192, 192)
+				var weapon_data := sheet.get_region(weapon_rect).get_data()
+				for previous: PackedByteArray in weapon_directions:
+					assert_ne(weapon_data, previous, "death weapon %d follows the %s facing" % [frame, direction])
+				weapon_directions.append(weapon_data)
+	for anim: String in ["idle", "walk", "slash", "scream", "hurt", "death"]:
+		var info: Dictionary = layout["animations"][anim]
+		for direction: String in ["up", "left", "down", "right"]:
+			for frame in range(int(info["frame_count"])):
+				var label := "%s %s %d" % [anim, direction, frame]
+				var rect := Rect2i(LayeredSprite.region_for(layout, anim, direction, frame))
+				var body_frame := body.get_region(rect)
+				assert_gt(body_frame.get_used_rect().size.x, 0, label)
+				var pick_frame := phase1.get_region(rect)
+				var cleaver_frame := phase2.get_region(rect)
+				assert_ne(pick_frame.get_data(), cleaver_frame.get_data(), label)
+				for sheet: Image in [phase1, phase2]:
+					var weapon_frame := sheet.get_region(rect)
+					var bounds := weapon_frame.get_used_rect()
+					assert_gt(bounds.size.x, 0, label)
+					assert_gt(bounds.position.x, 0, label)
+					assert_gt(bounds.position.y, 0, label)
+					assert_lt(bounds.end.x, 192, label)
+					assert_lt(bounds.end.y, 192, label)
+					var overlap := false
+					for y in range(bounds.position.y, bounds.end.y):
+						for x in range(bounds.position.x, bounds.end.x):
+							if weapon_frame.get_pixel(x, y).a > 0.0 and body_frame.get_pixel(x, y).a > 0.0:
+								overlap = true
+								break
+						if overlap:
+							break
+					assert_true(overlap, label + " equipment meets the body")
+				var shared_grip := false
+				var grip_bounds := pick_frame.get_used_rect().intersection(cleaver_frame.get_used_rect())
+				for y in range(grip_bounds.position.y, grip_bounds.end.y):
+					for x in range(grip_bounds.position.x, grip_bounds.end.x):
+						if body_frame.get_pixel(x, y).a > 0.0 and pick_frame.get_pixel(x, y).a > 0.0 and cleaver_frame.get_pixel(x, y).a > 0.0:
+							shared_grip = true
+							break
+					if shared_grip:
+						break
+				assert_true(shared_grip, label + " phases share the grip")
+				var wrists := _boss_wrists(anim, direction, frame)
+				var hand := wrists[0]
+				var shield_hand := wrists[1]
+				assert_eq(body_frame.get_pixelv(hand), Color8(212, 121, 63), label + " weapon hand")
+				assert_eq(body_frame.get_pixelv(shield_hand), Color8(212, 121, 63), label + " shield hand")
+				assert_eq(pick_frame.get_pixelv(hand), Color8(103, 48, 30), label + " pick grip")
+				assert_eq(cleaver_frame.get_pixelv(hand), Color8(103, 48, 30), label + " cleaver grip")
+				assert_eq(pick_frame.get_pixelv(shield_hand), Color8(222, 168, 63), label + " targe grip")
+
+
+func _boss_ground_boot_pixels(sheet: Image, row: int, frame: int) -> int:
+	var count := 0
+	for y in range(row * 192 + 174, row * 192 + 178):
+		for x in range(frame * 192, (frame + 1) * 192):
+			if sheet.get_pixel(x, y) == Color8(73, 66, 70):
+				count += 1
+	return count

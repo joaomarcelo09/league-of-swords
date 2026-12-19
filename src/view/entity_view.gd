@@ -364,7 +364,7 @@ func _build_sprite() -> void:
 	# Drawn behind this node's own _draw so the HP bar stays on top of the sprite.
 	new_sprite.show_behind_parent = true
 	new_sprite.set_layer_textures(textures)
-	if type_id in REGULAR_ENEMY_TYPES:
+	if type_id in REGULAR_ENEMY_TYPES or type_id == "thornback_warden":
 		new_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if type_id == "ruin_guardian":
 		new_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
