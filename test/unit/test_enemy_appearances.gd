@@ -392,10 +392,12 @@ func _boss_wrists(anim: String, direction: String, frame: int) -> Array[Vector2i
 	var bob := 0
 	var lean := 0
 	var fall := 0
+	var weight := 0
 	var shift := Vector2i.ZERO
 	match anim:
 		"walk":
-			bob = [-1, -2, -3, -2, -1, 0, -1, -2, -1][frame]
+			bob = [0, -1, -2, -1, 0, -1, -2, -1, 0][frame]
+			weight = [-3, -4, -1, 2, 4, 3, 0, -2, -3][frame]
 		"idle":
 			bob = -frame
 		"scream":
@@ -410,9 +412,20 @@ func _boss_wrists(anim: String, direction: String, frame: int) -> Array[Vector2i
 		"death":
 			fall = [0, 4, 8, 12, 0, 0][frame]
 	if anim == "death" and frame >= 4:
-		return [Vector2i(125, 158), Vector2i(65, 160)]
+		var lift := 4 if frame == 4 else 0
+		match direction:
+			"left":
+				return [Vector2i(65, 160 - lift), Vector2i(125, 158 - lift)]
+			"right":
+				return [Vector2i(126, 160 - lift), Vector2i(66, 158 - lift)]
+			"up":
+				return [Vector2i(65, 156 - lift), Vector2i(127, 156 - lift)]
+			"down":
+				return [Vector2i(127, 162 - lift), Vector2i(65, 162 - lift)]
 	if anim == "scream":
 		return [Vector2i(96 + side * 29, 103 + bob), Vector2i(96 - side * 33, 106 + bob)]
+	if anim == "walk":
+		lean = weight if direction in ["up", "down"] else weight * side
 	return [Vector2i(96 + side * (29 + shift.x) + lean + fall / 2, 126 + bob + shift.y + fall), Vector2i(96 - side * 35 + lean + fall / 2, 127 + bob + fall)]
 
 
@@ -429,6 +442,30 @@ func test_boss_phase_sheets_cover_every_direction_and_frame() -> void:
 		return
 	assert_eq(phase1.get_size(), body.get_size())
 	assert_eq(phase2.get_size(), body.get_size())
+	var walk_rows: Dictionary = layout["animations"]["walk"]["rows"]
+	for direction: String in ["up", "left", "down", "right"]:
+		var row := int(walk_rows[direction])
+		var both_grounded := _boss_ground_boot_pixels(body, row, 0)
+		var one_grounded := _boss_ground_boot_pixels(body, row, 1)
+		assert_gt(both_grounded, one_grounded, direction + " alternates planted and lifted feet")
+		assert_gt(one_grounded, 0, direction + " keeps a planted foot at the ground anchor")
+	var death_rows: Dictionary = layout["animations"]["death"]["rows"]
+	for frame in [4, 5]:
+		var fallen_directions: Array[PackedByteArray] = []
+		for direction: String in ["up", "left", "down", "right"]:
+			var body_rect := Rect2i(frame * 192, int(death_rows[direction]) * 192, 192, 192)
+			var fallen_data := body.get_region(body_rect).get_data()
+			for previous: PackedByteArray in fallen_directions:
+				assert_ne(fallen_data, previous, "death %d preserves the %s facing" % [frame, direction])
+			fallen_directions.append(fallen_data)
+		for sheet: Image in [phase1, phase2]:
+			var weapon_directions: Array[PackedByteArray] = []
+			for direction: String in ["up", "left", "down", "right"]:
+				var weapon_rect := Rect2i(frame * 192, int(death_rows[direction]) * 192, 192, 192)
+				var weapon_data := sheet.get_region(weapon_rect).get_data()
+				for previous: PackedByteArray in weapon_directions:
+					assert_ne(weapon_data, previous, "death weapon %d follows the %s facing" % [frame, direction])
+				weapon_directions.append(weapon_data)
 	for anim: String in ["idle", "walk", "slash", "scream", "hurt", "death"]:
 		var info: Dictionary = layout["animations"][anim]
 		for direction: String in ["up", "left", "down", "right"]:
@@ -475,3 +512,12 @@ func test_boss_phase_sheets_cover_every_direction_and_frame() -> void:
 				assert_eq(pick_frame.get_pixelv(hand), Color8(103, 48, 30), label + " pick grip")
 				assert_eq(cleaver_frame.get_pixelv(hand), Color8(103, 48, 30), label + " cleaver grip")
 				assert_eq(pick_frame.get_pixelv(shield_hand), Color8(222, 168, 63), label + " targe grip")
+
+
+func _boss_ground_boot_pixels(sheet: Image, row: int, frame: int) -> int:
+	var count := 0
+	for y in range(row * 192 + 174, row * 192 + 178):
+		for x in range(frame * 192, (frame + 1) * 192):
+			if sheet.get_pixel(x, y) == Color8(73, 66, 70):
+				count += 1
+	return count
