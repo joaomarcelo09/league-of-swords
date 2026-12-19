@@ -3,6 +3,8 @@ extends Node2D
 
 const DEFAULT_DURATION_S: float = 0.8
 const DEFAULT_RISE_PX: float = 24.0
+const LABEL_POSITION := Vector2(-40, -13)
+const LABEL_SIZE := Vector2(80, 26)
 const DEFAULT_PLAYER_COLOR := Color(1.0, 0.3, 0.3, 1.0)
 const DEFAULT_ENEMY_COLOR := Color(1.0, 0.9, 0.2, 1.0)
 const DEFAULT_HEAL_COLOR := Color(0.35, 1.0, 0.55, 1.0)
@@ -95,12 +97,17 @@ func _default_text_color(
 	return player_color if is_player_damage else enemy_color
 
 
-func _stack_offset(index: int) -> Vector2:
-	var side := -1.0 if index % 2 == 0 else 1.0
-	var pair_index := floori(float(index) / 2.0)
-	var spread := minf(20.0 + float(pair_index) * 10.0, 34.0)
-	var rise := float(pair_index) * 8.0
-	return Vector2(side * spread, -rise)
+static func text_bounds_at(world_pos: Vector2, lane: int) -> Rect2:
+	var start := world_pos + Vector2(0.0, -16.0) + _stack_offset(lane)
+	return Rect2(start + LABEL_POSITION, LABEL_SIZE)
+
+
+func label_bounds() -> Rect2:
+	return Rect2(position + label.position, label.size)
+
+
+static func _stack_offset(index: int) -> Vector2:
+	return Vector2(0.0, -30.0 * float(index))
 
 
 func _setup_label() -> void:
@@ -115,8 +122,8 @@ func _setup_label() -> void:
 	label.add_theme_font_size_override("font_size", 18)
 	label.add_theme_color_override("font_outline_color", Color(0.07, 0.05, 0.05, 0.98))
 	label.add_theme_constant_override("outline_size", 3)
-	label.position = Vector2(-40, -13)
-	label.size = Vector2(80, 26)
+	label.position = LABEL_POSITION
+	label.size = LABEL_SIZE
 
 
 func advance(dt: float) -> void:

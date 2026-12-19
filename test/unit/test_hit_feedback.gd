@@ -74,14 +74,18 @@ func test_player_damage_updates_both_bars_and_feedback_once_per_event() -> void:
 		assert_true(main.camera.shaking)
 	main._update_views()
 	assert_eq(main.camera.shake_seed, 3)
+	main.camera.advance_shake(main.camera.shake_duration_s)
+	assert_false(main.camera.shaking)
+	assert_true(main.player_flash.active)
 	world.apply_damage(99, player, max_hp)
 	main._update_views()
 	assert_eq(main.hud.hp_bar_comp.label.text, "0/%d" % int(round(max_hp)))
 	assert_eq(main.entity_layer.player_hp_bar.ratio, 0.0)
-	assert_eq(main.camera.shake_seed, 3)
+	assert_eq(main.camera.shake_seed, 4)
 	assert_false(main.player_flash.active)
 	assert_eq(main.player_marker.modulate, Color.WHITE)
-	main.player_flash.advance(main.player_flash.duration_s)
+	assert_true(main.camera.shaking)
+	assert_eq(main.pending_player_hit_shakes, 0)
 	main.camera.advance_shake(main.camera.shake_duration_s)
 	main._advance_player_hit_feedback()
 	assert_false(main.player_flash.active)
@@ -89,35 +93,77 @@ func test_player_damage_updates_both_bars_and_feedback_once_per_event() -> void:
 
 
 func test_damage_healing_text_stacks_and_clears_for_dead_targets() -> void:
-	var world := _world()
-	var player := world.spawn("player", Vector2i(2, 2), 4.0, 100.0)
-	var enemy := world.spawn("enemy", Vector2i(3, 2), 1.0, 100.0)
-	var layer := autofree(EntityLayer.new())
-	layer.setup_world(world, null, _registry)
-	world.apply_damage(player.id, enemy, 2.0)
-	world.apply_damage(enemy.id, player, 8.0)
-	world.apply_damage(player.id, enemy, 4.0)
-	world.apply_heal(player.id, player, 3.0)
-	layer.sync()
-	var texts := layer.get_floating_texts()
-	assert_eq(texts.size(), 4)
-	assert_eq(texts[0].text, "-2")
-	assert_eq(texts[2].text, "-4")
-	assert_ne(texts[0].position, texts[2].position)
-	assert_eq(texts[0].target_id, enemy.id)
-	assert_eq(texts[1].text, "-8")
-	assert_eq(texts[1].target_id, player.id)
-	assert_eq(texts[3].text, "+3")
-	assert_true(texts[3].is_healing)
-	assert_eq(texts[3].text_color, FloatingText.DEFAULT_HEAL_COLOR)
-	world.apply_damage(player.id, enemy, 1000.0)
-	layer.sync()
-	texts = layer.get_floating_texts()
-	assert_eq(texts.size(), 2)
-	for text: FloatingText in texts:
-		assert_eq(text.target_id, player.id)
-	layer.clear_floating_texts()
-	assert_eq(layer.get_floating_texts().size(), 0)
+	for tile_px in [32, 64]:
+		var zone := Zone.load_files("res://data/zones/floor1/test_small.map", "res://data/zones/floor1/test_small.json")
+		var world := WorldSim.new(zone, _registry)
+		var player := world.spawn("player", Vector2i(2, 2), 4.0, 100.0)
+		var enemy := world.spawn("enemy", Vector2i(3, 2), 1.0, 100.0)
+		var zone_view := autofree(ZoneView.new())
+		zone_view.tile_px = tile_px
+		var layer := autofree(EntityLayer.new())
+		layer.setup_world(world, zone_view, _registry)
+		world.apply_damage(player.id, enemy, 2.0)
+		world.apply_damage(enemy.id, player, 8.0)
+		world.apply_damage(player.id, enemy, 4.0)
+		world.apply_heal(player.id, player, 3.0)
+		layer.sync()
+		var texts := layer.get_floating_texts()
+		assert_eq(texts.size(), 4)
+		assert_eq(texts[0].text, "-2")
+		assert_eq(texts[2].text, "-4")
+		assert_ne(texts[0].position, texts[2].position)
+		assert_eq(texts[0].target_id, enemy.id)
+		assert_eq(texts[1].text, "-8")
+		assert_eq(texts[1].target_id, player.id)
+		assert_eq(texts[3].text, "+3")
+		assert_true(texts[3].is_healing)
+		assert_eq(texts[3].text_color, FloatingText.DEFAULT_HEAL_COLOR)
+		_assert_text_labels_do_not_overlap(texts)
+		world.apply_damage(player.id, enemy, 1000.0)
+		layer.sync()
+		texts = layer.get_floating_texts()
+		assert_eq(texts.size(), 2)
+		for text: FloatingText in texts:
+			assert_eq(text.target_id, player.id)
+		layer.clear_floating_texts()
+		assert_eq(layer.get_floating_texts().size(), 0)
+
+
+func test_rapid_floating_text_hits_reuse_only_unoccupied_lanes_at_each_scale() -> void:
+	for tile_px in [32, 64]:
+		var world := _world()
+		var player := world.spawn("player", Vector2i(2, 2), 4.0, 100.0)
+		var zone_view := autofree(ZoneView.new())
+		zone_view.tile_px = tile_px
+		var layer := autofree(EntityLayer.new())
+		layer.setup_world(world, zone_view, _registry)
+		world.apply_damage(99, player, 1.0)
+		layer.sync()
+		var first := layer.get_floating_texts()[0]
+		var first_start := first.start_pos
+		first.advance(first.duration_s * 0.2)
+		world.apply_damage(99, player, 1.0)
+		layer.sync()
+		var texts := layer.get_floating_texts()
+		assert_eq(texts.size(), 2)
+		assert_ne(texts[0].stack_index, texts[1].stack_index)
+		_assert_text_labels_do_not_overlap(texts)
+		first.advance(first.duration_s)
+		world.apply_damage(99, player, 1.0)
+		layer.sync()
+		texts = layer.get_floating_texts()
+		assert_eq(texts.size(), 2)
+		assert_eq(texts[1].stack_index, 0)
+		assert_eq(texts[1].start_pos, first_start)
+		_assert_text_labels_do_not_overlap(texts)
+
+
+func _assert_text_labels_do_not_overlap(texts: Array[FloatingText]) -> void:
+	for first_index in range(texts.size()):
+		for second_index in range(first_index + 1, texts.size()):
+			var first_bounds := texts[first_index].label_bounds()
+			var second_bounds := texts[second_index].label_bounds()
+			assert_false(first_bounds.intersects(second_bounds))
 
 
 func test_marker_fallback_receives_the_shared_swing_arc() -> void:
@@ -131,7 +177,7 @@ func test_marker_fallback_receives_the_shared_swing_arc() -> void:
 	main.entity_layer = autofree(EntityLayer.new())
 	main.entity_layer.setup_world(world, main.zone_view, _registry, main.player_marker)
 	main.vfx_layer = _layer(world)
-	main.entity_layer.event_emitted.connect(main.vfx_layer.handle_event)
+	main.entity_layer.visual_event_emitted.connect(main.vfx_layer.handle_event)
 	assert_null(main.player_sprite)
 	world._events.append({"type": "swing_strike", "entity": player.id, "swing_id": 1, "tick": 1, "facing": "up"})
 	main.entity_layer.sync()
@@ -158,6 +204,7 @@ func test_player_death_clears_flash_and_pending_damage_feedback() -> void:
 	assert_false(main.player_flash.active)
 	assert_eq(main.player_marker.modulate, Color.WHITE)
 	assert_eq(main.pending_player_hit_feedback, 0)
+	assert_eq(main.pending_player_hit_shakes, 0)
 	assert_eq(main.entity_layer.get_floating_texts().size(), 0)
 
 
@@ -171,18 +218,73 @@ func test_travel_clears_timed_feedback() -> void:
 	main.player_flash.trigger()
 	main.entity_layer = autofree(EntityLayer.new())
 	main.entity_layer.setup_world(world, null, _registry, marker)
+	main.camera = autofree(GameCamera.new(_registry))
+	main.camera.shake()
 	var text := FloatingText.new()
 	main.entity_layer.floating_texts_root.add_child(text)
 	text.setup(5.0, Vector2.ZERO, false, _registry)
 	main.vfx_layer = _layer(world)
 	main.vfx_layer.spawn_spark(Vector2.ZERO)
+	main.pending_player_hit_feedback = 2
+	main.pending_player_hit_shakes = 2
 	assert_eq(main.entity_layer.get_floating_texts().size(), 1)
 	assert_gt(main.vfx_layer.get_effects().size(), 0)
 	main._handle_travel({"ok": true, "kind": "gate"})
+	assert_eq(main.pending_player_hit_feedback, 0)
+	assert_eq(main.pending_player_hit_shakes, 0)
 	assert_eq(main.entity_layer.get_floating_texts().size(), 0)
 	assert_eq(main.vfx_layer.get_effects().size(), 0)
 	assert_false(main.player_flash.active)
+	assert_false(main.camera.shaking)
 	assert_eq(marker.modulate, Color.WHITE)
+
+
+func test_gate_travel_drains_pretravel_events_without_visual_feedback() -> void:
+	var world := _world()
+	var player := world.spawn("player", Vector2i(2, 2), 4.0)
+	var main := autofree(MainView.new())
+	var session := GameSession.new(world.zone, _registry)
+	var marker := autofree(Node2D.new())
+	var zone_view := autofree(ZoneView.new())
+	var entity_layer := autofree(EntityLayer.new())
+	var camera := autofree(GameCamera.new(_registry))
+	var vfx_layer := _layer(world)
+	session.world = world
+	session.player = player
+	session.last_travel = {"ok": true, "kind": "gate"}
+	main.session = session
+	main.world = world
+	main.player = player
+	main.registry = _registry
+	main.zone_view = zone_view
+	main.player_marker = marker
+	main.player_flash = HitFlash.attach(marker, marker, _registry)
+	main.player_flash.trigger()
+	main.camera = camera
+	main.entity_layer = entity_layer
+	main.entity_layer.setup_world(world, zone_view, _registry, marker)
+	main.entity_layer.camera = camera
+	main.vfx_layer = vfx_layer
+	main.entity_layer.visual_event_emitted.connect(vfx_layer.handle_event)
+	var drained_events: Array[Dictionary] = []
+	entity_layer.event_emitted.connect(func(event: Dictionary) -> void: drained_events.append(event))
+	main.pending_player_hit_feedback = 2
+	main.pending_player_hit_shakes = 2
+	world._events.append({"type": "damage", "source": 99, "target": player.id, "amount": 2.0, "tick": 1})
+	world._events.append({"type": "swing_strike", "entity": player.id, "swing_id": 1, "tick": 1, "facing": "up"})
+	world._events.append({"type": "phase_transition_impact"})
+
+	main._update_views()
+
+	assert_eq(drained_events.size(), 3)
+	assert_eq(entity_layer.last_events.size(), 3)
+	assert_eq(entity_layer.get_floating_texts().size(), 0)
+	assert_eq(entity_layer.get_telegraph_views().size(), 0)
+	assert_eq(vfx_layer.get_effects().size(), 0)
+	assert_eq(camera.shake_seed, 0)
+	assert_false(main.player_flash.active)
+	assert_eq(main.pending_player_hit_feedback, 0)
+	assert_eq(main.pending_player_hit_shakes, 0)
 
 
 func test_damage_and_movement_preserve_swing_until_death() -> void:
