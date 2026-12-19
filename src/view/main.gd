@@ -369,6 +369,8 @@ func _init_game() -> void:
 	if entities_root != null and vfx_layer == null:
 		vfx_layer = VfxLayer.create(entities_root, world, zone_view, registry)
 		event_emitted.connect(vfx_layer.handle_event)
+	if player_sprite is PlayerDesignSprite and vfx_layer != null:
+		player_sprite.set_external_strike_feedback(true)
 
 	# 7c. Draw zone NPCs
 	_create_npc_views()
@@ -587,6 +589,13 @@ func _update_chunks() -> void:
 ## Reacts to a gate/door travel resolved by the session. A gate only changes the
 ## loaded chunks; a door switches the whole zone, so every view is rebound.
 func _handle_travel(travel: Dictionary) -> void:
+	if bool(travel.get("ok", false)) or bool(travel.get("zone_changed", false)):
+		if entity_layer != null:
+			entity_layer.clear_floating_texts()
+		if vfx_layer != null:
+			vfx_layer.clear()
+		if player_flash != null:
+			player_flash.stop()
 	if player_sprite is PlayerDesignSprite:
 		player_sprite.reset_design()
 	if bool(travel.get("zone_changed", false)):
@@ -1881,6 +1890,8 @@ func _install_player_sprite(sprite: LayeredSprite) -> void:
 		player_marker.remove_child(diamond)
 		diamond.queue_free()
 	player_sprite = sprite
+	if sprite is PlayerDesignSprite:
+		sprite.set_external_strike_feedback(vfx_layer != null)
 	var shadow := player_marker.get_node("Shadow") as Polygon2D
 	shadow.visible = not (sprite is PlayerDesignCandidate)
 	var hp_offset := -29.0
@@ -2197,6 +2208,10 @@ func _update_views() -> void:
 		if str(event.get("type", "")) == "damage" and int(event.get("target", -1)) == player.id:
 			pending_player_hit_feedback += 1
 	_advance_player_hit_feedback()
+	if player.dead:
+		pending_player_hit_feedback = 0
+		if player_flash != null:
+			player_flash.stop()
 	_apply_player_armor()
 	if player_sprite is PlayerDesignSprite:
 		player_sprite.sync_player(player, world, events, get_process_delta_time())

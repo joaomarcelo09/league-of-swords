@@ -835,7 +835,7 @@ func test_damage_event_creates_floating_text_with_amount() -> void:
 
 	var ft: FloatingText = texts[0]
 	assert_almost_eq(ft.amount, damage_amount, 0.001)
-	assert_eq(ft.text, "23.5")
+	assert_eq(ft.text, "-23.5")
 	assert_false(ft.is_player_damage)
 
 	# Test rising and fading

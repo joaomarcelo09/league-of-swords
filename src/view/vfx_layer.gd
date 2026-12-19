@@ -11,9 +11,22 @@ const KIND_LINE: String = "line"
 const KIND_CONE: String = "cone"
 const KIND_CIRCLE: String = "circle"
 const KIND_TRAIL: String = "trail"
+const KIND_SLASH: String = "slash"
 const SUPPORTED_KINDS: Array[String] = [KIND_LINE, KIND_CONE, KIND_CIRCLE, KIND_TRAIL]
 ## Hit spark: not a vfx.json kind, built from view.hit.spark_* on any damage (JGT-87).
 const KIND_SPARK: String = "spark"
+const STRIKE_DURATION_S: float = 0.075
+const SLASH_ARC_POINTS: Array[Vector2] = [
+	Vector2(4, -14), Vector2(8, -16), Vector2(12, -16), Vector2(16, -14),
+	Vector2(20, -10), Vector2(22, -6), Vector2(24, -2), Vector2(24, 2),
+	Vector2(22, 6), Vector2(20, 10), Vector2(16, 14), Vector2(12, 16),
+	Vector2(8, 16), Vector2(4, 14),
+]
+const SLASH_CORE_POINTS: Array[Vector2] = [
+	Vector2(6, -10), Vector2(10, -12), Vector2(14, -11), Vector2(18, -8),
+	Vector2(20, -4), Vector2(21, 0), Vector2(20, 4), Vector2(18, 8),
+	Vector2(14, 11), Vector2(10, 12), Vector2(6, 10),
+]
 ## Phase 2 scream impact ring, built from view.transition_impact in balance.json.
 const TRANSITION_IMPACT_KEY: String = "view.transition_impact"
 const DASH_SLOT: String = "E"
@@ -42,6 +55,9 @@ class VfxEffect extends Node2D:
 	var elapsed: float = 0.0
 	## Shape params in pixels: dir (Vector2), length/width/range/angle_deg/radius/to, plus style.
 	var params: Dictionary = {}
+	var source_id: int = -1
+	var target_id: int = -1
+	var swing_id: int = 0
 
 	func _process(delta: float) -> void:
 		if advance(delta):
@@ -82,6 +98,8 @@ class VfxEffect extends Node2D:
 				_draw_trail_fx(c)
 			VfxLayer.KIND_SPARK:
 				_draw_spark_fx(c)
+			VfxLayer.KIND_SLASH:
+				_draw_slash_fx(c)
 
 	func _style(key: String) -> float:
 		return float(params.get(key, VfxLayer.DEFAULTS.get(key, 0.0)))
@@ -152,12 +170,40 @@ class VfxEffect extends Node2D:
 		if count <= 0 or length <= 0.0 or width <= 0.0:
 			return
 		var p := progress()
-		var start_r := float(params.get("inner_px", 0.0)) + float(params.get("reach_px", 0.0)) * p
-		var seg := length * (1.0 - p * 0.5)
+		var pixel_scale := float(params.get("pixel_scale", 1.0))
+		var start_r := (float(params.get("inner_px", 0.0)) + float(params.get("reach_px", 0.0)) * p) * pixel_scale
+		var seg := length * (1.0 - p * 0.5) * pixel_scale
 		var base_angle := float(params.get("angle", 0.0))
+		var block_size := maxf(roundf(width * pixel_scale), 1.0)
+		var core_size := maxf(block_size, 2.0 * pixel_scale)
+		draw_rect(Rect2(Vector2(-core_size, -core_size) * 0.5, Vector2.ONE * core_size), Color(1.0, 0.97, 0.78, c.a))
 		for i in range(count):
 			var d := Vector2.from_angle(base_angle + TAU * float(i) / float(count))
-			draw_line(d * start_r, d * (start_r + seg), c, width, true)
+			var start := (d * start_r).round()
+			var middle := (d * (start_r + seg * 0.5)).round()
+			var tip := (d * (start_r + seg)).round()
+			var size := Vector2.ONE * block_size
+			draw_rect(Rect2(start - size * 0.5, size), Color(1.0, 0.92, 0.54, c.a))
+			draw_rect(Rect2(middle - size * 0.5, size), c)
+			draw_rect(Rect2(tip - size * 0.5, size), c)
+
+	func _draw_slash_fx(c: Color) -> void:
+		var dir: Vector2 = params.get("dir", Vector2.RIGHT)
+		if dir.is_zero_approx() or not dir.is_finite():
+			return
+		var pixel_scale := float(params.get("pixel_scale", 1.0))
+		var across := Vector2(-dir.y, dir.x)
+		var drift := dir * pixel_scale * progress() * 3.0
+		var block_size := maxf(roundf(4.0 * pixel_scale), 1.0)
+		var core_size := maxf(roundf(2.0 * pixel_scale), 1.0)
+		for point: Vector2 in SLASH_ARC_POINTS:
+			var center := (dir * point.x + across * point.y) * pixel_scale + drift
+			draw_rect(Rect2(center.round() - Vector2.ONE * block_size * 0.5, Vector2.ONE * block_size), c)
+		for point: Vector2 in SLASH_CORE_POINTS:
+			var center := (dir * point.x + across * point.y) * pixel_scale + drift
+			draw_rect(Rect2(center.round() - Vector2.ONE * core_size * 0.5, Vector2.ONE * core_size), Color(1.0, 0.85, 0.35, c.a))
+		var hot := dir * 13.0 * pixel_scale + drift
+		draw_rect(Rect2(hot.round() - Vector2.ONE * core_size * 0.5, Vector2.ONE * core_size), Color(1.0, 1.0, 0.82, c.a))
 
 	func _draw_trail_fx(c: Color) -> void:
 		var to: Vector2 = params.get("to", Vector2.ZERO)
@@ -186,6 +232,8 @@ var registry: DataRegistry = null
 ## source entity id -> {"tick", "effect" (line/cone VfxEffect or null), "aimed" (bool),
 ## "vfx_id", "skill_id"} for this tick's latest cast, so later events can refine it.
 var _last_cast: Dictionary = {}
+var _seen_strikes: Dictionary = {}
+var _swing_hit_damage_ticks: Dictionary = {}
 
 
 ## Creates a VfxLayer under `parent` (the world-space entities root) and sets it up.
@@ -199,11 +247,12 @@ static func create(parent: Node, p_world: WorldSim, p_zone_view: ZoneView, p_reg
 
 
 func setup(p_world: WorldSim, p_zone_view: ZoneView, p_registry: DataRegistry) -> void:
+	clear()
 	world = p_world
 	zone_view = p_zone_view
 	registry = p_registry
 	z_index = int(style_value(registry, "z_index"))
-	clear()
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
 func _process(_delta: float) -> void:
@@ -234,8 +283,17 @@ func _draw() -> void:
 ## Frees every live effect.
 func clear() -> void:
 	_last_cast.clear()
+	_seen_strikes.clear()
+	_swing_hit_damage_ticks.clear()
 	for child: Node in get_children():
 		child.queue_free()
+
+
+func clear_entity_effects(entity_id: int) -> void:
+	_last_cast.erase(entity_id)
+	for effect: VfxEffect in get_effects():
+		if effect.source_id == entity_id or effect.target_id == entity_id:
+			effect.queue_free()
 
 
 func get_effects() -> Array[VfxEffect]:
@@ -408,14 +466,17 @@ func spawn_spark(origin_px: Vector2, dir: Vector2 = Vector2.ZERO) -> VfxEffect:
 	fx.color = cfg["color"]
 	fx.duration_s = cfg["duration_s"]
 	fx.position = origin_px
+	cfg["pixel_scale"] = _pixel_scale()
 	cfg["angle"] = dir.angle() if dir.is_finite() and not dir.is_zero_approx() else 0.0
 	fx.params = cfg
+	fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(fx)
 	return fx
 
 
 ## Entry point: called for every sim event (main.event_emitted).
 func handle_event(ev: Dictionary) -> void:
+	_prune_swing_hit_damage_ticks(int(ev.get("tick", 0)))
 	match str(ev.get("type", "")):
 		"skill_cast":
 			_on_skill_cast(ev)
@@ -423,6 +484,10 @@ func handle_event(ev: Dictionary) -> void:
 			_on_damage(ev)
 		"heal":
 			_on_heal(ev)
+		"swing_strike":
+			_on_swing_strike(ev)
+		"death":
+			clear_entity_effects(int(ev.get("target", -1)))
 		"dash":
 			_on_dash(ev)
 		"phase_transition_impact":
@@ -433,14 +498,121 @@ func _tile_px() -> float:
 	return float(zone_view.tile_px) if zone_view != null else 1.0
 
 
+func _pixel_scale() -> float:
+	return _tile_px() / 32.0 if zone_view != null else 1.0
+
+
 func _to_px(entity_pos: Vector2) -> Vector2:
 	return zone_view.entity_to_world(entity_pos) if zone_view != null else entity_pos
+
+
+func _impact_position(entity_pos: Vector2) -> Vector2:
+	if zone_view == null:
+		return entity_pos
+	return _to_px(entity_pos) - Vector2(0.0, _tile_px() * 0.25)
 
 
 func _entity(id: int) -> Entity:
 	if world == null:
 		return null
 	return world.entities.get(id, null) as Entity
+
+
+func _on_swing_strike(ev: Dictionary) -> void:
+	var entity_id := int(ev.get("entity", -1))
+	var swing_id := int(ev.get("swing_id", 0))
+	if entity_id < 0 or swing_id <= 0:
+		return
+	var strike_key := "%d:%d" % [entity_id, swing_id]
+	if _seen_strikes.has(strike_key):
+		return
+	var attacker := _entity(entity_id)
+	if attacker == null or attacker.dead:
+		return
+	var aim := Vector2.ZERO
+	var aim_value: Variant = ev.get("aim", Vector2.ZERO)
+	if aim_value is Vector2:
+		aim = aim_value
+	var dir := strike_direction(str(ev.get("facing", "")), aim)
+	_seen_strikes[strike_key] = true
+	var pixel_scale := _pixel_scale()
+	var across := Vector2(-dir.y, dir.x)
+	var lane := 4.0 if swing_id % 2 == 0 else -4.0
+	_spawn_swing_slash(attacker, int(ev.get("target", -1)), swing_id, dir, across, lane, pixel_scale)
+	if bool(ev.get("hit", false)):
+		_spawn_swing_impact(ev, attacker, swing_id, lane, pixel_scale)
+
+
+func _spawn_swing_slash(
+	attacker: Entity,
+	target_id: int,
+	swing_id: int,
+	dir: Vector2,
+	across: Vector2,
+	lane: float,
+	pixel_scale: float
+) -> void:
+	var fx := VfxEffect.new()
+	fx.kind = KIND_SLASH
+	fx.color = Color(1.0, 0.42, 0.16, 1.0)
+	fx.duration_s = STRIKE_DURATION_S
+	fx.position = _to_px(attacker.pos) - Vector2(0.0, _tile_px() * 0.3) + across * lane * pixel_scale
+	fx.params = {"dir": dir, "pixel_scale": pixel_scale}
+	fx.source_id = attacker.id
+	fx.target_id = target_id
+	fx.swing_id = swing_id
+	fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(fx)
+
+
+func _spawn_swing_impact(
+	ev: Dictionary,
+	attacker: Entity,
+	swing_id: int,
+	lane: float,
+	pixel_scale: float
+) -> void:
+	var entity_id := attacker.id
+	var target_id := int(ev.get("target", -1))
+	var target := _entity(target_id)
+	if target == null:
+		return
+	var damage_key := _swing_damage_key(entity_id, target_id, int(ev.get("tick", 0)))
+	_swing_hit_damage_ticks[damage_key] = int(ev.get("tick", 0))
+	var impact_dir := target.pos - attacker.pos
+	var impact_origin := _impact_position(target.pos) + Vector2(-impact_dir.y, impact_dir.x).normalized() * lane * pixel_scale
+	var impact := spawn_spark(impact_origin, impact_dir)
+	if impact != null:
+		impact.source_id = entity_id
+		impact.target_id = target_id
+		impact.swing_id = swing_id
+
+
+static func strike_direction(facing: String, aim: Vector2 = Vector2.ZERO) -> Vector2:
+	match facing.to_lower():
+		"up", "north":
+			return Vector2.UP
+		"down", "south":
+			return Vector2.DOWN
+		"left", "west":
+			return Vector2.LEFT
+		"right", "east":
+			return Vector2.RIGHT
+	if aim.is_finite() and not aim.is_zero_approx():
+		if absf(aim.x) >= absf(aim.y):
+			return Vector2.RIGHT if aim.x >= 0.0 else Vector2.LEFT
+		return Vector2.DOWN if aim.y >= 0.0 else Vector2.UP
+	return Vector2.DOWN
+
+
+func _swing_damage_key(source_id: int, target_id: int, tick: int) -> String:
+	return "%d:%d:%d" % [source_id, target_id, tick]
+
+
+func _prune_swing_hit_damage_ticks(current_tick: int) -> void:
+	for key: String in _swing_hit_damage_ticks.keys():
+		if int(_swing_hit_damage_ticks[key]) < current_tick - 1:
+			_swing_hit_damage_ticks.erase(key)
 
 
 func _on_skill_cast(ev: Dictionary) -> void:
@@ -470,7 +642,11 @@ func _on_skill_cast(ev: Dictionary) -> void:
 				"dir": dir, "range": shape["range"] * tp, "angle_deg": shape["angle_deg"]})
 		KIND_CIRCLE:
 			var center: Vector2 = caster.pos + dir * float(shape["range"])
-			spawn_effect(vfx_id, _to_px(center), {"radius": shape["radius"] * tp, "fixed_radius": skill_id == "turning_blade"})
+			var circle_fx := spawn_effect(vfx_id, _to_px(center), {"radius": shape["radius"] * tp, "fixed_radius": skill_id == "turning_blade"})
+			if circle_fx != null:
+				circle_fx.source_id = source_id
+	if fx != null:
+		fx.source_id = source_id
 	_last_cast[source_id] = {
 		"tick": int(ev.get("tick", 0)),
 		"effect": fx,
@@ -484,7 +660,10 @@ func _on_skill_cast(ev: Dictionary) -> void:
 ## Every hit sparks at its target; damage from a caster in the same tick as its cast
 ## also points the line/cone at the hit.
 func _on_damage(ev: Dictionary) -> void:
-	_spark_at_target(ev)
+	var damage_key := _swing_damage_key(
+		int(ev.get("source", -1)), int(ev.get("target", -1)), int(ev.get("tick", 0)))
+	if not _swing_hit_damage_ticks.has(damage_key):
+		_spark_at_target(ev)
 	var cast: Dictionary = _last_cast.get(int(ev.get("source", -1)), {})
 	if cast.is_empty() or bool(cast["aimed"]) or int(cast["tick"]) != int(ev.get("tick", 0)):
 		return
@@ -502,9 +681,13 @@ func _spark_at_target(ev: Dictionary) -> void:
 	var target := _entity(int(ev.get("target", -1)))
 	if target == null:
 		return
-	var source := _entity(int(ev.get("source", -1)))
+	var source_id := int(ev.get("source", -1))
+	var source := _entity(source_id)
 	var dir := (target.pos - source.pos) if source != null else Vector2.ZERO
-	spawn_spark(_to_px(target.pos), dir)
+	var fx := spawn_spark(_impact_position(target.pos), dir)
+	if fx != null:
+		fx.source_id = source_id
+		fx.target_id = target.id
 
 
 ## A heal on someone other than the caster gets its own ring at the healed target.
@@ -520,7 +703,10 @@ func _on_heal(ev: Dictionary) -> void:
 	var shape := shape_params(registry, str(cast["skill_id"]), KIND_CIRCLE)
 	if target == null or shape.is_empty():
 		return
-	spawn_effect(str(cast["vfx_id"]), _to_px(target.pos), {"radius": shape["radius"] * _tile_px()})
+	var fx := spawn_effect(str(cast["vfx_id"]), _to_px(target.pos), {"radius": shape["radius"] * _tile_px()})
+	if fx != null:
+		fx.source_id = source_id
+		fx.target_id = target_id
 
 
 ## Phase 2 scream impact: one fast expanding ring at the charged origin, as wide as
@@ -541,6 +727,7 @@ func _on_transition_impact(ev: Dictionary) -> void:
 	fx.color = cfg["color"]
 	fx.duration_s = cfg["duration_s"]
 	fx.position = _to_px(origin_v as Vector2)
+	fx.source_id = int(ev.get("source", -1))
 	var style := {}
 	for key: String in DEFAULTS.keys():
 		style[key] = style_value(registry, key)
@@ -565,7 +752,9 @@ func _on_dash(ev: Dictionary) -> void:
 	if def.is_empty() or str(def["kind"]) != KIND_TRAIL:
 		return
 	var from_px := _to_px(from_v as Vector2)
-	spawn_effect(vfx_id, from_px, {"to": _to_px(to_v as Vector2) - from_px})
+	var fx := spawn_effect(vfx_id, from_px, {"to": _to_px(to_v as Vector2) - from_px})
+	if fx != null:
+		fx.source_id = int(ev.get("entity", -1))
 
 
 ## Cast direction (the event carries no aim): nearest living foe of another kind, else

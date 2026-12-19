@@ -63,10 +63,7 @@ func reset() -> void:
 			if is_instance_valid(child):
 				child.queue_free()
 
-	if floating_texts_root != null:
-		for child: Node in floating_texts_root.get_children():
-			if is_instance_valid(child):
-				child.queue_free()
+	clear_floating_texts()
 
 	last_events.clear()
 
@@ -293,8 +290,12 @@ func _handle_sim_event(event: Dictionary) -> void:
 			_spawn_telegraph(event)
 			_notify_view_attack(event)
 		"damage":
-			_spawn_floating_text(event)
+			_spawn_floating_text(event, false)
 			_notify_view_hurt(event)
+		"heal":
+			_spawn_floating_text(event, true)
+		"death":
+			_clear_floating_texts_for(int(event.get("target", -1)))
 		"phase_transition_impact":
 			_shake_camera()
 
@@ -337,7 +338,7 @@ func _spawn_telegraph(event: Dictionary) -> void:
 	telegraph.setup(event, tile_px, registry, world.tick_length)
 
 
-func _spawn_floating_text(event: Dictionary) -> void:
+func _spawn_floating_text(event: Dictionary, is_healing: bool) -> void:
 	_init_containers()
 	var target_id: int = int(event.get("target", 0))
 	var target_entity: Entity = world.get_entity(target_id) if world != null else null
@@ -355,7 +356,31 @@ func _spawn_floating_text(event: Dictionary) -> void:
 	var amount: float = float(event.get("amount", 0.0))
 	var ft := FloatingText.new()
 	floating_texts_root.add_child(ft)
-	ft.setup(amount, world_pos, is_player, registry)
+	ft.setup(amount, world_pos, is_player, registry, is_healing, _next_text_lane(target_id), target_id)
+
+
+func _next_text_lane(target_id: int) -> int:
+	var lane := 0
+	for text: FloatingText in get_floating_texts():
+		if text.target_id == target_id and not text.is_queued_for_deletion():
+			lane += 1
+	return lane
+
+
+func _clear_floating_texts_for(target_id: int) -> void:
+	if floating_texts_root == null:
+		return
+	for child: Node in floating_texts_root.get_children():
+		if child is FloatingText and (child as FloatingText).target_id == target_id:
+			child.queue_free()
+
+
+func clear_floating_texts() -> void:
+	if floating_texts_root == null:
+		return
+	for child: Node in floating_texts_root.get_children():
+		if is_instance_valid(child):
+			child.queue_free()
 
 
 func get_entity_view(id: int) -> EntityView:
@@ -383,6 +408,6 @@ func get_floating_texts() -> Array[FloatingText]:
 	var result: Array[FloatingText] = []
 	if floating_texts_root != null:
 		for child: Node in floating_texts_root.get_children():
-			if child is FloatingText:
+			if child is FloatingText and not child.is_queued_for_deletion():
 				result.append(child)
 	return result

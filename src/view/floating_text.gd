@@ -5,6 +5,7 @@ const DEFAULT_DURATION_S: float = 0.8
 const DEFAULT_RISE_PX: float = 24.0
 const DEFAULT_PLAYER_COLOR := Color(1.0, 0.3, 0.3, 1.0)
 const DEFAULT_ENEMY_COLOR := Color(1.0, 0.9, 0.2, 1.0)
+const DEFAULT_HEAL_COLOR := Color(0.35, 1.0, 0.55, 1.0)
 
 var amount: float = 0.0
 var text: String = ""
@@ -13,6 +14,9 @@ var duration_s: float = DEFAULT_DURATION_S
 var rise_px: float = DEFAULT_RISE_PX
 var start_pos: Vector2 = Vector2.ZERO
 var is_player_damage: bool = false
+var is_healing: bool = false
+var target_id: int = -1
+var stack_index: int = 0
 var text_color: Color = DEFAULT_ENEMY_COLOR
 
 var label: Label = null
@@ -22,27 +26,34 @@ func setup(
 	p_amount: float,
 	p_world_pos: Vector2,
 	p_is_player_damage: bool,
-	registry: DataRegistry = null
+	registry: DataRegistry = null,
+	p_is_healing: bool = false,
+	p_stack_index: int = 0,
+	p_target_id: int = -1
 ) -> void:
 	amount = p_amount
-	start_pos = p_world_pos
-	position = start_pos
+	is_healing = p_is_healing
+	stack_index = maxi(p_stack_index, 0)
+	target_id = p_target_id
 	is_player_damage = p_is_player_damage
+	start_pos = p_world_pos + Vector2(0.0, -16.0) + _stack_offset(stack_index)
+	position = start_pos
 	z_index = 100
 
 	_load_balance_config(registry)
 
-	if is_equal_approx(amount, roundf(amount)):
-		text = str(int(roundf(amount)))
+	if is_equal_approx(absf(amount), roundf(absf(amount))):
+		text = str(int(roundf(absf(amount))))
 	else:
-		text = "%.1f" % amount
+		text = "%.1f" % absf(amount)
+	text = ("+" if is_healing else "-") + text
 
 	_setup_label()
 
 
 func _load_balance_config(registry: DataRegistry) -> void:
 	if registry == null:
-		text_color = DEFAULT_PLAYER_COLOR if is_player_damage else DEFAULT_ENEMY_COLOR
+		text_color = _default_text_color()
 		return
 
 	var dur_val: Variant = registry.get_balance("view.damage_text_duration_s")
@@ -72,7 +83,24 @@ func _load_balance_config(registry: DataRegistry) -> void:
 	else:
 		push_warning("FloatingText: missing balance key 'view.damage_enemy_color'")
 
-	text_color = player_col if is_player_damage else enemy_col
+	text_color = _default_text_color(player_col, enemy_col)
+
+
+func _default_text_color(
+	player_color: Color = DEFAULT_PLAYER_COLOR,
+	enemy_color: Color = DEFAULT_ENEMY_COLOR
+) -> Color:
+	if is_healing:
+		return DEFAULT_HEAL_COLOR
+	return player_color if is_player_damage else enemy_color
+
+
+func _stack_offset(index: int) -> Vector2:
+	var side := -1.0 if index % 2 == 0 else 1.0
+	var pair_index := floori(float(index) / 2.0)
+	var spread := minf(20.0 + float(pair_index) * 10.0, 34.0)
+	var rise := float(pair_index) * 8.0
+	return Vector2(side * spread, -rise)
 
 
 func _setup_label() -> void:
@@ -84,8 +112,11 @@ func _setup_label() -> void:
 	label.modulate = text_color
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.position = Vector2(-30, -10)
-	label.size = Vector2(60, 20)
+	label.add_theme_font_size_override("font_size", 18)
+	label.add_theme_color_override("font_outline_color", Color(0.07, 0.05, 0.05, 0.98))
+	label.add_theme_constant_override("outline_size", 3)
+	label.position = Vector2(-40, -13)
+	label.size = Vector2(80, 26)
 
 
 func advance(dt: float) -> void:
