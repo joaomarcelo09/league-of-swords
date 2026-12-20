@@ -139,3 +139,24 @@ func test_notice_input_priority_and_range() -> void:
 	input.handle_input(click, Vector2(7.5, 0.5))
 	assert_signal_emitted(input, "safety_notice_interact")
 	assert_false(input.is_holding_right)
+
+
+func test_safety_notice_reading_surface_and_close() -> void:
+	var panel := SafetyNoticePanel.new()
+	add_child_autofree(panel)
+	panel.open()
+	var scroll := panel.get_node("Content/Scroll") as ScrollContainer
+	var text := scroll.get_node("Text") as Label
+	var button := panel.get_node("Content/CloseButton") as Button
+	assert_true(panel.is_in_group("world_input_blocker"))
+	assert_eq(text.text, SafetyNoticePanel.NOTICE)
+	assert_eq(text.theme_type_variation, &"ReadingBody")
+	assert_true(scroll.follow_focus)
+	button.pressed.emit()
+	assert_false(panel.visible)
+	panel.open()
+	var cancel := InputEventAction.new()
+	cancel.action = "ui_cancel"
+	cancel.pressed = true
+	panel._unhandled_input(cancel)
+	assert_false(panel.visible)

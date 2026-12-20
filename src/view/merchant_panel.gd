@@ -141,132 +141,119 @@ func _init() -> void:
 	field_tonic_label = Label.new()
 	field_tonic_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	field_tonic_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	content.add_child(field_tonic_label)
 
 	field_tonic_button = Button.new()
 	field_tonic_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
 	field_tonic_button.pressed.connect(_on_field_tonic_pressed)
-	content.add_child(field_tonic_button)
+	_add_quest_section(content, field_tonic_label, field_tonic_button)
 
 	reinforced_vest_label = Label.new()
 	reinforced_vest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	reinforced_vest_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	content.add_child(reinforced_vest_label)
 
 	reinforced_vest_button = Button.new()
 	reinforced_vest_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
 	reinforced_vest_button.pressed.connect(_on_reinforced_vest_pressed)
-	content.add_child(reinforced_vest_button)
+	_add_quest_section(content, reinforced_vest_label, reinforced_vest_button)
 
 	wardens_edge_label = Label.new()
 	wardens_edge_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	wardens_edge_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	content.add_child(wardens_edge_label)
 
 	wardens_edge_button = Button.new()
 	wardens_edge_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
 	wardens_edge_button.pressed.connect(_on_wardens_edge_pressed)
-	content.add_child(wardens_edge_button)
+	_add_quest_section(content, wardens_edge_label, wardens_edge_button)
 
 	training_sword_label = Label.new()
 	training_sword_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	training_sword_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	content.add_child(training_sword_label)
 
 	training_sword_button = Button.new()
 	training_sword_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
 	training_sword_button.pressed.connect(_on_training_sword_pressed)
-	content.add_child(training_sword_button)
+	_add_quest_section(content, training_sword_label, training_sword_button)
 
 	quest_label = Label.new()
 	quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	quest_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	content.add_child(quest_label)
 
 	quest_button = Button.new()
 	quest_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
 	quest_button.pressed.connect(_on_quest_pressed)
-	content.add_child(quest_button)
+	_add_quest_section(content, quest_label, quest_button)
 
 	slime_label = Label.new()
 	slime_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	slime_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	content.add_child(slime_label)
 
 	slime_button = Button.new()
 	slime_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
 	slime_button.pressed.connect(_on_slime_pressed)
-	content.add_child(slime_button)
+	_add_quest_section(content, slime_label, slime_button)
 
 	bat_label = Label.new()
 	bat_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	bat_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	content.add_child(bat_label)
 
 	bat_button = Button.new()
 	bat_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
 	bat_button.pressed.connect(_on_bat_pressed)
-	content.add_child(bat_button)
+	_add_quest_section(content, bat_label, bat_button)
 
 	supply_label = Label.new()
 	supply_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	supply_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	content.add_child(supply_label)
 
 	supply_button = Button.new()
 	supply_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
 	supply_button.pressed.connect(_on_supply_pressed)
-	content.add_child(supply_button)
+	_add_quest_section(content, supply_label, supply_button)
 
 	note_label = Label.new()
 	note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	content.add_child(note_label)
 
 	note_button = Button.new()
 	note_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
 	note_button.pressed.connect(_on_note_pressed)
-	content.add_child(note_button)
+	_add_quest_section(content, note_label, note_button)
 
 	ledger_label = Label.new()
 	ledger_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ledger_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	content.add_child(ledger_label)
 
 	ledger_button = Button.new()
 	ledger_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
 	ledger_button.pressed.connect(_on_ledger_pressed)
-	content.add_child(ledger_button)
+	_add_quest_section(content, ledger_label, ledger_button)
 
 	tool_label = Label.new()
 	tool_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tool_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	content.add_child(tool_label)
 
 	tool_button = Button.new()
 	tool_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
 	tool_button.pressed.connect(_on_tool_pressed)
-	content.add_child(tool_button)
+	_add_quest_section(content, tool_label, tool_button)
 
 	herb_label = Label.new()
 	herb_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	herb_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	content.add_child(herb_label)
 
 	herb_button = Button.new()
 	herb_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
 	herb_button.pressed.connect(_on_herb_pressed)
-	content.add_child(herb_button)
+	_add_quest_section(content, herb_label, herb_button)
 
 	marker_label = Label.new()
 	marker_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	marker_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
-	content.add_child(marker_label)
 
 	marker_button = Button.new()
 	marker_button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
 	marker_button.pressed.connect(_on_marker_pressed)
-	content.add_child(marker_button)
+	_add_quest_section(content, marker_label, marker_button)
 
 	skill_box = VBoxContainer.new()
 	content.add_child(skill_box)
@@ -316,6 +303,56 @@ func _init() -> void:
 
 	_style_buttons(vbox)
 	visible = false
+
+
+func _add_quest_section(content: VBoxContainer, label: Label, button: Button) -> void:
+	var panel := PanelContainer.new()
+	panel.theme_type_variation = &"QuestOffer"
+	content.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	panel.add_child(box)
+	label.theme_type_variation = &"QuestBody"
+	box.add_child(label)
+	box.add_child(button)
+
+
+func _style_quest_section(label: Label, button: Button, state: String, error: String) -> void:
+	var panel := label.get_parent().get_parent() as PanelContainer
+	panel.visible = label.visible
+	var style := &"QuestOffer"
+	if not error.is_empty():
+		style = &"QuestFailed"
+	elif state == "completed":
+		style = &"QuestComplete"
+	elif state == "active" or state == "seeking":
+		style = &"QuestActive"
+		if button.visible and not button.disabled:
+			style = &"QuestReady"
+	elif state == "unavailable":
+		style = &"QuestUnavailable"
+	panel.theme_type_variation = style
+
+
+func _style_quest_sections() -> void:
+	_style_quest_section(quest_label, quest_button, str(quest_flags.get("diamond_quest", "not_started")), quest_error)
+	_style_quest_section(slime_label, slime_button, str(quest_flags.get("q12_slime.state", "not_started")), slime_error)
+	_style_quest_section(bat_label, bat_button, str(quest_flags.get("q13_bat.state", "not_started")), bat_error)
+	_style_quest_section(supply_label, supply_button, str(quest_flags.get("q03_supply_request.state", "not_started")), supply_error)
+	_style_quest_section(note_label, note_button, str(quest_flags.get("q03_tavi_note.state", "not_started")), note_error)
+	_style_quest_section(ledger_label, ledger_button, str(quest_flags.get("q03_ledger.state", "not_started")), ledger_error)
+	_style_quest_section(tool_label, tool_button, str(quest_flags.get("q03_tool.state", "not_started")), tool_error)
+	_style_quest_section(herb_label, herb_button, str(quest_flags.get("q03_herb.state", "not_started")), herb_error)
+	_style_quest_section(marker_label, marker_button, str(quest_flags.get("q03_marker.state", "not_started")), marker_error)
+	_style_quest_section(field_tonic_label, field_tonic_button, "completed" if quest_flags.get("i14_field_tonic.claimed", false) else "not_started", field_tonic_error)
+	_style_quest_section(reinforced_vest_label, reinforced_vest_button, "completed" if quest_flags.get("i12_reinforced_vest.claimed", false) else "not_started", reinforced_vest_error)
+	_style_quest_section(training_sword_label, training_sword_button, "completed" if quest_flags.get("i09_training_sword.claimed", false) else "not_started", training_sword_error)
+	var edge_state := "unavailable"
+	if quest_flags.get("i11_wardens_edge.claimed", false):
+		edge_state = "completed"
+	elif bosses_defeated.has("floor1_warden"):
+		edge_state = "not_started"
+	_style_quest_section(wardens_edge_label, wardens_edge_button, edge_state, wardens_edge_error)
 
 
 func _style_buttons(node: Node) -> void:
@@ -393,6 +430,7 @@ func refresh() -> void:
 	_refresh_tool()
 	_refresh_herb()
 	_refresh_marker()
+	_style_quest_sections()
 	for child: Node in rows_vbox.get_children():
 		rows_vbox.remove_child(child)
 		child.queue_free()

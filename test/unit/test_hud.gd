@@ -1396,3 +1396,86 @@ func test_inventory_rows_retain_selection_and_present_errors() -> void:
 	hud._on_inventory_item_activated(sword)
 	assert_eq(hud.inventory_feedback.text, "")
 	assert_false((hud.inventory_feedback.get_parent() as Control).visible)
+
+
+func test_quest_sections_show_offer_progress_ready_and_completion() -> void:
+	var sections := [
+		["quest", "floor1_city_merchant", "floor1_city_merchant", "diamond_quest", "seeking", "quest_diamond"],
+		["slime", "floor1_watchkeeper", "floor1_watchkeeper", "q12_slime.state", "active", ""],
+		["bat", "floor1_watchkeeper", "floor1_watchkeeper", "q13_bat.state", "active", ""],
+		["supply", "floor1_apothecary", "floor1_city_merchant", "q03_supply_request.state", "active", "q03_supply_request"],
+		["note", "floor1_city_merchant", "floor1_smith", "q03_tavi_note.state", "active", "q03_tavi_note"],
+		["ledger", "floor1_city_merchant", "floor1_city_merchant", "q03_ledger.state", "active", "q03_ledger"],
+		["tool", "floor1_smith", "floor1_smith", "q03_tool.state", "active", "q03_tool"],
+		["herb", "floor1_apothecary", "floor1_apothecary", "q03_herb.state", "active", "q03_herb"],
+		["marker", "floor1_cartographer", "floor1_cartographer", "q03_marker.state", "active", "q03_marker"],
+	]
+	for section: Array in sections:
+		var panel := MerchantPanel.new()
+		add_child_autofree(panel)
+		var flags := {}
+		panel.open_for({"id": section[1]}, _inventory, _item_db, "character:1", flags)
+		var label: Label = panel.get(section[0] + "_label")
+		var button: Button = panel.get(section[0] + "_button")
+		var card := label.get_parent().get_parent() as PanelContainer
+		assert_true(card.visible, section[0])
+		assert_true(button.visible, section[0])
+		assert_false(button.disabled, section[0])
+		assert_eq(card.theme_type_variation, &"QuestOffer", section[0])
+		flags[section[3]] = section[4]
+		panel.merchant_id = section[2]
+		panel.refresh()
+		assert_true(button.disabled, section[0])
+		assert_eq(card.theme_type_variation, &"QuestActive", section[0])
+		if section[0] == "slime":
+			flags["q12_slime.count"] = 3
+		elif section[0] == "bat":
+			flags["q13_bat.count"] = 3
+		else:
+			_inventory.create(section[5], "character:1")
+		panel.refresh()
+		assert_false(button.disabled, section[0])
+		assert_eq(card.theme_type_variation, &"QuestReady", section[0])
+		panel.set(section[0] + "_error", "That did not work. Please try again.")
+		panel.refresh()
+		assert_eq(card.theme_type_variation, &"QuestFailed", section[0])
+		panel.set(section[0] + "_error", "")
+		flags[section[3]] = "completed"
+		panel.refresh()
+		assert_true(card.visible, section[0])
+		assert_false(button.visible, section[0])
+		assert_eq(card.theme_type_variation, &"QuestComplete", section[0])
+
+
+func test_item_reward_sections_and_failed_claim() -> void:
+	var sections := [
+		["field_tonic", "floor1_apothecary", "i14_field_tonic.claimed"],
+		["reinforced_vest", "floor1_city_merchant", "i12_reinforced_vest.claimed"],
+		["training_sword", "floor1_smith", "i09_training_sword.claimed"],
+		["wardens_edge", "floor1_watchkeeper", "i11_wardens_edge.claimed"],
+	]
+	for section: Array in sections:
+		var panel := MerchantPanel.new()
+		add_child_autofree(panel)
+		var flags := {}
+		var bosses: Array[String] = ["floor1_warden"]
+		panel.open_for({"id": section[1]}, _inventory, _item_db, "character:1", flags, bosses)
+		var label: Label = panel.get(section[0] + "_label")
+		var button: Button = panel.get(section[0] + "_button")
+		var card := label.get_parent().get_parent() as PanelContainer
+		assert_true(button.visible, section[0])
+		assert_eq(card.theme_type_variation, &"QuestOffer", section[0])
+		button.pressed.emit()
+		assert_string_contains(label.text, "Could not save")
+		assert_eq(card.theme_type_variation, &"QuestFailed", section[0])
+		panel.set(section[0] + "_error", "")
+		flags[section[2]] = true
+		panel.refresh()
+		assert_false(button.visible, section[0])
+		assert_eq(card.theme_type_variation, &"QuestComplete", section[0])
+		if section[0] == "wardens_edge":
+			flags[section[2]] = false
+			panel.bosses_defeated.clear()
+			panel.refresh()
+			assert_false(button.visible)
+			assert_eq(card.theme_type_variation, &"QuestUnavailable")
