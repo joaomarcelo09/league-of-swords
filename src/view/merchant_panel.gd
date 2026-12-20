@@ -9,13 +9,13 @@ signal quest_changed
 signal items_acquired(def_ids: Array[String])
 signal closed
 
-const PANEL_WIDTH: float = 360.0
-const PANEL_HEIGHT: float = 300.0
-const LIST_HEIGHT: float = 190.0
+const INTERFACE_THEME: Theme = preload("res://assets/ui/interface_theme.tres")
+
+const PANEL_WIDTH: float = 420.0
+const PANEL_HEIGHT: float = 430.0
+const LIST_HEIGHT: float = 320.0
 const TITLE_FONT_SIZE: int = 18
 const BODY_FONT_SIZE: int = 12
-const BG_COLOR := Color(0.08, 0.1, 0.14, 0.95)
-const BORDER_COLOR := Color(0.75, 0.62, 0.3, 0.95)
 const TITLE_COLOR := Color(1.0, 0.88, 0.55, 1.0)
 const BODY_COLOR := Color(0.88, 0.92, 1.0, 1.0)
 const EMPTY_COLOR := Color(0.6, 0.65, 0.7, 0.85)
@@ -105,13 +105,8 @@ func _init() -> void:
 	custom_minimum_size = Vector2(PANEL_WIDTH, PANEL_HEIGHT)
 	size = custom_minimum_size
 
-	var style := StyleBoxFlat.new()
-	style.bg_color = BG_COLOR
-	style.border_color = BORDER_COLOR
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(12.0)
-	add_theme_stylebox_override("panel", style)
+	theme = INTERFACE_THEME
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 	var vbox := VBoxContainer.new()
 	vbox.name = "VBox"
@@ -121,23 +116,27 @@ func _init() -> void:
 	title_label = Label.new()
 	title_label.name = "TitleLabel"
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_label.add_theme_font_size_override("font_size", TITLE_FONT_SIZE)
 	title_label.add_theme_color_override("font_color", TITLE_COLOR)
 	title_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.9))
 	title_label.add_theme_constant_override("shadow_offset_x", 1)
 	title_label.add_theme_constant_override("shadow_offset_y", 1)
 	vbox.add_child(title_label)
-	outfit_box = VBoxContainer.new()
-	vbox.add_child(outfit_box)
 
 	var scroll := ScrollContainer.new()
 	scroll.name = "Scroll"
 	scroll.custom_minimum_size = Vector2(0.0, LIST_HEIGHT)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vbox.add_child(scroll)
 	var content := VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(content)
+	content.add_theme_constant_override("separation", 6)
+	outfit_box = VBoxContainer.new()
+	content.add_child(outfit_box)
 
 	field_tonic_label = Label.new()
 	field_tonic_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -288,8 +287,14 @@ func _init() -> void:
 	for slot: String in ["Q", "W", "R"]:
 		var button := Button.new()
 		button.text = "Assign " + slot
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(_on_skill_assign.bind(slot))
 		skill_slots.add_child(button)
+
+	var stock_title := Label.new()
+	stock_title.text = "Stock"
+	stock_title.add_theme_color_override("font_color", TITLE_COLOR)
+	content.add_child(stock_title)
 
 	rows_vbox = VBoxContainer.new()
 	rows_vbox.name = "Rows"
@@ -309,7 +314,17 @@ func _init() -> void:
 	close_button.pressed.connect(close)
 	btn_center.add_child(close_button)
 
+	_style_buttons(vbox)
 	visible = false
+
+
+func _style_buttons(node: Node) -> void:
+	if node is Button and not node is OptionButton:
+		var button := node as Button
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
+	for child: Node in node.get_children():
+		_style_buttons(child)
 
 
 ## Centres the panel in a viewport of the given size.
@@ -404,6 +419,7 @@ func refresh() -> void:
 		name_label.name = "NameLabel"
 		name_label.text = str(row["name"])
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		name_label.add_theme_font_size_override("font_size", BODY_FONT_SIZE)
 		name_label.add_theme_color_override("font_color", BODY_COLOR)
 		hbox.add_child(name_label)
@@ -444,6 +460,7 @@ func _add_outfit_controls() -> void:
 		if not claimed:
 			var claim := Button.new()
 			claim.text = "Claim %s outfit" % outfit.capitalize()
+			_style_buttons(claim)
 			claim.pressed.connect(_on_outfit_pressed.bind("claim_surveyor" if surveyor else "claim_workshop"))
 			outfit_box.add_child(claim)
 		return
@@ -459,6 +476,8 @@ func _add_outfit_controls() -> void:
 	if not outfit_character.unlocked_outfits.has("wayfarer"):
 		var claim := Button.new()
 		claim.text = "Claim Wayfarer outfit"
+		claim.custom_minimum_size.x = 140.0
+		_style_buttons(claim)
 		claim.pressed.connect(_on_outfit_pressed.bind("claim"))
 		buttons.add_child(claim)
 	if not outfit_character.unlocked_outfits.is_empty():
@@ -467,6 +486,8 @@ func _add_outfit_controls() -> void:
 				continue
 			var button := Button.new()
 			button.text = "Wear " + outfit.capitalize()
+			button.custom_minimum_size.x = 100.0
+			_style_buttons(button)
 			button.disabled = outfit_character.selected_outfit == outfit
 			button.pressed.connect(_on_outfit_pressed.bind(outfit))
 			buttons.add_child(button)
