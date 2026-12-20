@@ -2,6 +2,7 @@
   "iron_sword": {
     "id": "iron_sword",
     "name": "Iron Sword",
+    "icon": "res://assets/ui/items/iron_sword.png",
     "type": "weapon",
     "floor_tier": 1,
     "stats": {
@@ -12,6 +13,7 @@
   "wardens_edge": {
     "id": "wardens_edge",
     "name": "Warden's Edge",
+    "icon": "res://assets/ui/items/wardens_edge.png",
     "type": "weapon",
     "floor_tier": 1,
     "stats": {
@@ -22,6 +24,7 @@
   "training_sword": {
     "id": "training_sword",
     "name": "Training Sword",
+    "icon": "res://assets/ui/items/training_sword.png",
     "type": "weapon",
     "floor_tier": 1,
     "stats": {
@@ -32,6 +35,7 @@
   "stalker_fang": {
     "id": "stalker_fang",
     "name": "Stalker Fang",
+    "icon": "res://assets/ui/items/stalker_fang.png",
     "type": "weapon",
     "floor_tier": 1,
     "stats": {
@@ -42,6 +46,7 @@
   "hunting_bow": {
     "id": "hunting_bow",
     "name": "Hunting Bow",
+    "icon": "res://assets/ui/items/hunting_bow.png",
     "type": "weapon",
     "floor_tier": 1,
     "stats": {
@@ -52,6 +57,7 @@
   "leather_vest": {
     "id": "leather_vest",
     "name": "Leather Vest",
+    "icon": "res://assets/ui/items/leather_vest.png",
     "type": "armor",
     "floor_tier": 1,
     "stats": {
@@ -62,6 +68,7 @@
   "trail_vest": {
     "id": "trail_vest",
     "name": "Trail Vest",
+    "icon": "res://assets/ui/items/trail_vest.png",
     "type": "armor",
     "floor_tier": 1,
     "stats": {
@@ -72,6 +79,7 @@
   "reinforced_vest": {
     "id": "reinforced_vest",
     "name": "Reinforced Vest",
+    "icon": "res://assets/ui/items/reinforced_vest.png",
     "type": "armor",
     "floor_tier": 1,
     "stats": {
@@ -83,6 +91,7 @@
   "iron_plate": {
     "id": "iron_plate",
     "name": "Iron Plate",
+    "icon": "res://assets/ui/items/iron_plate.png",
     "type": "armor",
     "floor_tier": 1,
     "stats": {
@@ -93,6 +102,7 @@
   "healing_draught": {
     "id": "healing_draught",
     "name": "Healing Draught",
+    "icon": "res://assets/ui/items/healing_draught.png",
     "type": "consumable",
     "floor_tier": 1,
     "stats": {},
@@ -103,6 +113,7 @@
   "field_tonic": {
     "id": "field_tonic",
     "name": "Field Tonic",
+    "icon": "res://assets/ui/items/field_tonic.png",
     "type": "consumable",
     "floor_tier": 1,
     "stats": {},
@@ -113,6 +124,7 @@
   "ruin_sword": {
     "id": "ruin_sword",
     "name": "Ruin Sword",
+    "icon": "res://assets/ui/items/ruin_sword.png",
     "type": "weapon",
     "floor_tier": 1,
     "stats": {"atk": 5.0},
@@ -121,6 +133,7 @@
   "q03_marker": {
     "id": "q03_marker",
     "name": "Neris's Survey Marker",
+    "icon": "res://assets/ui/items/q03_marker.png",
     "type": "quest",
     "floor_tier": 1,
     "stats": {},
@@ -129,6 +142,7 @@
   "q03_herb": {
     "id": "q03_herb",
     "name": "Elowen's Herb",
+    "icon": "res://assets/ui/items/q03_herb.png",
     "type": "quest",
     "floor_tier": 1,
     "stats": {},
@@ -137,6 +151,7 @@
   "q03_tool": {
     "id": "q03_tool",
     "name": "Orrin's Tool",
+    "icon": "res://assets/ui/items/q03_tool.png",
     "type": "quest",
     "floor_tier": 1,
     "stats": {},
@@ -145,6 +160,7 @@
   "q03_supply_request": {
     "id": "q03_supply_request",
     "name": "Elowen's Supply Request",
+    "icon": "res://assets/ui/items/q03_supply_request.png",
     "type": "quest",
     "floor_tier": 1,
     "stats": {},
@@ -153,6 +169,7 @@
   "q03_tavi_note": {
     "id": "q03_tavi_note",
     "name": "Tavi's Note",
+    "icon": "res://assets/ui/items/q03_tavi_note.png",
     "type": "quest",
     "floor_tier": 1,
     "stats": {},
@@ -161,6 +178,7 @@
   "q03_ledger": {
     "id": "q03_ledger",
     "name": "Tavi's Ledger",
+    "icon": "res://assets/ui/items/q03_ledger.png",
     "type": "quest",
     "floor_tier": 1,
     "stats": {},
@@ -169,6 +187,7 @@
   "quest_diamond": {
     "id": "quest_diamond",
     "name": "Ruin Diamond",
+    "icon": "res://assets/ui/items/quest_diamond.png",
     "type": "quest",
     "floor_tier": 1,
     "stats": {},
