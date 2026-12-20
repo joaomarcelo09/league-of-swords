@@ -1079,7 +1079,25 @@ func show_cast_fail(slot_key: String, event: Dictionary) -> void:
 	var comp: SkillSlotComponent = slot_components.get(slot_key, null)
 	if comp == null:
 		return
+	if comp.is_inside_tree():
+		_layout_cast_fail_label(comp)
 	comp.show_fail(fail_label(str(event.get("reason", "")), cast_fail_labels))
+
+
+func _layout_cast_fail_label(comp: SkillSlotComponent) -> void:
+	var bounds := hp_bar_comp.get_global_rect().merge(xp_bar_comp.get_global_rect())
+	for slot: SkillSlotComponent in slot_components.values():
+		bounds = bounds.merge(slot.get_global_rect())
+	var label := comp.fail_label
+	var outline := float(label.get_theme_constant("outline_size"))
+	var gap := outline * 2.0
+	var left_side := comp.slot_key in ["Q", "W"]
+	var second_row := comp.slot_key in ["W", "E"]
+	var x := bounds.position.x - label.size.x - gap if left_side else bounds.end.x + gap
+	var y := hp_bar_comp.get_global_rect().position.y
+	if second_row:
+		y += label.size.y + gap
+	label.global_position = Vector2(x, y)
 
 
 ## Opens the merchant panel for zone NPC `npc_id` (from PlayerInput.npc_interact).

@@ -229,8 +229,19 @@ func test_adjacent_failure_reasons_remain_distinct_until_expiry() -> void:
 			var slot := _slot(keys[i])
 			assert_true(slot.is_fail_label_visible())
 			assert_eq(slot.fail_label.text, "cooldown" if i % 2 == 0 else "no target")
+			var outline := float(slot.fail_label.get_theme_constant("outline_size"))
+			var bounds := slot.fail_label.get_global_rect().grow(outline)
+			var viewport := _hud.get_viewport().get_visible_rect()
+			assert_true(viewport.encloses(bounds))
+			assert_false(bounds.intersects(_hud.hp_bar_comp.get_global_rect()))
+			assert_false(bounds.intersects(_hud.xp_bar_comp.get_global_rect()))
+			assert_false(bounds.intersects(_hud.get_merchant_panel().get_global_rect()))
+			for key: String in keys:
+				assert_false(bounds.intersects(_slot(key).get_global_rect()))
 			for j in range(i + 1, keys.size()):
-				assert_false(slot.fail_label.get_global_rect().intersects(_slot(keys[j]).fail_label.get_global_rect()))
+				var other := _slot(keys[j]).fail_label
+				var other_bounds := other.get_global_rect().grow(float(other.get_theme_constant("outline_size")))
+				assert_false(bounds.intersects(other_bounds))
 		for key: String in keys:
 			_slot(key).advance_fail(_label_duration() * 0.3)
 	for key: String in keys:
