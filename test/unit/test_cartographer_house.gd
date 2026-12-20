@@ -258,3 +258,18 @@ func test_route_notes_input_priority_and_range() -> void:
 	input.handle_input(click, Vector2(3.5, 1.5))
 	assert_signal_emitted(input, "route_notes_interact")
 	assert_false(input.is_holding_right)
+
+
+func test_route_notes_reading_surface_and_close() -> void:
+	var panel := RouteNotesPanel.new()
+	add_child_autofree(panel)
+	panel.open()
+	var scroll := panel.get_node("Content/Scroll") as ScrollContainer
+	var text := scroll.get_node("Text") as Label
+	var button := panel.get_node("Content/CloseButton") as Button
+	assert_true(panel.is_in_group("world_input_blocker"))
+	assert_eq(text.text, RouteNotesPanel.ROUTES)
+	assert_eq(text.theme_type_variation, &"ReadingBody")
+	assert_true(scroll.follow_focus)
+	button.pressed.emit()
+	assert_false(panel.visible)

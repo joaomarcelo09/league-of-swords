@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=11 format=3]
+[gd_resource type="Theme" load_steps=17 format=3]
 
 [sub_resource type="StyleBoxFlat" id="Panel"]
 bg_color = Color(0.075, 0.09, 0.12, 0.96)
@@ -92,6 +92,78 @@ border_width_right = 2
 border_width_bottom = 2
 border_color = Color(0.28, 0.35, 0.45, 0.95)
 
+[sub_resource type="StyleBoxFlat" id="QuestOffer"]
+bg_color = Color(0.13, 0.16, 0.18, 1)
+border_width_left = 3
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.55, 0.46, 0.31, 1)
+content_margin_left = 9.0
+content_margin_top = 8.0
+content_margin_right = 9.0
+content_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxFlat" id="QuestActive"]
+bg_color = Color(0.12, 0.16, 0.19, 1)
+border_width_left = 3
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.35, 0.48, 0.53, 1)
+content_margin_left = 9.0
+content_margin_top = 8.0
+content_margin_right = 9.0
+content_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxFlat" id="QuestReady"]
+bg_color = Color(0.16, 0.18, 0.14, 1)
+border_width_left = 3
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.72, 0.64, 0.38, 1)
+content_margin_left = 9.0
+content_margin_top = 8.0
+content_margin_right = 9.0
+content_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxFlat" id="QuestComplete"]
+bg_color = Color(0.12, 0.17, 0.14, 1)
+border_width_left = 3
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.36, 0.55, 0.4, 1)
+content_margin_left = 9.0
+content_margin_top = 8.0
+content_margin_right = 9.0
+content_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxFlat" id="QuestFailed"]
+bg_color = Color(0.22, 0.11, 0.11, 1)
+border_width_left = 3
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.75, 0.35, 0.29, 1)
+content_margin_left = 9.0
+content_margin_top = 8.0
+content_margin_right = 9.0
+content_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxFlat" id="QuestUnavailable"]
+bg_color = Color(0.12, 0.12, 0.13, 1)
+border_width_left = 3
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.35, 0.35, 0.35, 1)
+content_margin_left = 9.0
+content_margin_top = 8.0
+content_margin_right = 9.0
+content_margin_bottom = 8.0
+
 [resource]
 default_font_size = 14
 Label/colors/font_color = Color(0.96, 0.93, 0.82, 1)
@@ -126,3 +198,23 @@ HUDCooldownLabel/base_type = &"Label"
 HUDCooldownLabel/font_sizes/font_size = 14
 HUDCooldownLabel/colors/font_outline_color = Color(0, 0, 0, 1)
 HUDCooldownLabel/constants/outline_size = 3
+
+ReadingTitle/base_type = &"Label"
+ReadingTitle/font_sizes/font_size = 18
+ReadingTitle/colors/font_color = Color(1, 0.88, 0.55, 1)
+ReadingBody/base_type = &"Label"
+ReadingBody/font_sizes/font_size = 14
+QuestBody/base_type = &"Label"
+QuestBody/font_sizes/font_size = 12
+QuestOffer/base_type = &"PanelContainer"
+QuestOffer/styles/panel = SubResource("QuestOffer")
+QuestActive/base_type = &"PanelContainer"
+QuestActive/styles/panel = SubResource("QuestActive")
+QuestReady/base_type = &"PanelContainer"
+QuestReady/styles/panel = SubResource("QuestReady")
+QuestComplete/base_type = &"PanelContainer"
+QuestComplete/styles/panel = SubResource("QuestComplete")
+QuestFailed/base_type = &"PanelContainer"
+QuestFailed/styles/panel = SubResource("QuestFailed")
+QuestUnavailable/base_type = &"PanelContainer"
+QuestUnavailable/styles/panel = SubResource("QuestUnavailable")
