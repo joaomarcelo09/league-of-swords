@@ -551,3 +551,20 @@ func test_chunk_interaction_cues_keep_identity_and_placement_after_reload() -> v
 			view.chunked_world.update(view.chunked_world.map.chunk_to_world(other, Vector2i(12, 18)))
 			view._sync_chunk_views()
 			assert_false(view.chunk_views.has(chunk_id), "cue chunk unloads before recreation")
+
+
+func test_load_error_presents_message_and_return_control() -> void:
+	var view := MainView.new()
+	autofree(view)
+	view.load_error = "Cannot continue: save is unreadable"
+	view._show_load_error()
+	var layer := view.get_node_or_null("LoadError")
+	assert_not_null(layer)
+	var panel := layer.get_node_or_null("ErrorPanel") as PanelContainer
+	assert_not_null(panel)
+	assert_eq(panel.theme_type_variation, &"ErrorPanel")
+	var message := panel.find_child("ErrorMessage", true, false) as Label
+	var button := panel.find_child("ReturnToTitle", true, false) as Button
+	assert_eq(message.text, view.load_error)
+	assert_not_null(button)
+	assert_false(button.disabled)

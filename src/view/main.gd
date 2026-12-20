@@ -465,10 +465,48 @@ func _init_game() -> void:
 
 func _show_load_error() -> void:
 	push_error(load_error)
+	var layer := CanvasLayer.new()
+	layer.name = "LoadError"
+	add_child(layer)
+	var background := ColorRect.new()
+	background.color = Color(0.05, 0.07, 0.1, 1.0)
+	background.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(background)
+	var panel := PanelContainer.new()
+	panel.name = "ErrorPanel"
+	panel.theme = preload("res://assets/ui/interface_theme.tres")
+	panel.theme_type_variation = &"ErrorPanel"
+	panel.custom_minimum_size = Vector2(560, 0)
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	layer.add_child(panel)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 16)
+	panel.add_child(content)
+	var heading := Label.new()
+	heading.text = "Unable to start the journey"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size", 22)
+	content.add_child(heading)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 80)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	content.add_child(scroll)
 	var label := Label.new()
+	label.name = "ErrorMessage"
 	label.text = load_error
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	add_child(label)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(label)
+	var button := Button.new()
+	button.name = "ReturnToTitle"
+	button.text = "Return to Title"
+	button.custom_minimum_size = Vector2(0, 40)
+	button.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/title.tscn"))
+	content.add_child(button)
+	button.grab_focus()
 
 
 func _create_hud() -> void:

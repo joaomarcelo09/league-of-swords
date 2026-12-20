@@ -5,9 +5,12 @@ const DATA_DIR: String = "res://data"
 const DEFAULT_SAVE_ROOT: String = "user://saves"
 const DEFAULT_SAVE_SLOT: String = "slot_1"
 const MAIN_SCENE_PATH: String = "res://scenes/main.tscn"
+const INTERFACE_THEME: Theme = preload("res://assets/ui/interface_theme.tres")
+const SCENERY_PATH: String = "res://assets/ui/title/scenery.svg"
+const LETTERING_PATH: String = "res://assets/ui/title/lettering.svg"
 
-const DEFAULT_PANEL_WIDTH: float = 380.0
-const DEFAULT_PANEL_HEIGHT: float = 400.0
+const DEFAULT_PANEL_WIDTH: float = 500.0
+const DEFAULT_PANEL_HEIGHT: float = 0.0
 
 @export var save_root: String = ""
 @export var save_slot: String = ""
@@ -30,6 +33,7 @@ var prompt_label: Label = null
 var name_input: LineEdit = null
 var start_button: Button = null
 var error_label: Label = null
+var error_panel: PanelContainer = null
 
 var _confirming_new_world: bool = false
 var _ui_built: bool = false
@@ -111,6 +115,7 @@ func refresh() -> void:
 		continue_button.disabled = true
 		continue_button.tooltip_text = "Character file is corrupt"
 		new_world_button.disabled = true
+		new_world_button.tooltip_text = "Cannot overwrite corrupt character file"
 		name_container.visible = false
 		show_error(str(slot_summary["error"]))
 	else:
@@ -158,12 +163,14 @@ func show_error(message: String) -> void:
 	if error_label != null:
 		error_label.text = message
 		error_label.visible = true
+		error_panel.visible = true
 
 
 func clear_error() -> void:
 	if error_label != null:
 		error_label.text = ""
 		error_label.visible = false
+		error_panel.visible = false
 
 
 func _build_ui() -> void:
@@ -173,12 +180,24 @@ func _build_ui() -> void:
 
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	theme = INTERFACE_THEME
 
 	background = ColorRect.new()
 	background.name = "Background"
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
 	background.color = Color(0.05, 0.06, 0.09, 1.0)
 	add_child(background)
+
+	if ResourceLoader.exists(SCENERY_PATH):
+		var scenery := TextureRect.new()
+		scenery.name = "Scenery"
+		scenery.texture = load(SCENERY_PATH) as Texture2D
+		scenery.set_anchors_preset(Control.PRESET_FULL_RECT)
+		scenery.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		scenery.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		scenery.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		scenery.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(scenery)
 
 	panel = PanelContainer.new()
 	panel.name = "MenuPanel"
@@ -187,43 +206,41 @@ func _build_ui() -> void:
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.09, 0.11, 0.16, 0.96)
-	style.border_color = Color(0.2, 0.5, 0.8, 0.85)
-	style.border_width_left = 2
-	style.border_width_top = 2
-	style.border_width_right = 2
-	style.border_width_bottom = 2
-	style.corner_radius_top_left = 8
-	style.corner_radius_top_right = 8
-	style.corner_radius_bottom_left = 8
-	style.corner_radius_bottom_right = 8
-	style.content_margin_left = 24.0
-	style.content_margin_top = 24.0
-	style.content_margin_right = 24.0
-	style.content_margin_bottom = 24.0
-	panel.add_theme_stylebox_override("panel", style)
 	add_child(panel)
 
 	var vbox := VBoxContainer.new()
 	vbox.name = "MainVBox"
-	vbox.add_theme_constant_override("separation", 10)
+	vbox.add_theme_constant_override("separation", 8)
 	panel.add_child(vbox)
+
+	var lettering_texture: Texture2D = null
+	if ResourceLoader.exists(LETTERING_PATH):
+		lettering_texture = load(LETTERING_PATH) as Texture2D
+	if lettering_texture != null:
+		var lettering := TextureRect.new()
+		lettering.name = "Lettering"
+		lettering.texture = lettering_texture
+		lettering.custom_minimum_size = Vector2(420, 108)
+		lettering.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		lettering.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		lettering.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		lettering.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vbox.add_child(lettering)
 
 	title_label = Label.new()
 	title_label.name = "TitleLabel"
 	title_label.text = "LEAGUE OF SWORDS"
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_label.add_theme_font_size_override("font_size", 22)
-	title_label.add_theme_color_override("font_color", Color(0.3, 0.75, 1.0, 1.0))
+	title_label.visible = lettering_texture == null
 	vbox.add_child(title_label)
 
 	subtitle_label = Label.new()
 	subtitle_label.name = "SubtitleLabel"
 	subtitle_label.text = "Floor by Floor · Iron & Resolve"
 	subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle_label.add_theme_font_size_override("font_size", 11)
-	subtitle_label.add_theme_color_override("font_color", Color(0.65, 0.72, 0.82, 0.85))
+	subtitle_label.add_theme_font_size_override("font_size", 15)
+	subtitle_label.add_theme_color_override("font_color", Color(0.82, 0.76, 0.64, 1.0))
 	vbox.add_child(subtitle_label)
 
 	var sep1 := HSeparator.new()
@@ -234,8 +251,8 @@ func _build_ui() -> void:
 	info_label.text = "Checking save slot..."
 	info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info_label.add_theme_font_size_override("font_size", 12)
-	info_label.add_theme_color_override("font_color", Color(0.85, 0.9, 0.95, 1.0))
+	info_label.add_theme_font_size_override("font_size", 17)
+	info_label.add_theme_color_override("font_color", Color(0.96, 0.93, 0.82, 1.0))
 	vbox.add_child(info_label)
 
 	var sep2 := HSeparator.new()
@@ -268,14 +285,17 @@ func _build_ui() -> void:
 	prompt_label.name = "PromptLabel"
 	prompt_label.text = "Enter Character Name:"
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt_label.add_theme_font_size_override("font_size", 12)
+	prompt_label.add_theme_font_size_override("font_size", 16)
 	prompt_label.add_theme_color_override("font_color", Color(0.85, 0.9, 0.95, 1.0))
 	name_container.add_child(prompt_label)
 
 	name_input = LineEdit.new()
 	name_input.name = "NameInput"
 	name_input.placeholder_text = "Hero name..."
-	name_input.add_theme_font_size_override("font_size", 12)
+	name_input.add_theme_font_size_override("font_size", 16)
+	name_input.custom_minimum_size = Vector2(0, 36)
+	name_input.add_theme_stylebox_override("normal", INTERFACE_THEME.get_stylebox("normal", "Button"))
+	name_input.add_theme_stylebox_override("focus", INTERFACE_THEME.get_stylebox("focus", "Button"))
 	name_input.text_submitted.connect(func(_t: String) -> void: _on_start_name_pressed())
 	name_container.add_child(name_input)
 
@@ -286,15 +306,27 @@ func _build_ui() -> void:
 	start_button.pressed.connect(_on_start_name_pressed)
 	name_container.add_child(start_button)
 
+	error_panel = PanelContainer.new()
+	error_panel.name = "ErrorPanel"
+	error_panel.theme_type_variation = &"ErrorPanel"
+	error_panel.visible = false
+	vbox.add_child(error_panel)
+
+	var error_scroll := ScrollContainer.new()
+	error_scroll.custom_minimum_size = Vector2(0, 64)
+	error_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	error_panel.add_child(error_scroll)
+
 	error_label = Label.new()
 	error_label.name = "ErrorLabel"
 	error_label.text = ""
 	error_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	error_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	error_label.add_theme_font_size_override("font_size", 11)
-	error_label.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35, 1.0))
+	error_label.add_theme_font_size_override("font_size", 15)
+	error_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.8, 1.0))
 	error_label.visible = false
-	vbox.add_child(error_label)
+	error_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	error_scroll.add_child(error_label)
 
 
 func _on_continue_pressed() -> void:
