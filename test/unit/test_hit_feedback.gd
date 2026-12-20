@@ -166,6 +166,52 @@ func _assert_text_labels_do_not_overlap(texts: Array[FloatingText]) -> void:
 			assert_false(first_bounds.intersects(second_bounds))
 
 
+func test_stacked_values_clear_player_and_nearby_enemy_bars_throughout_rise() -> void:
+	for scale_value in [0.75, 1.0, 1.5]:
+		for offset in [-82.0, -52.0, -35.0]:
+			var world := _world()
+			var player := world.spawn("player", Vector2i(2, 2), 4.0, 100.0)
+			var enemy := world.spawn_enemy("ash_stalker", Vector2i(3, 2))
+			var zone_view := autofree(ZoneView.new())
+			zone_view.tile_px = 32
+			var marker := Node2D.new()
+			add_child_autofree(marker)
+			marker.position = zone_view.entity_to_world(player.pos)
+			marker.scale = Vector2.ONE * scale_value
+			marker.set_meta("hp_bar_y_offset", offset)
+			var layer := EntityLayer.new()
+			add_child_autofree(layer)
+			layer.setup_world(world, zone_view, _registry, marker)
+			var enemy_view := layer.get_entity_view(enemy.id)
+			enemy_view.scale = Vector2.ONE * scale_value
+			enemy_view.hp_bar_y_offset = offset - 6.0
+			for i in range(3):
+				world.apply_damage(enemy.id, player, 1.0)
+				world.apply_heal(player.id, player, 1.0)
+				world.apply_damage(player.id, enemy, 1.0)
+			layer.sync()
+			var texts := layer.get_floating_texts()
+			assert_eq(texts.size(), 9)
+			var player_bar := layer.player_hp_bar
+			var player_rect := Rect2(-player_bar.width / 2.0 - 1.0, player_bar.y_offset - 1.0, player_bar.width + 2.0, player_bar.height + 2.0)
+			var enemy_rect := Rect2(-enemy_view.hp_bar_width / 2.0 - 1.0, enemy_view.hp_bar_y_offset - 1.0, enemy_view.hp_bar_width + 2.0, enemy_view.hp_bar_height + 2.0)
+			var to_texts := layer.floating_texts_root.global_transform.affine_inverse()
+			var bars: Array[Rect2] = [
+				(to_texts * player_bar.global_transform) * player_rect,
+				(to_texts * enemy_view.global_transform) * enemy_rect,
+			]
+			for text: FloatingText in texts:
+				for bar: Rect2 in bars:
+					assert_false(text.travel_bounds().intersects(bar), "Outlined text travel must clear each nearby bar")
+			for step in range(3):
+				_assert_text_labels_do_not_overlap(texts)
+				for text: FloatingText in texts:
+					var outlined := text.label_bounds().grow(3.0)
+					for bar: Rect2 in bars:
+						assert_false(outlined.intersects(bar), "Outlined text must clear each bar at every sampled position")
+					text.advance(text.duration_s * 0.3)
+
+
 func test_marker_fallback_receives_the_shared_swing_arc() -> void:
 	var world := _world()
 	var player := world.spawn("player", Vector2i(2, 2), 4.0, 100.0)

@@ -247,6 +247,8 @@ func sync(suppress_visual_events: bool = false) -> void:
 		if is_instance_valid(view):
 			view.queue_free()
 
+	_clear_floating_text_bars()
+
 
 ## Enemy views must be siblings of PlayerMarker and the NPC views so the shared
 ## y-sorted parent draws the bigger feet Y in front; the layer only holds effect roots.
@@ -354,24 +356,48 @@ func _spawn_floating_text(event: Dictionary, is_healing: bool) -> void:
 		is_player = target_entity.kind == "player"
 
 	var amount: float = float(event.get("amount", 0.0))
-	var lane := _next_text_lane(world_pos)
 	var ft := FloatingText.new()
 	floating_texts_root.add_child(ft)
-	ft.setup(amount, world_pos, is_player, registry, is_healing, lane, target_id)
+	ft.setup(amount, world_pos, is_player, registry, is_healing, 0, target_id)
+	_place_floating_text(ft, get_floating_texts())
 
 
-func _next_text_lane(world_pos: Vector2) -> int:
-	var texts := get_floating_texts()
-	for lane in range(texts.size() * 2 + 1):
-		var candidate_bounds := FloatingText.text_bounds_at(world_pos, lane)
+func _health_bar_bounds() -> Array[Rect2]:
+	var bounds: Array[Rect2] = []
+	var to_texts := floating_texts_root.global_transform.affine_inverse()
+	if is_instance_valid(player_hp_bar) and player_hp_bar.visible:
+		var bar := player_hp_bar
+		var rect := Rect2(-bar.width / 2.0 - 1.0, bar.y_offset - 1.0, bar.width + 2.0, bar.height + 2.0)
+		bounds.append((to_texts * bar.global_transform) * rect)
+	for view: EntityView in views.values():
+		if not is_instance_valid(view) or not view.visible or not view.is_hp_bar_visible():
+			continue
+		var rect := Rect2(-view.hp_bar_width / 2.0 - 1.0, view.hp_bar_y_offset - 1.0, view.hp_bar_width + 2.0, view.hp_bar_height + 2.0)
+		bounds.append((to_texts * view.global_transform) * rect)
+	return bounds
+
+
+func _place_floating_text(text: FloatingText, texts: Array[FloatingText]) -> void:
+	var obstacles := _health_bar_bounds()
+	for other: FloatingText in texts:
+		if other != text:
+			obstacles.append(other.travel_bounds().grow(2.0))
+	while true:
 		var occupied := false
-		for text: FloatingText in texts:
-			if text.label_bounds().grow(2.0).intersects(candidate_bounds):
+		for bounds: Rect2 in obstacles:
+			if text.travel_bounds().intersects(bounds):
 				occupied = true
 				break
 		if not occupied:
-			return lane
-	return texts.size() * 2
+			return
+		text.move_up_lane()
+
+
+func _clear_floating_text_bars() -> void:
+	var placed: Array[FloatingText] = []
+	for text: FloatingText in get_floating_texts():
+		_place_floating_text(text, placed)
+		placed.append(text)
 
 
 func _clear_floating_texts_for(target_id: int) -> void:
