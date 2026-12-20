@@ -1025,3 +1025,18 @@ func test_visual_weapon_resolution_accepts_only_owned_supported_weapon_slots() -
 	assert_eq(candidate.equipped_weapon(_inventory, owner), "")
 	assert_true(_inventory.unequip(owner, "weapon"))
 	assert_eq(candidate.equipped_weapon(_inventory, owner), "")
+
+
+func test_item_icons_cover_all_definitions_and_unknown_fallback() -> void:
+	var paths: Array[String] = []
+	for id: String in _item_db.get_item_ids():
+		var item := _item_db.get_item(id)
+		var path := str(item.get("icon", ""))
+		assert_false(path.is_empty(), id)
+		assert_true(ResourceLoader.exists(path, "Texture2D"), id)
+		assert_false(paths.has(path), id)
+		paths.append(path)
+		assert_eq(HUD.inventory_item_icon(item).resource_path, path)
+	assert_eq(paths.size(), 19)
+	assert_eq(HUD.inventory_item_icon({}).resource_path, "res://assets/ui/items/unknown.png")
+	assert_eq(HUD.inventory_item_icon({"icon": "res://missing.png"}).resource_path, "res://assets/ui/items/unknown.png")

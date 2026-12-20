@@ -1242,3 +1242,34 @@ func test_skill_icons_refresh_for_three_loadouts_and_feedback() -> void:
 			assert_eq(slot.cd_fraction, 0.5)
 			assert_true(slot.fail_active)
 			assert_eq(slot.icon_texture, texture)
+
+
+func test_inventory_rows_retain_selection_and_present_errors() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var owner := "character:%d" % player.id
+	var sword := _inventory.create("iron_sword", owner)
+	var vest := _inventory.create("reinforced_vest", owner)
+	var quest := _inventory.create("q03_supply_request", owner)
+	assert_true(_inventory.equip(owner, sword))
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry)
+	hud.open_inventory()
+	var row := hud.inventory_items_vbox.get_node("ItemBtn_%d" % quest) as Button
+	assert_eq(row.text, "Elowen's Supply Request")
+	assert_eq(row.autowrap_mode, TextServer.AUTOWRAP_WORD_SMART)
+	assert_eq(row.icon.resource_path, str(_item_db.get_item("q03_supply_request").get("icon")))
+	hud._select_inventory_item(vest)
+	assert_string_contains(hud.inventory_comparison.text, "Max HP bonus: 15.0 (+15.0)")
+	hud.refresh_inventory()
+	assert_eq(hud.selected_inventory_uid, vest)
+	row = hud.inventory_items_vbox.get_node("ItemBtn_%d" % vest) as Button
+	assert_true(row.has_theme_stylebox_override("normal"))
+	assert_string_contains(hud.inventory_comparison.text, "Defense bonus: 2.0 (+2.0)")
+	hud._on_inventory_item_activated(quest)
+	assert_string_contains(hud.inventory_feedback.text, "cannot be used")
+	assert_true((hud.inventory_feedback.get_parent() as Control).visible)
+	hud._on_inventory_item_activated(sword)
+	assert_eq(hud.inventory_feedback.text, "")
+	assert_false((hud.inventory_feedback.get_parent() as Control).visible)

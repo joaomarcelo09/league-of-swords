@@ -27,8 +27,8 @@ const DEFAULT_CAST_FAIL_LABEL_OFFSET_Y: float = 16.0
 ## Slot that dash_failed events (no slot field) light up.
 const DASH_SLOT_KEY: String = "E"
 
-const DEFAULT_INVENTORY_WIDTH: float = 260.0
-const DEFAULT_INVENTORY_HEIGHT: float = 320.0
+const DEFAULT_INVENTORY_WIDTH: float = 340.0
+const DEFAULT_INVENTORY_HEIGHT: float = 560.0
 const DEFAULT_PICKUP_RADIUS: float = 1.2
 const DEFAULT_CLICK_RADIUS: float = 24.0
 
@@ -563,40 +563,20 @@ func _build_inventory_panel() -> void:
 	if registry != null:
 		var w_val: Variant = registry.get_balance("view.hud_inventory_width")
 		if w_val != null and float(w_val) > 0.0:
-			inv_w = float(w_val)
+			inv_w = maxf(inv_w, float(w_val))
 		var h_val: Variant = registry.get_balance("view.hud_inventory_height")
 		if h_val != null and float(h_val) > 0.0:
-			inv_h = float(h_val)
+			inv_h = maxf(inv_h, float(h_val))
 
+	var vp_size := _viewport_size()
+	inv_w = minf(inv_w, maxf(1.0, vp_size.x - 40.0))
+	inv_h = minf(inv_h, maxf(1.0, vp_size.y - 100.0))
 	inventory_panel = PanelContainer.new()
 	inventory_panel.name = "InventoryPanel"
 	inventory_panel.add_to_group("world_input_blocker")
 	inventory_panel.custom_minimum_size = Vector2(inv_w, inv_h)
 	inventory_panel.size = Vector2(inv_w, inv_h)
-
-	var vp_width := 1280.0
-	if get_viewport() != null:
-		var vp_rect := get_viewport().get_visible_rect()
-		if vp_rect.size.x > 0.0:
-			vp_width = vp_rect.size.x
-	inventory_panel.position = Vector2(vp_width - inv_w - 20.0, 80.0)
-
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.1, 0.12, 0.16, 0.92)
-	style.border_color = Color(0.3, 0.38, 0.5, 0.95)
-	style.border_width_left = 2
-	style.border_width_top = 2
-	style.border_width_right = 2
-	style.border_width_bottom = 2
-	style.corner_radius_top_left = 4
-	style.corner_radius_top_right = 4
-	style.corner_radius_bottom_left = 4
-	style.corner_radius_bottom_right = 4
-	style.content_margin_left = 8.0
-	style.content_margin_top = 8.0
-	style.content_margin_right = 8.0
-	style.content_margin_bottom = 8.0
-	inventory_panel.add_theme_stylebox_override("panel", style)
+	inventory_panel.position = Vector2(vp_size.x - inv_w - 20.0, 80.0)
 
 	var vbox := VBoxContainer.new()
 	vbox.name = "MainVBox"
@@ -612,7 +592,7 @@ func _build_inventory_panel() -> void:
 	title_lbl.text = "INVENTORY (I)"
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_lbl.add_theme_font_size_override("font_size", 13)
-	title_lbl.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0, 1.0))
+	title_lbl.add_theme_color_override("font_color", Color(1.0, 0.84, 0.48, 1.0))
 	header.add_child(title_lbl)
 
 	var close_btn := Button.new()
@@ -648,15 +628,22 @@ func _build_inventory_panel() -> void:
 	inventory_comparison = Label.new()
 	inventory_comparison.name = "EquipmentComparison"
 	inventory_comparison.add_theme_font_size_override("font_size", 11)
+	inventory_comparison.add_theme_color_override("font_color", Color(0.93, 0.81, 0.56, 1.0))
 	inventory_comparison.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(inventory_comparison)
+
+	var feedback_panel := PanelContainer.new()
+	feedback_panel.name = "FeedbackPanel"
+	feedback_panel.theme_type_variation = &"ErrorPanel"
+	feedback_panel.visible = false
+	vbox.add_child(feedback_panel)
 
 	inventory_feedback = Label.new()
 	inventory_feedback.name = "ItemFeedback"
 	inventory_feedback.add_theme_font_size_override("font_size", 11)
 	inventory_feedback.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4, 1.0))
 	inventory_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vbox.add_child(inventory_feedback)
+	feedback_panel.add_child(inventory_feedback)
 
 	inventory_empty_label = Label.new()
 	inventory_empty_label.name = "EmptyLabel"
@@ -1196,7 +1183,12 @@ func refresh_inventory() -> void:
 	if inventory_items_vbox == null or inventory == null or player == null:
 		return
 
+	var scroll := inventory_items_vbox.get_parent() as ScrollContainer
+	var scroll_position := scroll.scroll_vertical
+	var focused_uid := 0
 	for child: Node in inventory_items_vbox.get_children():
+		if child is Button and (child as Button).has_focus():
+			focused_uid = int(str(child.name).trim_prefix("ItemBtn_"))
 		inventory_items_vbox.remove_child(child)
 		child.queue_free()
 
@@ -1204,6 +1196,7 @@ func refresh_inventory() -> void:
 	var item_uids := inventory.items_of(char_owner)
 	_update_inventory_stats()
 	_update_inventory_comparison()
+	(inventory_feedback.get_parent() as Control).visible = not inventory_feedback.text.is_empty()
 
 	if item_uids.is_empty():
 		inventory_empty_label = Label.new()
@@ -1238,12 +1231,30 @@ func refresh_inventory() -> void:
 		btn.name = "ItemBtn_%d" % uid
 		btn.text = row_text
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.custom_minimum_size = Vector2(0.0, 26.0)
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		btn.icon = inventory_item_icon(item_db.get_item(def_id) if item_db != null and item_db.has_item(def_id) else {})
+		btn.expand_icon = false
+		btn.custom_minimum_size = Vector2(0.0, 36.0)
+		if is_equipped:
+			btn.add_theme_color_override("font_color", Color(1.0, 0.84, 0.48, 1.0))
+		if uid == selected_inventory_uid:
+			btn.add_theme_stylebox_override("normal", INTERFACE_THEME.get_stylebox("hover", "Button"))
 		btn.add_theme_font_size_override("font_size", 11)
 		btn.mouse_entered.connect(func() -> void: _select_inventory_item(uid))
 		btn.focus_entered.connect(func() -> void: _select_inventory_item(uid))
 		btn.pressed.connect(func() -> void: _on_inventory_item_activated(uid))
 		inventory_items_vbox.add_child(btn)
+
+	if focused_uid > 0 and inventory_items_vbox.has_node("ItemBtn_%d" % focused_uid):
+		(inventory_items_vbox.get_node("ItemBtn_%d" % focused_uid) as Button).call_deferred("grab_focus")
+	scroll.set_deferred("scroll_vertical", scroll_position)
+
+
+static func inventory_item_icon(item: Dictionary) -> Texture2D:
+	var path := str(item.get("icon", ""))
+	if not path.is_empty() and ResourceLoader.exists(path, "Texture2D"):
+		return load(path) as Texture2D
+	return preload("res://assets/ui/items/unknown.png")
 
 
 func _on_inventory_item_activated(uid: int) -> void:
@@ -1322,6 +1333,14 @@ func _update_inventory_stats() -> void:
 
 func _select_inventory_item(uid: int) -> void:
 	selected_inventory_uid = uid
+	if inventory_items_vbox != null:
+		for child: Node in inventory_items_vbox.get_children():
+			if child is Button:
+				var button := child as Button
+				if button.name == "ItemBtn_%d" % uid:
+					button.add_theme_stylebox_override("normal", INTERFACE_THEME.get_stylebox("hover", "Button"))
+				else:
+					button.remove_theme_stylebox_override("normal")
 	_update_inventory_comparison()
 
 
