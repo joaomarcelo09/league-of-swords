@@ -1214,3 +1214,31 @@ func test_health_fill_uses_visible_frame_interior() -> void:
 			assert_gt(fill.size.x, 0.0)
 		else:
 			assert_eq(fill.size.x, 0.0)
+
+
+func test_skill_icons_refresh_for_three_loadouts_and_feedback() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry)
+	var loadouts: Array[Dictionary] = [
+		{"Q": "ember_lance", "W": "crescent_sweep", "R": "mending_gale", "E": "shadow_step"},
+		{"Q": "piercing_point", "W": "guarding_cut", "R": "measured_thrust", "E": "shadow_step"},
+		{"Q": "close_arc", "W": "turning_blade", "R": "mending_gale", "E": "shadow_step"},
+	]
+	for loadout: Dictionary in loadouts:
+		player.skills = loadout.duplicate()
+		hud.refresh_skill_icons()
+		for slot_key: String in loadout:
+			var slot: HUD.SkillSlotComponent = hud.get_skill_slot(slot_key)
+			var path := SkillIcons.icon_path(_registry, "icon_" + str(loadout[slot_key]))
+			assert_eq(slot.icon_texture, SkillIcons.load_texture(path), "%s updates immediately" % slot_key)
+			assert_eq(slot.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+			assert_eq(slot.icon_rect().size, Vector2(32, 32))
+			var texture := slot.icon_texture
+			slot.set_cooldown(0.5, 1.0)
+			slot.show_fail("cooldown")
+			assert_eq(slot.cd_fraction, 0.5)
+			assert_true(slot.fail_active)
+			assert_eq(slot.icon_texture, texture)

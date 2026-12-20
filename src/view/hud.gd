@@ -16,11 +16,11 @@ const DEFAULT_SLOT_SIZE: float = 48.0
 const DEFAULT_SLOT_GAP: float = 8.0
 const DEFAULT_SLOT_BG_COLOR := Color(0.12, 0.14, 0.18, 0.9)
 const DEFAULT_SLOT_BORDER_COLOR := Color(0.28, 0.35, 0.45, 0.95)
-const DEFAULT_SWEEP_COLOR := Color(0.05, 0.05, 0.08, 0.75)
-const DEFAULT_SLOT_ICON_INSET: float = 4.0
+const DEFAULT_SWEEP_COLOR := Color(0.05, 0.05, 0.08, 0.55)
+const DEFAULT_SLOT_ICON_INSET: float = 8.0
 const DEFAULT_SLOT_ICON_COLOR := Color(1.0, 1.0, 1.0, 1.0)
 const DEFAULT_SLOT_FALLBACK_FONT_SIZE: int = 22
-const DEFAULT_CAST_FAIL_FLASH_COLOR := Color(1.0, 0.15, 0.15, 0.6)
+const DEFAULT_CAST_FAIL_FLASH_COLOR := Color(1.0, 0.15, 0.15, 0.4)
 const DEFAULT_CAST_FAIL_LABEL_COLOR := Color(1.0, 0.45, 0.4, 1.0)
 const DEFAULT_CAST_FAIL_LABEL_FONT_SIZE: int = 11
 const DEFAULT_CAST_FAIL_LABEL_OFFSET_Y: float = 16.0
@@ -292,7 +292,8 @@ class SkillSlotComponent extends Control:
 			if font != null:
 				var text_size := font.get_string_size(fallback_letter, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fallback_font_size)
 				var baseline := Vector2((slot_size - text_size.x) * 0.5, (slot_size - text_size.y) * 0.5 + font.get_ascent(fallback_font_size))
-				draw_string(font, baseline, fallback_letter, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fallback_font_size, icon_color)
+				draw_string_outline(font, baseline, fallback_letter, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fallback_font_size, 2, Color(0.03, 0.04, 0.06, 1.0))
+				draw_string(font, baseline, fallback_letter, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fallback_font_size, icon_color.lerp(Color.WHITE, 0.35))
 		if cd_fraction > 0.0:
 			var sweep_h := slot_size * cd_fraction
 			var sweep_r := Rect2(0.0, 0.0, slot_size, sweep_h)

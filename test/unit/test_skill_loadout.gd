@@ -326,3 +326,16 @@ func test_guarding_cut_geometry_damage_buff_and_cooldown() -> void:
 	var normal_damage := Combat.compute_damage(view.world.effective_stats(inside), view.world.effective_stats(view.player), view.registry)
 	assert_lt(guarded_damage, normal_damage)
 	assert_true(view.player.buffs.is_empty())
+
+
+func test_select_skill_refreshes_hud_icon_immediately() -> void:
+	var view := _view()
+	view.hud = HUD.new()
+	autofree(view.hud)
+	view.hud.setup(view.session, view.world, view.player, view.session.inventory, view.session.item_db, view.registry)
+	view.character_state.unlocked_skills.append("piercing_point")
+	var slot: HUD.SkillSlotComponent = view.hud.get_skill_slot("Q")
+	var original := slot.icon_texture
+	assert_eq(view._commit_skill("select", "Q", "piercing_point"), "")
+	assert_eq(slot.icon_texture, SkillIcons.load_texture("res://assets/ui/icons/icon_piercing_point.png"))
+	assert_ne(slot.icon_texture, original)

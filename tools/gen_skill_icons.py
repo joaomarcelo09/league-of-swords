@@ -6,8 +6,7 @@ Procedurally draws the original 32x32 HUD skill icons for every `icon` id used b
 data/skills.json (assets/ui/icons/<icon_id>.png).
 
 The art is neutral (light greys plus a dark outline) because HUD draws it tinted by
-the colour of the icon's data/icons.json entry. Shapes are original: a crescent
-slash, a fiery lance, a mending gust with a leaf, and a shadow-step footprint.
+the colour of the icon's data/icons.json entry. Shapes are original and use a shared shaded palette.
 Python standard library only; output is deterministic (no random values).
 """
 
@@ -87,111 +86,85 @@ def stroke_arc(canvas: IconCanvas, cx: float, cy: float, rx: float, ry: float, s
     stroke_poly(canvas, arc_points(cx, cy, rx, ry, start_deg, end_deg, steps), color, thickness)
 
 
-# --- crescent sweep -------------------------------------------------------------------
+def shape(canvas: IconCanvas, points: list, color: tuple) -> None:
+    canvas.fill_poly(points, color)
+    stroke_poly(canvas, points, OUTLINE)
+
+
+def blade(canvas: IconCanvas) -> None:
+    shape(canvas, [(6, 25), (9, 27), (15, 21), (12, 18)], SHADOW)
+    shape(canvas, [(10, 17), (15, 22), (17, 20), (12, 15)], MID)
+    shape(canvas, [(13, 16), (17, 20), (25, 8), (26, 5), (22, 6)], LIGHT)
+    canvas.draw_line(16, 17, 23, 8, *WHITE)
 
 
 def draw_crescent_sweep(canvas: IconCanvas) -> None:
-    # A tapered crescent blade (outer arc minus an offset inner arc), opening right.
-    outer = arc_points(16.0, 17.0, 12.0, 12.0, 110.0, 300.0, 26)
-    inner = arc_points(20.5, 17.0, 10.0, 10.0, 300.0, 110.0, 22)
-    crescent = outer + inner
-    canvas.fill_poly(crescent, MID)
-    stroke_poly(canvas, crescent, OUTLINE)
-    # Bright cutting edge along the inner curve.
-    stroke_arc(canvas, 20.5, 17.0, 10.0, 10.0, 300.0, 110.0, LIGHT, thickness=1, steps=22)
-    # Sweep trails trailing off to the right of the blade.
-    for start, end in (
-        ((23, 8), (29, 5)),
-        ((24, 14), (30, 13)),
-        ((23, 21), (29, 23)),
-    ):
-        canvas.draw_line(start[0], start[1], end[0], end[1], *LIGHT)
-    # Two small chips flicked off the cut.
-    canvas.set_pixel(25, 3, *WHITE)
-    canvas.set_pixel(28, 27, *WHITE)
-
-
-# --- ember lance ----------------------------------------------------------------------
+    shape(canvas, [(7, 5), (5, 10), (4, 16), (6, 22), (11, 26), (18, 27), (24, 24), (27, 20), (22, 22), (16, 22), (11, 19), (9, 14), (9, 9)], MID)
+    shape(canvas, [(6, 10), (5, 16), (7, 21), (11, 24), (17, 25), (22, 23), (16, 23), (11, 20), (8, 15), (8, 10)], LIGHT)
+    canvas.draw_line(11, 24, 17, 25, *WHITE, thickness=2)
 
 
 def draw_ember_lance(canvas: IconCanvas) -> None:
-    # Trailing streaks under the lance.
-    for start, end in (
-        ((4, 29), (11, 23)),
-        ((3, 23), (9, 18)),
-        ((6, 30), (12, 27)),
-    ):
-        canvas.draw_line(start[0], start[1], end[0], end[1], *SHADOW)
-
-    # Shaft from the lower-left grip to the upper-right head.
-    canvas.draw_line(7, 27, 18, 16, *OUTLINE, thickness=3)
-    canvas.draw_line(7, 27, 18, 16, *MID, thickness=1)
-
-    # Spearhead: an elongated triangular point on the shaft's axis.
-    head = [(26, 6), (19, 16), (14, 13)]
-    canvas.fill_poly(head, MID)
-    stroke_poly(canvas, head, OUTLINE)
-    canvas.draw_line(24, 8, 19, 14, *LIGHT)
-
-    # Flame tongues licking off the point.
-    flame = [(26, 7), (28, 3), (27, 8), (31, 6), (28, 11), (24, 9)]
-    canvas.fill_poly(flame, LIGHT)
-    stroke_poly(canvas, flame, OUTLINE)
-    canvas.set_pixel(23, 5, *WHITE)
-    canvas.set_pixel(21, 21, *WHITE)
-
-
-# --- mending gale ---------------------------------------------------------------------
+    shape(canvas, [(5, 25), (7, 27), (21, 13), (19, 11)], MID)
+    shape(canvas, [(16, 13), (19, 8), (21, 4), (23, 8), (27, 5), (26, 11), (23, 16), (19, 18)], MID)
+    shape(canvas, [(19, 14), (21, 9), (22, 12), (25, 9), (23, 15), (21, 16)], WHITE)
+    canvas.draw_line(5, 19, 9, 15, *LIGHT, thickness=2)
+    canvas.draw_line(11, 26, 15, 22, *LIGHT, thickness=2)
 
 
 def draw_mending_gale(canvas: IconCanvas) -> None:
-    # Three curling gust arcs wrapping the leaf.
-    for cx, cy, rx, ry, start, end, color, thick in (
-        (16.0, 15.0, 13.0, 10.0, 200.0, 340.0, SHADOW, 3),
-        (16.0, 15.0, 13.0, 10.0, 200.0, 340.0, LIGHT, 1),
-        (18.0, 20.0, 10.0, 7.0, 20.0, 160.0, SHADOW, 3),
-        (18.0, 20.0, 10.0, 7.0, 20.0, 160.0, MID, 1),
-        (13.0, 10.0, 8.0, 6.0, 210.0, 330.0, SHADOW, 3),
-        (13.0, 10.0, 8.0, 6.0, 210.0, 330.0, LIGHT, 1),
-    ):
-        stroke_arc(canvas, cx, cy, rx, ry, start, end, color, thickness=thick)
-
-    # A leaf at the heart of the wind, with a bright midrib.
-    leaf = [(16, 25), (11, 20), (12, 14), (17, 10), (22, 15), (20, 21)]
-    canvas.fill_poly(leaf, MID)
-    stroke_poly(canvas, leaf, OUTLINE)
-    canvas.draw_line(16, 23, 16, 13, *LIGHT)
-    canvas.draw_line(16, 18, 13, 16, *LIGHT)
-    canvas.draw_line(16, 16, 19, 14, *LIGHT)
-
-
-# --- shadow step ----------------------------------------------------------------------
+    shape(canvas, [(12, 5), (20, 5), (20, 11), (26, 11), (26, 19), (20, 19), (20, 25), (12, 25), (12, 19), (6, 19), (6, 11), (12, 11)], MID)
+    shape(canvas, [(14, 7), (18, 7), (18, 13), (24, 13), (24, 17), (18, 17), (18, 23), (14, 23), (14, 17), (8, 17), (8, 13), (14, 13)], LIGHT)
+    canvas.draw_line(15, 9, 15, 20, *WHITE, thickness=2)
+    canvas.draw_line(5, 26, 10, 27, *MID, thickness=2)
+    canvas.draw_line(22, 4, 27, 5, *MID, thickness=2)
 
 
 def draw_shadow_step(canvas: IconCanvas) -> None:
-    # Speed lines trailing behind the step.
-    for start, end in (
-        ((3, 27), (10, 24)),
-        ((2, 21), (8, 19)),
-        ((5, 30), (12, 29)),
-    ):
-        canvas.draw_line(start[0], start[1], end[0], end[1], *SHADOW)
-        canvas.draw_line(start[0], start[1] - 1, end[0], end[1] - 1, *LIGHT)
+    shape(canvas, [(12, 10), (17, 8), (21, 10), (22, 14), (26, 16), (25, 21), (20, 22), (18, 26), (12, 26), (13, 21), (9, 19)], MID)
+    shape(canvas, [(13, 11), (17, 10), (20, 11), (20, 14), (23, 16), (20, 18), (17, 16), (15, 20), (11, 19)], LIGHT)
+    canvas.draw_line(4, 13, 9, 13, *LIGHT, thickness=2)
+    canvas.draw_line(3, 18, 7, 18, *MID, thickness=2)
+    canvas.draw_line(6, 23, 10, 23, *LIGHT, thickness=2)
+    canvas.draw_line(23, 7, 27, 7, *WHITE, thickness=2)
 
-    # Two boot prints running up-right, heel first.
-    prints = (
-        [(8, 25), (13, 26), (18, 21), (17, 17), (14, 18), (11, 21)],
-        [(16, 16), (21, 17), (26, 12), (25, 8), (22, 9), (19, 12)],
-    )
-    for footprint in prints:
-        canvas.fill_poly(footprint, MID)
-        stroke_poly(canvas, footprint, OUTLINE)
-        # Sole highlight.
-        canvas.draw_line(footprint[0][0] + 2, footprint[0][1] - 1, footprint[2][0] - 1, footprint[2][1] - 1, *LIGHT)
 
-    # A faint shadow wisp behind the first print.
-    canvas.fill_ellipse(6.0, 18.0, 2.0, 1.0, (92, 105, 126, 120))
-    canvas.fill_ellipse(9.0, 13.0, 1.0, 1.0, (92, 105, 126, 90))
+def draw_piercing_point(canvas: IconCanvas) -> None:
+    shape(canvas, [(4, 24), (6, 27), (19, 15), (17, 12)], MID)
+    shape(canvas, [(14, 14), (19, 18), (22, 14), (27, 5), (18, 10)], LIGHT)
+    canvas.draw_line(17, 15, 25, 7, *WHITE, thickness=2)
+    canvas.draw_line(21, 21, 26, 21, *MID, thickness=2)
+    canvas.draw_line(24, 18, 24, 24, *MID, thickness=2)
+
+
+def draw_guarding_cut(canvas: IconCanvas) -> None:
+    shape(canvas, [(7, 7), (16, 4), (25, 7), (25, 16), (22, 22), (16, 27), (10, 22), (7, 16)], MID)
+    shape(canvas, [(10, 9), (16, 7), (22, 9), (22, 16), (19, 21), (16, 23), (13, 21), (10, 16)], SHADOW)
+    shape(canvas, [(10, 18), (12, 21), (22, 11), (21, 8)], LIGHT)
+    canvas.draw_line(12, 19, 20, 11, *WHITE, thickness=2)
+
+
+def draw_measured_thrust(canvas: IconCanvas) -> None:
+    shape(canvas, [(6, 23), (9, 26), (22, 13), (19, 10)], MID)
+    shape(canvas, [(17, 11), (21, 15), (26, 6), (25, 5)], LIGHT)
+    canvas.draw_line(20, 12, 24, 7, *WHITE, thickness=2)
+    shape(canvas, [(7, 17), (14, 24), (12, 26), (5, 19)], SHADOW)
+    canvas.draw_line(5, 10, 12, 10, *MID, thickness=2)
+    canvas.draw_line(5, 13, 9, 13, *LIGHT, thickness=2)
+
+
+def draw_close_arc(canvas: IconCanvas) -> None:
+    blade(canvas)
+    shape(canvas, [(5, 8), (9, 5), (15, 4), (20, 5), (23, 8), (19, 7), (14, 7), (10, 9), (7, 13), (6, 17), (4, 16), (4, 12)], MID)
+    canvas.draw_line(7, 9, 12, 6, *WHITE, thickness=2)
+
+
+def draw_turning_blade(canvas: IconCanvas) -> None:
+    blade(canvas)
+    shape(canvas, [(4, 13), (5, 8), (9, 5), (15, 4), (18, 5), (16, 8), (11, 8), (8, 10), (7, 13)], MID)
+    shape(canvas, [(28, 18), (27, 23), (23, 26), (17, 27), (14, 26), (16, 23), (21, 23), (24, 21), (25, 18)], MID)
+    canvas.draw_line(7, 9, 11, 6, *WHITE, thickness=2)
+    canvas.draw_line(24, 23, 20, 25, *WHITE, thickness=2)
 
 
 DRAWERS = {
@@ -199,6 +172,11 @@ DRAWERS = {
     "icon_ember_lance": draw_ember_lance,
     "icon_mending_gale": draw_mending_gale,
     "icon_shadow_step": draw_shadow_step,
+    "icon_piercing_point": draw_piercing_point,
+    "icon_guarding_cut": draw_guarding_cut,
+    "icon_measured_thrust": draw_measured_thrust,
+    "icon_close_arc": draw_close_arc,
+    "icon_turning_blade": draw_turning_blade,
 }
 
 
