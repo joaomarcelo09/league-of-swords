@@ -53,6 +53,7 @@ class VfxEffect extends Node2D:
 	var art: String = ""
 	var color: Color = Color.WHITE
 	var accent_color: Color = Color.WHITE
+	var texture: Texture2D = null
 	var duration_s: float = 0.0
 	var elapsed: float = 0.0
 	## Shape params in pixels: dir (Vector2), length/width/range/angle_deg/radius/to, plus style.
@@ -89,6 +90,8 @@ class VfxEffect extends Node2D:
 		if alpha <= 0.0:
 			return
 		var c := Color(color.r, color.g, color.b, color.a * alpha)
+		if texture != null:
+			draw_texture(texture, -texture.get_size() * 0.5, c)
 		match kind:
 			VfxLayer.KIND_LINE:
 				_draw_line_fx(c)

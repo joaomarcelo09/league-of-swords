@@ -10,6 +10,25 @@ var _sim: WorldSim = null
 var _player: Entity = null
 
 
+class CursorView extends MainView:
+	var cursor_texture: Texture2D = null
+	var applied_texture: Texture2D = null
+	var cursor_calls: int = 0
+	var mode_changes: Array[bool] = []
+
+	func _on_attack_mode_changed(active: bool) -> void:
+		mode_changes.append(active)
+		super._on_attack_mode_changed(active)
+
+	func _attack_cursor_texture() -> Texture2D:
+		return cursor_texture
+
+	func _set_attack_cursor(texture: Texture2D) -> void:
+		applied_texture = texture
+		cursor_calls += 1
+		super._set_attack_cursor(texture)
+
+
 func before_each() -> void:
 	_registry = DataRegistry.new()
 	_registry.load_dir(DATA_DIR)
@@ -86,6 +105,23 @@ func test_npc_clicks_do_not_acknowledge_ground_movement() -> void:
 	assert_null(input.handle_input(click, target))
 	assert_signal_emitted_with_parameters(input, "npc_interact", ["merchant"])
 	assert_signal_not_emitted(input, "ground_move_requested")
+
+
+func test_repeated_ground_clicks_acknowledge_each_requested_position() -> void:
+	var input: PlayerInput = autofree(PlayerInput.new(_player.id, _sim, null, _registry))
+	var positions: Array[Vector2] = []
+	input.ground_move_requested.connect(func(pos: Vector2) -> void: positions.append(pos))
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	var first := Vector2(2.25, 1.5)
+	var second := Vector2(3.25, 1.5)
+	input.handle_input(click, first)
+	click.pressed = false
+	input.handle_input(click, first)
+	click.pressed = true
+	input.handle_input(click, second)
+	assert_eq(positions, [first, second])
 
 
 func test_merchant_click_clears_active_pending_and_deferred_movement() -> void:
@@ -946,6 +982,32 @@ func test_attack_mode_view_cursor_shape() -> void:
 	view._on_attack_mode_changed(true)
 	view._on_attack_mode_changed(false)
 	pass_test("MainView._on_attack_mode_changed sets cursor shapes cleanly")
+
+
+func test_attack_cursor_fallback_cancel_and_setup_reset() -> void:
+	var view: CursorView = autofree(CursorView.new())
+	var input: PlayerInput = autofree(PlayerInput.new(_player.id, _sim, null, _registry))
+	input.attack_mode_changed.connect(view._on_attack_mode_changed)
+	var attack := InputEventAction.new()
+	attack.action = "attack_mode"
+	attack.pressed = true
+	input.handle_input(attack)
+	assert_eq(view.cursor_calls, 1)
+	assert_null(view.applied_texture)
+	assert_true(input.attack_target_mode)
+	var cancel := InputEventAction.new()
+	cancel.action = "ui_cancel"
+	cancel.pressed = true
+	input.handle_input(cancel)
+	assert_false(input.attack_target_mode)
+	view.cursor_texture = view._ground_move_texture()
+	input.handle_input(attack)
+	assert_eq(view.applied_texture, view.cursor_texture)
+	input.setup(_player.id, _sim, null, _registry)
+	assert_false(input.attack_target_mode)
+	assert_eq(view.cursor_calls, 2)
+	assert_eq(view.mode_changes, [true, false, true, false])
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 
 
 func test_alternating_ground_and_enemy_clicks_replace_approach_next_tick() -> void:

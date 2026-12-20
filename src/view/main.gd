@@ -2136,19 +2136,75 @@ func _exit_tree() -> void:
 
 func _on_attack_mode_changed(active: bool) -> void:
 	if active:
-		Input.set_default_cursor_shape(Input.CURSOR_CROSS)
+		_set_attack_cursor(_attack_cursor_texture())
 	else:
 		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+
+
+func _set_attack_cursor(texture: Texture2D) -> void:
+	Input.set_custom_mouse_cursor(texture, Input.CURSOR_CROSS, Vector2(10, 10) if texture != null else Vector2.ZERO)
+	Input.set_default_cursor_shape(Input.CURSOR_CROSS)
+
+
+func _attack_cursor_texture() -> Texture2D:
+	return EntityView.marker_texture(PackedStringArray([
+		".........###.........",
+		"........#RRR#........",
+		"........#RWR#........",
+		"........#RWR#........",
+		".........#R#.........",
+		".........#R#.........",
+		"...##....#R#....##...",
+		"..#RR#...#R#...#RR#..",
+		".#RWRR#..#R#..#RRWR#.",
+		"#RRWWRR##...##RRWWRR#",
+		"#RWWWWRR.....RRWWWWR#",
+		"#RRWWRR##...##RRWWRR#",
+		".#RWRR#..#R#..#RRWR#.",
+		"..#RR#...#R#...#RR#..",
+		"...##....#R#....##...",
+		".........#R#.........",
+		".........#R#.........",
+		"........#RWR#........",
+		"........#RWR#........",
+		"........#RRR#........",
+		".........###.........",
+	]), {"#": Color("#291d29"), "R": Color("#c24e43"), "W": Color("#ffe4a2")})
+
+
+func _ground_move_texture() -> Texture2D:
+	return EntityView.marker_texture(PackedStringArray([
+		".........###.........",
+		"........#WWW#........",
+		".......#WGGGW#.......",
+		".....##WGGGGGW##.....",
+		"....#WGGG###GGGW#....",
+		"...#WGG##...##GGW#...",
+		"..#WGG#.......#GGW#..",
+		"..#WG#....#....#GW#..",
+		".#WG#....#W#....#GW#.",
+		"#WG#....#WWW#....#GW#",
+		"#WG#...#WWWWW#...#GW#",
+		"#WG#....#WWW#....#GW#",
+		".#WG#....#W#....#GW#.",
+		"..#WG#....#....#GW#..",
+		"..#WGG#.......#GGW#..",
+		"...#WGG##...##GGW#...",
+		"....#WGGG###GGGW#....",
+		".....##WGGGGGW##.....",
+		".......#WGGGW#.......",
+		"........#WWW#........",
+		".........###.........",
+	]), {"#": Color("#26313a"), "G": Color("#d19a4f"), "W": Color("#fff0bd")})
 
 
 func _on_ground_move_requested(pos: Vector2) -> void:
 	if vfx_layer == null or zone_view == null:
 		return
 	var fx := VfxLayer.VfxEffect.new()
-	fx.kind = VfxLayer.KIND_CIRCLE
-	fx.color = Color(0.8, 0.9, 1.0, 0.6)
+	fx.texture = _ground_move_texture()
+	fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	fx.duration_s = 0.3
-	fx.params = {"radius": 9.0, "ring_width_px": 1.5, "fill_alpha_ratio": 0.0}
 	fx.position = zone_view.entity_to_world(pos)
 	vfx_layer.add_child(fx)
 

@@ -14,6 +14,42 @@ func before_each() -> void:
 	_zone = Zone.load_files(MAP_PATH, JSON_PATH)
 
 
+func test_ground_move_feedback_placement_repeats_fades_and_clears_on_travel() -> void:
+	var view: MainView = autofree(MainView.new())
+	view.zone_view = ZoneView.new()
+	view.add_child(view.zone_view)
+	view.vfx_layer = VfxLayer.new()
+	view.add_child(view.vfx_layer)
+	var first := Vector2(2.25, 1.5)
+	var second := Vector2(3.5, 2.75)
+	view._on_ground_move_requested(first)
+	view._on_ground_move_requested(second)
+	var effects := view.vfx_layer.get_effects()
+	assert_eq(effects.size(), 2)
+	if effects.size() == 2:
+		assert_eq(effects[0].position, view.zone_view.entity_to_world(first))
+		assert_eq(effects[1].position, view.zone_view.entity_to_world(second))
+		assert_eq(effects[0].duration_s, 0.3)
+		assert_not_null(effects[0].texture)
+		assert_eq(effects[0].texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+		assert_false(effects[0].advance(0.15))
+		assert_almost_eq(VfxLayer.fade_alpha(effects[0].elapsed, effects[0].duration_s), 0.5, 0.001)
+		assert_true(effects[0].advance(0.15))
+	view._handle_travel({"ok": true})
+	for effect: VfxLayer.VfxEffect in effects:
+		assert_true(effect.is_queued_for_deletion())
+
+
+func test_feedback_textures_have_clear_centers() -> void:
+	var view: MainView = autofree(MainView.new())
+	var cursor := view._attack_cursor_texture().get_image()
+	var marker := view._ground_move_texture().get_image()
+	assert_eq(cursor.get_size(), Vector2i(21, 21))
+	assert_eq(cursor.get_pixel(10, 10).a, 0.0)
+	assert_eq(marker.get_size(), Vector2i(21, 21))
+	assert_gt(marker.get_pixel(10, 10).a, 0.0)
+
+
 func test_zone_spawns_create_enemies_at_right_tiles() -> void:
 	assert_true(_zone.is_valid(), "Zone should be valid: %s" % str(_zone.errors))
 	assert_eq(_zone.spawns.size(), 3, "test_arena should define 3 spawns")
