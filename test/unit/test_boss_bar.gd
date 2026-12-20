@@ -166,3 +166,52 @@ func test_entity_view_applies_view_scale_to_sprite_only() -> void:
 	assert_eq(view.scale, Vector2.ONE, "node (and logic) scale untouched")
 	assert_true(view.has_sprite(), "warden is drawn with the placeholder sheets")
 	assert_eq(view.sprite.scale, Vector2(1.5, 1.5), "sprite drawn at view_scale")
+
+
+func test_long_boss_name_wraps_and_reflows_at_viewport_width() -> void:
+	var bar := _new_bar()
+	bar.place_top_center(240.0)
+	var long_name := "An extraordinarily long encounter name for the ancient guardian of the forgotten ruins"
+	bar.set_boss(long_name, 33.0, 100.0)
+	assert_eq(bar.get_boss_name(), long_name)
+	assert_gt(bar.name_height, BossBar.NAME_HEIGHT)
+	assert_eq(bar.hp_label.position.y, bar.name_height)
+	assert_eq(bar.name_label.size.x, bar.bar_width)
+	assert_almost_eq(bar.get_ratio(), 0.33, 0.0001)
+	var narrow_height := bar.name_height
+	bar.place_top_center(1280.0)
+	assert_lte(bar.name_height, narrow_height)
+
+
+func test_phase_label_tracks_gorvak_and_clears_on_defeat() -> void:
+	var bar := _new_bar()
+	var boss := _spawn_boss()
+	boss.target_id = 99
+	bar.update_from_world(_world, _registry)
+	assert_eq(bar.phase_label.text, "PHASE I")
+	boss.hp = boss.stats.max_hp * 0.2
+	boss.state = "scream"
+	bar.update_from_world(_world, _registry)
+	assert_eq(bar.phase_label.text, "PHASE II • TRANSITION")
+	boss.state = "chase"
+	bar.update_from_world(_world, _registry)
+	assert_eq(bar.phase_label.text, "PHASE II")
+	assert_almost_eq(bar.ratio, 0.2, 0.0001)
+	boss.dead = true
+	bar.update_from_world(_world, _registry)
+	assert_false(bar.visible)
+	assert_eq(bar.phase_label.text, "")
+
+
+func test_scaled_boss_bar_uses_layout_offset_and_hides_on_death() -> void:
+	var boss := _spawn_boss()
+	var view := EntityView.new()
+	add_child_autofree(view)
+	view.setup(boss, null, _registry)
+	assert_almost_eq(view.hp_bar_y_offset, float(view.sprite.layout["hp_bar_y_offset"]) * view.view_scale, 0.001)
+	boss.hp = boss.stats.max_hp * 0.37
+	view.sync()
+	assert_almost_eq(view.hp_ratio, 0.37, 0.001)
+	assert_true(view.is_hp_bar_visible())
+	boss.dead = true
+	assert_false(view.is_hp_bar_visible())

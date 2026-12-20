@@ -475,15 +475,17 @@ static func ground_shadow() -> Polygon2D:
 	return shadow
 
 
-func _draw_hp_bar() -> void:
-	var bar_left := -hp_bar_width / 2.0
-	var border_rect := Rect2(bar_left - 1.0, hp_bar_y_offset - 1.0, hp_bar_width + 2.0, hp_bar_height + 2.0)
-	var bg_rect := Rect2(bar_left, hp_bar_y_offset, hp_bar_width, hp_bar_height)
-
-	draw_rect(border_rect, hp_bar_border_color)
-	draw_rect(bg_rect, hp_bar_bg_color)
-
-	var fill_width := hp_bar_width * hp_ratio
+static func draw_health_bar(canvas: CanvasItem, bar_width: float, bar_height: float, offset: float, fraction: float, background: Color, fill: Color, border: Color) -> void:
+	var left := -bar_width / 2.0
+	canvas.draw_rect(Rect2(left - 1.0, offset - 1.0, bar_width + 2.0, bar_height + 2.0), border)
+	canvas.draw_rect(Rect2(left, offset, bar_width, bar_height), background)
+	var fill_width := bar_width * clampf(fraction, 0.0, 1.0)
 	if fill_width > 0.0:
-		var fill_rect := Rect2(bar_left, hp_bar_y_offset, fill_width, hp_bar_height)
-		draw_rect(fill_rect, hp_bar_fill_color)
+		canvas.draw_rect(Rect2(left, offset, fill_width, bar_height), fill)
+		canvas.draw_rect(Rect2(left, offset, fill_width, minf(1.0, bar_height)), fill.lightened(0.3))
+	canvas.draw_rect(Rect2(left - 1.0, offset, 1.0, bar_height), border.lightened(0.35))
+	canvas.draw_rect(Rect2(left + bar_width, offset, 1.0, bar_height), border.lightened(0.35))
+
+
+func _draw_hp_bar() -> void:
+	draw_health_bar(self, hp_bar_width, hp_bar_height, hp_bar_y_offset, hp_ratio, hp_bar_bg_color, hp_bar_fill_color, hp_bar_border_color)

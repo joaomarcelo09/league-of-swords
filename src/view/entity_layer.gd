@@ -18,12 +18,7 @@ class PlayerHPBar extends Node2D:
 		queue_redraw()
 
 	func _draw() -> void:
-		var bar_left := -width / 2.0
-		draw_rect(Rect2(bar_left - 1.0, y_offset - 1.0, width + 2.0, height + 2.0), border_color)
-		draw_rect(Rect2(bar_left, y_offset, width, height), bg_color)
-		var fill_w := width * ratio
-		if fill_w > 0.0:
-			draw_rect(Rect2(bar_left, y_offset, fill_w, height), fill_color)
+		EntityView.draw_health_bar(self, width, height, y_offset, ratio, bg_color, fill_color, border_color)
 
 
 var session: GameSession = null
