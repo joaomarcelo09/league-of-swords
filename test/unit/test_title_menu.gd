@@ -71,6 +71,9 @@ func test_title_menu_ui_creation() -> void:
 	assert_not_null(menu.error_label)
 	assert_false(menu.name_container.visible)
 	assert_false(menu.error_label.visible)
+	assert_false(menu.error_panel.visible)
+	assert_eq(menu.theme, preload("res://assets/ui/interface_theme.tres"))
+	assert_eq(menu.panel.get_theme_stylebox("panel"), preload("res://assets/ui/interface_theme.tres").get_stylebox("panel", "PanelContainer"))
 
 
 func test_title_menu_empty_slot() -> void:
@@ -82,6 +85,8 @@ func test_title_menu_empty_slot() -> void:
 	assert_ne(menu.continue_button.tooltip_text, "", "Continue button should explain disabled reason")
 	assert_false(menu.new_world_button.disabled, "New World button must be enabled")
 	assert_true(menu.info_label.text.contains("No saved world"), "Info label should state no saved world")
+	assert_false(menu.error_panel.visible)
+	assert_false(menu.name_container.visible)
 
 	# Clicking New World on empty slot directly launches new mode without confirm
 	menu.new_world_button.pressed.emit()
@@ -112,6 +117,8 @@ func test_title_menu_living_character() -> void:
 	assert_true(menu.info_label.text.contains("Brannoc"))
 	assert_true(menu.info_label.text.contains("14"))
 	assert_true(menu.info_label.text.contains("floor1"))
+	assert_false(menu.error_panel.visible)
+	assert_false(menu.name_container.visible)
 
 	# Clicking continue sets LaunchRequest to continue this character
 	menu.continue_button.pressed.emit()
@@ -147,6 +154,7 @@ func test_title_menu_no_living_character_shows_name_prompt_and_creates_character
 
 	assert_false(menu.continue_button.disabled, "Continue must be enabled to create character in existing world")
 	assert_false(menu.name_container.visible)
+	assert_true(menu.info_label.text.contains("1 fallen"))
 
 	# Click continue: name prompt should open
 	menu.continue_button.pressed.emit()
@@ -158,6 +166,8 @@ func test_title_menu_no_living_character_shows_name_prompt_and_creates_character
 	menu.start_button.pressed.emit()
 	assert_true(menu.error_label.visible)
 	assert_true(menu.error_label.text.contains("empty"))
+	assert_true(menu.error_panel.visible)
+	assert_true(menu.name_container.visible)
 	assert_eq(LaunchRequest.mode, "")
 
 	# Test name validation: too long (> 32 chars)
@@ -197,6 +207,8 @@ func test_title_menu_confirm_new_world_on_existing_slot() -> void:
 	menu.new_world_button.pressed.emit()
 	assert_true(menu._confirming_new_world, "Must enter confirm step on first click")
 	assert_true(menu.new_world_button.text.contains("Confirm"))
+	assert_true(menu.error_panel.visible)
+	assert_true(menu.error_label.text.contains("wiped"))
 	assert_true(_store.slot_exists("slot_existing"), "Slot must NOT be deleted after first click")
 	assert_eq(LaunchRequest.mode, "", "Launch request not set before confirmation")
 
@@ -217,6 +229,8 @@ func test_title_menu_corrupt_world_blocks_actions() -> void:
 	assert_true(menu.continue_button.disabled, "Continue must be disabled on corrupt world")
 	assert_true(menu.new_world_button.disabled, "New World must be disabled to prevent overwriting corrupt world")
 	assert_true(menu.error_label.visible, "Error label must display loading error")
+	assert_true(menu.error_panel.visible)
+	assert_true(menu.info_label.text.contains("corrupt"))
 	assert_false(menu.name_container.visible)
 
 	menu.new_world_button.pressed.emit()
@@ -241,5 +255,20 @@ func test_title_menu_corrupt_character_blocks_actions() -> void:
 	assert_true(menu.new_world_button.disabled)
 	assert_true(menu.error_label.visible)
 	assert_true(menu.error_label.text.contains("JSON parse error"))
+	assert_true(menu.error_panel.visible)
+	assert_ne(menu.new_world_button.tooltip_text, "")
 	assert_eq(FileAccess.get_file_as_string(world_path), world_before)
 	assert_eq(FileAccess.get_file_as_string(_store.get_character_file_path("slot_bad_character", "char_1")), "{ invalid")
+
+
+func test_error_presentation_clears_with_refresh() -> void:
+	var menu := TitleMenu.new()
+	autofree(menu)
+	menu.setup(TEST_ROOT, "slot_empty", _registry)
+	menu.show_error("Unable to load save")
+	assert_true(menu.error_panel.visible)
+	assert_eq(menu.error_label.text, "Unable to load save")
+	menu.refresh()
+	assert_false(menu.error_panel.visible)
+	assert_eq(menu.error_label.text, "")
+	assert_false(menu.new_world_button.disabled)
