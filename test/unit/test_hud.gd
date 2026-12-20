@@ -1092,3 +1092,67 @@ func test_actual_actions_display_cooldown_until_ready() -> void:
 		assert_eq(slot.cd_label.text, "", key)
 		assert_ne(slot.current_border_color(), slot.border_color, key)
 	assert_eq(HUD.cooldown_remaining_text(0.001), "0.1")
+
+
+func test_bottom_hud_theme_ratios_and_long_values() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry)
+	assert_eq(hud.root_control.theme, HUD.INTERFACE_THEME)
+	assert_eq(hud.root_control.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+	assert_eq(hud.root_control.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_not_null(HUD.INTERFACE_THEME.get_stylebox("focus", "Button"))
+	assert_not_null(HUD.INTERFACE_THEME.get_stylebox("disabled", "Button"))
+	assert_not_null(HUD.INTERFACE_THEME.get_stylebox("panel", "ErrorPanel"))
+
+	var bar := hud.hp_bar_comp
+	bar.set_hp(0.0, 100.0)
+	assert_eq(bar.ratio, 0.0)
+	assert_true(bar.is_low_health())
+	bar.set_hp(1.0, 100.0)
+	assert_almost_eq(bar.ratio, 0.01, 0.0001)
+	bar.set_hp(100.0, 100.0)
+	assert_eq(bar.ratio, 1.0)
+	bar.set_hp(123456789.0, 987654321.0)
+	assert_almost_eq(bar.ratio, 123456789.0 / 987654321.0, 0.0001)
+	assert_eq(bar.label.text, HUD.format_hp_text(123456789.0, 987654321.0))
+	assert_lte(bar.label.get_theme_font_size("font_size"), 15)
+	bar.set_hp(100.0, 100.0)
+	assert_eq(bar.label.get_theme_font_size("font_size"), 15)
+
+	player.xp = 25
+	hud.update_view()
+	assert_almost_eq(hud.xp_bar_comp.ratio, 0.25, 0.0001)
+	assert_eq(hud.xp_bar_comp.label.text, "Lv 1   XP 25/100")
+
+
+func test_bottom_hud_anchors_and_all_cooldowns() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry)
+	var bottom := hud.bottom_hud
+	assert_eq(bottom.anchor_left, 0.5)
+	assert_eq(bottom.anchor_right, 0.5)
+	assert_eq(bottom.anchor_top, 1.0)
+	assert_eq(bottom.anchor_bottom, 1.0)
+	for viewport_size: Vector2 in [Vector2(1280, 720), Vector2(640, 360)]:
+		assert_gte(viewport_size.x * bottom.anchor_left + bottom.offset_left, 0.0)
+		assert_lte(viewport_size.x * bottom.anchor_right + bottom.offset_right, viewport_size.x)
+		assert_gte(viewport_size.y * bottom.anchor_top + bottom.offset_top, 0.0)
+		assert_lte(viewport_size.y * bottom.anchor_bottom + bottom.offset_bottom, viewport_size.y)
+	for key: String in ["Q", "W", "R", "E"]:
+		var slot: HUD.SkillSlotComponent = hud.get_skill_slot(key)
+		slot.set_cooldown(0.5, 12345.0)
+		assert_eq(slot.cd_fraction, 0.5)
+		assert_true(slot.cd_label.visible)
+		assert_eq(slot.key_label.text, key)
+		assert_lte(slot.cd_label.get_theme_font_size("font_size"), 14)
+		slot.set_cooldown(0.0, 0.0)
+		assert_false(slot.cd_label.visible)
+		slot.set_icon(null, Color.WHITE, "")
+		assert_false(slot.has_icon_texture())
+		assert_eq(slot.fallback_letter, "")

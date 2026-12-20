@@ -1,6 +1,8 @@
 class_name HUD
 extends CanvasLayer
 
+const INTERFACE_THEME: Theme = preload("res://assets/ui/interface_theme.tres")
+
 const DEFAULT_HP_BAR_WIDTH: float = 240.0
 const DEFAULT_HP_BAR_HEIGHT: float = 22.0
 const DEFAULT_HP_BG_COLOR := Color(0.12, 0.12, 0.15, 0.85)
@@ -81,6 +83,7 @@ class HPBarComponent extends Control:
 		var text := HUD.format_hp_text(current_hp, max_hp)
 		if label != null:
 			label.text = text
+			HUD.fit_label_text(label, 15 if health_display else 12, bar_width - 8.0)
 		queue_redraw()
 
 	func _draw() -> void:
@@ -92,6 +95,8 @@ class HPBarComponent extends Control:
 			draw_rect(Rect2(0.0, 0.0, fill_w, bar_height), color)
 		if health_display:
 			draw_rect(r.grow(-1.5), border_color, false, 3.0)
+			draw_rect(Rect2(3.0, 3.0, 5.0, 2.0), border_color)
+			draw_rect(Rect2(bar_width - 8.0, bar_height - 5.0, 5.0, 2.0), border_color)
 			if is_low_health():
 				var center_y := bar_height * 0.5
 				var points := PackedVector2Array([Vector2(bar_width - 20.0, center_y + 6.0), Vector2(bar_width - 14.0, center_y - 6.0), Vector2(bar_width - 8.0, center_y + 6.0)])
@@ -195,6 +200,7 @@ class SkillSlotComponent extends Control:
 		var text := HUD.cooldown_remaining_text(remaining_s)
 		if cd_label != null:
 			cd_label.text = text
+			HUD.fit_label_text(cd_label, 14, slot_size - 4.0)
 			cd_label.visible = not text.is_empty()
 		queue_redraw()
 
@@ -288,6 +294,8 @@ class SkillSlotComponent extends Control:
 			var fc := fail_flash_color
 			draw_rect(r, Color(fc.r, fc.g, fc.b, fc.a * fail_flash))
 		draw_rect(r, current_border_color(), false, 2.0)
+		draw_rect(Rect2(2.0, 2.0, 5.0, 2.0), current_border_color())
+		draw_rect(Rect2(slot_size - 7.0, slot_size - 4.0, 5.0, 2.0), current_border_color())
 
 
 # --- HUD Member Variables ---
@@ -391,6 +399,8 @@ func _ensure_ui_tree() -> void:
 
 	root_control = Control.new()
 	root_control.name = "HUDControl"
+	root_control.theme = INTERFACE_THEME
+	root_control.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	root_control.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root_control.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root_control)
@@ -416,14 +426,6 @@ func _build_bottom_hud() -> void:
 	bottom_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom_hud.alignment = BoxContainer.ALIGNMENT_CENTER
 	bottom_hud.add_theme_constant_override("separation", 6)
-
-	var vp_width := 1280.0
-	var vp_height := 720.0
-	if get_viewport() != null:
-		var vp_rect := get_viewport().get_visible_rect()
-		if vp_rect.size.x > 0.0:
-			vp_width = vp_rect.size.x
-			vp_height = vp_rect.size.y
 
 	var hp_w := DEFAULT_HP_BAR_WIDTH
 	var hp_h := DEFAULT_HP_BAR_HEIGHT
@@ -507,10 +509,12 @@ func _build_bottom_hud() -> void:
 
 	var total_w := maxf(hp_w, float(slot_keys.size()) * slot_sz + float(slot_keys.size() - 1) * slot_g)
 	var total_h := hp_h * 2.0 + 12.0 + slot_sz
-	bottom_hud.position = Vector2((vp_width - total_w) / 2.0, vp_height - total_h - 16.0)
-	bottom_hud.size = Vector2(total_w, total_h)
-
 	root_control.add_child(bottom_hud)
+	bottom_hud.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	bottom_hud.offset_left = -total_w / 2.0
+	bottom_hud.offset_right = total_w / 2.0
+	bottom_hud.offset_top = -total_h - 16.0
+	bottom_hud.offset_bottom = -16.0
 
 
 func _build_inventory_panel() -> void:
@@ -885,6 +889,7 @@ func _update_xp_bar() -> void:
 	xp_bar_comp.visible = true
 	xp_bar_comp.set_hp(float(player.xp), float(threshold))
 	xp_bar_comp.label.text = "Lv %d   XP %d/%d" % [player.level, player.xp, threshold]
+	fit_label_text(xp_bar_comp.label, 12, xp_bar_comp.bar_width - 8.0)
 
 
 func _update_skill_slots() -> void:
@@ -1371,6 +1376,15 @@ static func cooldown_remaining_seconds(ready_tick: float, now_tick: float, tick_
 	if rem_ticks <= 0.0:
 		return 0.0
 	return rem_ticks * tick_length
+
+
+static func fit_label_text(label: Label, preferred_size: int, available_width: float) -> void:
+	var font := label.get_theme_font("font")
+	var font_size := preferred_size
+	if font != null:
+		while font_size > 8 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x > available_width:
+			font_size -= 1
+	label.add_theme_font_size_override("font_size", font_size)
 
 
 static func cooldown_remaining_text(remaining_s: float) -> String:
