@@ -50,7 +50,9 @@ const DEFAULTS: Dictionary = {
 ## One fading effect. Positions are in layer pixels; it frees itself once expired.
 class VfxEffect extends Node2D:
 	var kind: String = ""
+	var art: String = ""
 	var color: Color = Color.WHITE
+	var accent_color: Color = Color.WHITE
 	var duration_s: float = 0.0
 	var elapsed: float = 0.0
 	## Shape params in pixels: dir (Vector2), length/width/range/angle_deg/radius/to, plus style.
@@ -100,9 +102,193 @@ class VfxEffect extends Node2D:
 				_draw_spark_fx(c)
 			VfxLayer.KIND_SLASH:
 				_draw_slash_fx(c)
+		_draw_art(alpha)
 
 	func _style(key: String) -> float:
 		return float(params.get(key, VfxLayer.DEFAULTS.get(key, 0.0)))
+
+	func _draw_art(alpha: float) -> void:
+		if art.is_empty():
+			return
+		var detail_alpha := minf(accent_color.a, color.a * 1.35) * alpha
+		var accent := Color(accent_color.r, accent_color.g, accent_color.b, detail_alpha)
+		match art:
+			"crescent_sweep":
+				_draw_crescent_art(accent)
+			"ember_lance":
+				_draw_ember_art(accent)
+			"mending_gale":
+				_draw_gale_art(accent)
+			"piercing_point":
+				_draw_point_art(accent)
+			"guarding_cut":
+				_draw_guard_art(accent)
+			"measured_thrust":
+				_draw_measured_art(accent)
+			"close_arc":
+				_draw_close_arc_art(accent)
+			"turning_blade":
+				_draw_turning_art(accent)
+			"transition_impact":
+				_draw_transition_art(accent)
+
+	func _pixel_scale() -> float:
+		return maxf(float(params.get("pixel_scale", 1.0)), 0.25)
+
+	func _draw_pixel(center: Vector2, size_px: float, c: Color) -> void:
+		var block_size := maxf(roundf(size_px * _pixel_scale()), 1.0)
+		var top_left := (center.round() - Vector2.ONE * block_size * 0.5).round()
+		draw_rect(Rect2(top_left, Vector2.ONE * block_size), c)
+
+	func _draw_pixel_segment(start: Vector2, end: Vector2, step_px: float, block_px: float, c: Color) -> void:
+		var scale := _pixel_scale()
+		var distance := start.distance_to(end)
+		var steps := maxi(1, int(ceil(distance / maxf(step_px * scale, 1.0))))
+		for i in range(steps + 1):
+			_draw_pixel(start.lerp(end, float(i) / float(steps)), block_px, c)
+
+	func _draw_pixel_arc(radius: float, start: float, sweep: float, block_px: float, c: Color) -> void:
+		if radius <= 0.0 or is_zero_approx(sweep):
+			return
+		var scale := _pixel_scale()
+		var arc_length := absf(sweep) * radius
+		var steps := maxi(2, int(ceil(arc_length / maxf(block_px * scale * 1.5, 1.0))))
+		for i in range(steps + 1):
+			var angle := start + sweep * float(i) / float(steps)
+			_draw_pixel(Vector2.from_angle(angle) * radius, block_px, c)
+
+	func _draw_crescent_art(c: Color) -> void:
+		var dir: Vector2 = params.get("dir", Vector2.ZERO)
+		var radius := float(params.get("range", 0.0))
+		var angle := deg_to_rad(float(params.get("angle_deg", 0.0)))
+		if dir.is_zero_approx() or radius <= 0.0 or angle <= 0.0:
+			return
+		_draw_pixel_arc(radius * 0.84, dir.angle() - angle * 0.5, angle, 4.0, c)
+		for share: float in [0.22, 0.46, 0.7]:
+			var point := Vector2.from_angle(dir.angle() - angle * 0.36) * radius * share
+			_draw_pixel(point, 3.0, c)
+
+	func _draw_ember_art(c: Color) -> void:
+		var dir: Vector2 = params.get("dir", Vector2.ZERO)
+		var length := float(params.get("length", 0.0))
+		var width := float(params.get("width", 0.0))
+		if dir.is_zero_approx() or length <= 0.0 or width <= 0.0:
+			return
+		var across := Vector2(-dir.y, dir.x)
+		_draw_pixel_segment(dir * length * 0.08, dir * length * 0.92, 4.0, 2.0, c)
+		for share: float in [0.24, 0.5, 0.76]:
+			var center := dir * length * share
+			_draw_pixel_segment(center - across * width * 0.22, center + across * width * 0.22, 3.0, 2.5, c)
+
+	func _draw_gale_art(c: Color) -> void:
+		var radius := float(params.get("radius", 0.0))
+		if radius <= 0.0:
+			return
+		var scale := lerpf(clampf(_style("ring_start_scale"), 0.0, 1.0), 1.0, progress())
+		var orbit := radius * scale * 0.58
+		var turn := progress() * TAU * 0.18
+		for i in range(6):
+			var direction := Vector2.from_angle(turn + TAU * float(i) / 6.0)
+			var center := direction * orbit
+			var across := Vector2(-direction.y, direction.x)
+			_draw_pixel(center, 3.0, c)
+			_draw_pixel(center + across * 4.0 * _pixel_scale(), 2.0, c)
+
+	func _draw_shadow_art(c: Color) -> void:
+		var to: Vector2 = params.get("to", Vector2.ZERO)
+		if to.is_zero_approx():
+			return
+		var scale := _pixel_scale()
+		var direction := to.normalized()
+		var count := maxi(1, int(_style("trail_ghost_count")))
+		_draw_pixel_segment(Vector2.ZERO, to, 5.0, 3.0, Color(c.r, c.g, c.b, c.a * 0.36))
+		for i in range(count):
+			var share := 1.0 if count == 1 else float(i) / float(count - 1)
+			var center := (to * share).round()
+			var fade := lerpf(0.34, 1.0, share)
+			var ghost := Color(color.r, color.g, color.b, color.a * VfxLayer.fade_alpha(elapsed, duration_s) * fade)
+			var head := center
+			var body := center - direction * 2.0 * scale
+			var body_size := (Vector2(7.0, 12.0) * scale).round()
+			var head_size := (Vector2.ONE * 5.0 * scale).round()
+			var body_top_left := (body.round() - body_size * 0.5).round()
+			var head_top_left := (head.round() - head_size * 0.5).round()
+			draw_rect(Rect2(body_top_left, body_size), ghost)
+			draw_rect(Rect2(head_top_left, head_size), Color(c.r, c.g, c.b, c.a * fade))
+			_draw_pixel(center + Vector2(-direction.y, direction.x) * 7.0 * scale, 2.0, c)
+
+	func _draw_point_art(c: Color) -> void:
+		var dir: Vector2 = params.get("dir", Vector2.ZERO)
+		var length := float(params.get("length", 0.0))
+		var width := float(params.get("width", 0.0))
+		if dir.is_zero_approx() or length <= 0.0 or width <= 0.0:
+			return
+		var across := Vector2(-dir.y, dir.x)
+		_draw_pixel_segment(dir * length * 0.12, dir * length * 0.94, 4.0, 2.0, c)
+		var tip := dir * length * 0.94
+		_draw_pixel(tip, 3.0, c)
+		_draw_pixel(tip - across * minf(width * 0.24, 5.0 * _pixel_scale()), 2.0, c)
+		_draw_pixel(tip + across * minf(width * 0.24, 5.0 * _pixel_scale()), 2.0, c)
+
+	func _draw_guard_art(c: Color) -> void:
+		var dir: Vector2 = params.get("dir", Vector2.ZERO)
+		var reach := float(params.get("range", 0.0))
+		if dir.is_zero_approx() or reach <= 0.0:
+			return
+		var across := Vector2(-dir.y, dir.x)
+		var center := dir * reach * 0.4
+		var top := center + dir * reach * 0.11
+		var left := center - dir * reach * 0.08 - across * reach * 0.2
+		var right := center - dir * reach * 0.08 + across * reach * 0.2
+		var bottom := center - dir * reach * 0.23
+		_draw_pixel_segment(top, left, 3.0, 3.0, c)
+		_draw_pixel_segment(top, right, 3.0, 3.0, c)
+		_draw_pixel_segment(left, bottom, 3.0, 3.0, c)
+		_draw_pixel_segment(right, bottom, 3.0, 3.0, c)
+		_draw_pixel_segment(center - across * reach * 0.1, center + across * reach * 0.1, 3.0, 2.0, c)
+
+	func _draw_measured_art(c: Color) -> void:
+		var dir: Vector2 = params.get("dir", Vector2.ZERO)
+		var length := float(params.get("length", 0.0))
+		var width := float(params.get("width", 0.0))
+		if dir.is_zero_approx() or length <= 0.0 or width <= 0.0:
+			return
+		var across := Vector2(-dir.y, dir.x)
+		_draw_pixel_segment(dir * length * 0.08, dir * length * 0.96, 5.0, 2.0, c)
+		for share: float in [0.3, 0.56, 0.82]:
+			var center := dir * length * share
+			var half_tick := minf(width * 0.28, 4.0 * _pixel_scale())
+			_draw_pixel_segment(center - across * half_tick, center + across * half_tick, 3.0, 2.5, c)
+
+	func _draw_close_arc_art(c: Color) -> void:
+		var dir: Vector2 = params.get("dir", Vector2.ZERO)
+		var radius := float(params.get("range", 0.0))
+		var angle := deg_to_rad(float(params.get("angle_deg", 0.0)))
+		if dir.is_zero_approx() or radius <= 0.0 or angle <= 0.0:
+			return
+		var start := dir.angle() - angle * 0.5
+		_draw_pixel_arc(radius * 0.92, start, angle, 3.0, c)
+		_draw_pixel_arc(radius * 0.56, start + angle * 0.14, angle * 0.72, 2.0, c)
+
+	func _draw_turning_art(c: Color) -> void:
+		var radius := float(params.get("radius", 0.0))
+		if radius <= 0.0:
+			return
+		var rotation := progress() * TAU
+		for i in range(4):
+			var start := rotation + TAU * float(i) / 4.0
+			_draw_pixel_arc(radius * 0.82, start, PI * 0.18, 3.0, c)
+			_draw_pixel(Vector2.from_angle(start + PI * 0.18) * radius * 0.62, 3.0, c)
+
+	func _draw_transition_art(c: Color) -> void:
+		var radius := float(params.get("radius", 0.0))
+		if radius <= 0.0:
+			return
+		_draw_pixel_arc(radius * 0.94, 0.0, TAU, 3.0, c)
+		_draw_pixel_arc(radius * 0.76, PI * 0.1, TAU * 0.8, 2.0, c)
+		for i in range(8):
+			var direction := Vector2.from_angle(TAU * float(i) / 8.0)
+			_draw_pixel_segment(direction * radius * 0.84, direction * radius * 0.94, 3.0, 2.0, c)
 
 	func _draw_line_fx(c: Color) -> void:
 		var dir: Vector2 = params.get("dir", Vector2.ZERO)
@@ -206,6 +392,9 @@ class VfxEffect extends Node2D:
 		draw_rect(Rect2(hot.round() - Vector2.ONE * core_size * 0.5, Vector2.ONE * core_size), Color(1.0, 1.0, 0.82, c.a))
 
 	func _draw_trail_fx(c: Color) -> void:
+		if art == "shadow_step":
+			_draw_shadow_art(c)
+			return
 		var to: Vector2 = params.get("to", Vector2.ZERO)
 		var count := maxi(1, int(_style("trail_ghost_count")))
 		var tail := clampf(_style("trail_tail_alpha"), 0.0, 1.0)
@@ -277,7 +466,23 @@ func _draw() -> void:
 		var side := Vector2(-dir.y, dir.x) * float(shape["width"]) * _tile_px() * 0.5
 		var outline := PackedVector2Array([origin + side, tip + side, tip - side, origin - side])
 		outline.append(outline[0])
-		draw_polyline(outline, Color(0.95, 0.85, 0.55, 0.55), 1.0, true)
+		var pixel_scale := _pixel_scale()
+		for i in range(outline.size() - 1):
+			_draw_preview_segment(outline[i], outline[i + 1], pixel_scale)
+		_draw_preview_segment(origin, tip, pixel_scale)
+
+
+func _draw_preview_segment(start: Vector2, end: Vector2, pixel_scale: float) -> void:
+	var distance := start.distance_to(end)
+	var step := 4.0 * pixel_scale
+	var steps := maxi(1, int(ceil(distance / maxf(step, 1.0))))
+	var block_size := maxf(roundf(2.0 * pixel_scale), 1.0)
+	for i in range(steps + 1):
+		if i % 2 != 0:
+			continue
+		var point := start.lerp(end, float(i) / float(steps)).round()
+		var top_left := (point - Vector2.ONE * block_size * 0.5).round()
+		draw_rect(Rect2(top_left, Vector2.ONE * block_size), Color(0.95, 0.85, 0.55, 0.62))
 
 
 ## Frees every live effect.
@@ -313,7 +518,7 @@ static func vfx_id_for_skill(p_registry: DataRegistry, skill_id: String) -> Stri
 	return str(p_registry.get_entry(SKILLS_TABLE, skill_id).get("vfx", "")).strip_edges()
 
 
-## A normalised vfx.json entry {kind, color (Color), duration_s} or {} if the id is
+## A normalised vfx.json entry {kind, art, color, accent_color, duration_s} or {} if the id is
 ## unknown, its kind is not drawable here, or its duration is not positive.
 static func vfx_def(p_registry: DataRegistry, vfx_id: String) -> Dictionary:
 	if p_registry == null or vfx_id.is_empty() or not p_registry.has_entry(VFX_TABLE, vfx_id):
@@ -327,7 +532,9 @@ static func vfx_def(p_registry: DataRegistry, vfx_id: String) -> Dictionary:
 		return {}
 	return {
 		"kind": kind,
+		"art": str(entry.get("art", "")),
 		"color": parse_color(entry.get("color", null), Color.WHITE),
+		"accent_color": parse_color(entry.get("accent_color", null), Color.WHITE),
 		"duration_s": float(dur_val),
 	}
 
@@ -443,14 +650,18 @@ func spawn_effect(vfx_id: String, origin_px: Vector2, p_params: Dictionary) -> V
 		return null
 	var fx := VfxEffect.new()
 	fx.kind = def["kind"]
+	fx.art = str(def["art"])
 	fx.color = def["color"]
+	fx.accent_color = def["accent_color"]
 	fx.duration_s = def["duration_s"]
 	fx.position = origin_px
 	var style := {}
 	for key: String in DEFAULTS.keys():
 		style[key] = style_value(registry, key)
+	style["pixel_scale"] = _pixel_scale()
 	style.merge(p_params, true)
 	fx.params = style
+	fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(fx)
 	return fx
 
@@ -724,7 +935,9 @@ func _on_transition_impact(ev: Dictionary) -> void:
 		return
 	var fx := VfxEffect.new()
 	fx.kind = KIND_CIRCLE
+	fx.art = "transition_impact"
 	fx.color = cfg["color"]
+	fx.accent_color = Color(1.0, 0.95, 0.68, 0.9)
 	fx.duration_s = cfg["duration_s"]
 	fx.position = _to_px(origin_v as Vector2)
 	fx.source_id = int(ev.get("source", -1))
@@ -735,7 +948,10 @@ func _on_transition_impact(ev: Dictionary) -> void:
 		if cfg.has(key):
 			style[key] = cfg[key]
 	style["radius"] = radius * _tile_px()
+	style["fixed_radius"] = true
+	style["pixel_scale"] = _pixel_scale()
 	fx.params = style
+	fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(fx)
 
 

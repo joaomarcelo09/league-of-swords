@@ -133,3 +133,28 @@ func test_interrupted_windup_has_no_damage_or_cooldown() -> void:
 		sim.step(sim.tick_length)
 	assert_eq(enemy.hp, 200.0)
 	assert_eq(float(player.skill_ready_ticks.get("Q", 0.0)), 0.0)
+
+
+func test_vfx_keeps_measured_thrust_range_width_and_cast_origin() -> void:
+	var registry := _registry()
+	var zone := Zone.load_files("res://data/zones/floor1/test_small.map", "res://data/zones/floor1/test_small.json")
+	var world := WorldSim.new(zone, registry)
+	var player := world.spawn("player", Vector2i(2, 2), 4.0, 100.0)
+	var layer := VfxLayer.new()
+	add_child_autofree(layer)
+	layer.setup(world, null, registry)
+	layer.handle_event({
+		"type": "skill_cast",
+		"source": player.id,
+		"skill": "measured_thrust",
+		"aim": Vector2.RIGHT,
+		"tick": 1,
+	})
+	var effects := layer.get_effects()
+	assert_eq(effects.size(), 1)
+	assert_eq(effects[0].art, "measured_thrust")
+	assert_eq(effects[0].position, player.pos)
+	assert_almost_eq(float(effects[0].params["length"]), 4.5, 0.001)
+	assert_almost_eq(float(effects[0].params["width"]), 0.5, 0.001)
+	assert_true(bool(effects[0].params["rectangular"]))
+	assert_almost_eq(effects[0].duration_s, 0.22, 0.001)

@@ -142,3 +142,20 @@ func test_ring_uses_simulation_radius() -> void:
 	var shape := VfxLayer.shape_params(view.registry, "turning_blade", VfxLayer.KIND_CIRCLE)
 	assert_eq(shape["radius"], skill["radius"])
 	assert_eq(shape["range"], 0.0)
+	var layer := VfxLayer.new()
+	add_child_autofree(layer)
+	layer.setup(view.world, null, view.registry)
+	layer.handle_event({
+		"type": "skill_cast",
+		"source": view.player.id,
+		"skill": "turning_blade",
+		"aim": Vector2.RIGHT,
+		"tick": 1,
+	})
+	var effects := layer.get_effects()
+	assert_eq(effects.size(), 1)
+	assert_eq(effects[0].art, "turning_blade")
+	assert_eq(effects[0].position, view.player.pos)
+	assert_almost_eq(float(effects[0].params["radius"]), float(skill["radius"]), 0.001)
+	assert_true(bool(effects[0].params["fixed_radius"]))
+	assert_almost_eq(effects[0].duration_s, 0.25, 0.001)
