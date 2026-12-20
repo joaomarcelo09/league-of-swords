@@ -3,8 +3,27 @@ extends CanvasLayer
 
 signal new_character_requested(name: String)
 
-const DEFAULT_PANEL_WIDTH: float = 340.0
-const DEFAULT_PANEL_HEIGHT: float = 380.0
+const INTERFACE_THEME: Theme = preload("res://assets/ui/interface_theme.tres")
+const DEFAULT_PANEL_WIDTH: float = 440.0
+const DEFAULT_PANEL_HEIGHT: float = 520.0
+
+
+class MemorialEmblem extends Control:
+	func _draw() -> void:
+		var x := floorf(size.x / 2.0)
+		var stone := Color(0.48, 0.47, 0.48)
+		var light := Color(0.72, 0.68, 0.61)
+		var ember := Color(0.72, 0.27, 0.25)
+		draw_rect(Rect2(x - 34, 42, 68, 4), stone)
+		draw_rect(Rect2(x - 25, 12, 50, 30), stone)
+		draw_rect(Rect2(x - 20, 7, 40, 5), stone)
+		draw_rect(Rect2(x - 15, 13, 30, 2), light)
+		draw_rect(Rect2(x - 2, 17, 4, 17), light)
+		draw_rect(Rect2(x - 7, 21, 14, 3), light)
+		draw_rect(Rect2(x - 43, 35, 6, 7), ember)
+		draw_rect(Rect2(x + 37, 35, 6, 7), ember)
+		draw_rect(Rect2(x - 40, 30, 3, 5), light)
+		draw_rect(Rect2(x + 37, 30, 3, 5), light)
 
 var root_control: Control = null
 var overlay: ColorRect = null
@@ -19,6 +38,8 @@ var date_label: Label = null
 var name_input: LineEdit = null
 var start_button: Button = null
 var error_label: Label = null
+var error_scroll: ScrollContainer = null
+var info_scroll: ScrollContainer = null
 
 var cemetery_entry: Dictionary = {}
 
@@ -42,6 +63,8 @@ func _build_ui() -> void:
 
 	root_control = Control.new()
 	root_control.name = "DeathScreenRoot"
+	root_control.theme = INTERFACE_THEME
+	root_control.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	root_control.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root_control.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(root_control)
@@ -60,21 +83,10 @@ func _build_ui() -> void:
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.09, 0.12, 0.96)
-	style.border_color = Color(0.7, 0.2, 0.22, 0.95)
-	style.border_width_left = 2
-	style.border_width_top = 2
-	style.border_width_right = 2
-	style.border_width_bottom = 2
-	style.corner_radius_top_left = 6
-	style.corner_radius_top_right = 6
-	style.corner_radius_bottom_left = 6
-	style.corner_radius_bottom_right = 6
-	style.content_margin_left = 16.0
-	style.content_margin_top = 16.0
-	style.content_margin_right = 16.0
-	style.content_margin_bottom = 16.0
+	var style := INTERFACE_THEME.get_stylebox("panel", "PanelContainer").duplicate() as StyleBoxFlat
+	style.bg_color = Color(0.10, 0.09, 0.12, 0.98)
+	style.border_color = Color(0.55, 0.34, 0.32, 1.0)
+	style.set_content_margin_all(16.0)
 	panel.add_theme_stylebox_override("panel", style)
 	root_control.add_child(panel)
 
@@ -83,12 +95,17 @@ func _build_ui() -> void:
 	main_vbox.add_theme_constant_override("separation", 8)
 	panel.add_child(main_vbox)
 
+	var emblem := MemorialEmblem.new()
+	emblem.name = "MemorialEmblem"
+	emblem.custom_minimum_size = Vector2(0, 48)
+	main_vbox.add_child(emblem)
+
 	var title_lbl := Label.new()
 	title_lbl.name = "TitleLabel"
 	title_lbl.text = "FALLEN"
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_lbl.add_theme_font_size_override("font_size", 20)
-	title_lbl.add_theme_color_override("font_color", Color(0.95, 0.25, 0.25, 1.0))
+	title_lbl.add_theme_color_override("font_color", Color(0.89, 0.66, 0.58, 1.0))
 	main_vbox.add_child(title_lbl)
 
 	var sub_lbl := Label.new()
@@ -102,10 +119,18 @@ func _build_ui() -> void:
 	var sep1 := HSeparator.new()
 	main_vbox.add_child(sep1)
 
+	info_scroll = ScrollContainer.new()
+	info_scroll.name = "InfoScroll"
+	info_scroll.custom_minimum_size = Vector2(0, 140)
+	info_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	info_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	main_vbox.add_child(info_scroll)
+
 	var info_vbox := VBoxContainer.new()
 	info_vbox.name = "InfoVBox"
 	info_vbox.add_theme_constant_override("separation", 4)
-	main_vbox.add_child(info_vbox)
+	info_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_scroll.add_child(info_vbox)
 
 	name_label = _create_info_row(info_vbox, "Name:", "NameLabel")
 	level_label = _create_info_row(info_vbox, "Level:", "LevelLabel")
@@ -127,6 +152,9 @@ func _build_ui() -> void:
 	name_input.name = "NameInput"
 	name_input.placeholder_text = "Enter character name..."
 	name_input.add_theme_font_size_override("font_size", 12)
+	name_input.custom_minimum_size = Vector2(0, 34)
+	name_input.add_theme_stylebox_override("normal", INTERFACE_THEME.get_stylebox("normal", "Button"))
+	name_input.add_theme_stylebox_override("focus", INTERFACE_THEME.get_stylebox("focus", "Button"))
 	name_input.text_submitted.connect(func(_t: String) -> void: _on_start_pressed())
 	main_vbox.add_child(name_input)
 
@@ -137,6 +165,13 @@ func _build_ui() -> void:
 	start_button.pressed.connect(_on_start_pressed)
 	main_vbox.add_child(start_button)
 
+	error_scroll = ScrollContainer.new()
+	error_scroll.name = "ErrorScroll"
+	error_scroll.custom_minimum_size = Vector2(0, 48)
+	error_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	error_scroll.visible = false
+	main_vbox.add_child(error_scroll)
+
 	error_label = Label.new()
 	error_label.name = "ErrorLabel"
 	error_label.text = ""
@@ -145,7 +180,8 @@ func _build_ui() -> void:
 	error_label.add_theme_font_size_override("font_size", 11)
 	error_label.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35, 1.0))
 	error_label.visible = false
-	main_vbox.add_child(error_label)
+	error_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	error_scroll.add_child(error_label)
 
 
 func _create_info_row(parent: VBoxContainer, label_text: String, value_name: String) -> Label:
@@ -163,6 +199,7 @@ func _create_info_row(parent: VBoxContainer, label_text: String, value_name: Str
 	val_lbl.name = value_name
 	val_lbl.text = ""
 	val_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	val_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	val_lbl.add_theme_font_size_override("font_size", 12)
 	val_lbl.add_theme_color_override("font_color", Color(0.92, 0.94, 0.98, 1.0))
 	hbox.add_child(val_lbl)
@@ -192,6 +229,7 @@ func show_death(entry: Dictionary) -> void:
 			name_input.grab_focus()
 
 	clear_error()
+	info_scroll.scroll_vertical = 0
 	visible = true
 
 
@@ -207,14 +245,17 @@ func is_open() -> bool:
 func show_error(message: String) -> void:
 	_build_ui()
 	if error_label != null:
+		error_scroll.scroll_vertical = 0
 		error_label.text = message
 		error_label.visible = true
+		error_scroll.visible = true
 
 
 func clear_error() -> void:
 	if error_label != null:
 		error_label.text = ""
 		error_label.visible = false
+		error_scroll.visible = false
 
 
 func _on_start_pressed() -> void:
