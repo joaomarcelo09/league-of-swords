@@ -54,6 +54,25 @@ func test_watchkeeper_skill_panel_formats_and_assigns_loadout() -> void:
 	assert_engine_error_count(0, "Opening and updating the skill panel should not produce formatting errors")
 
 
+func test_disabled_skill_controls_fit_the_scrolling_panel() -> void:
+	var panel := MerchantPanel.new()
+	add_child_autofree(panel)
+	panel.skill_state = func() -> Dictionary:
+		return {"unlocked": ["piercing_point"], "loadout": {"Q": "piercing_point"}, "guarding_claim": "another", "character_id": "hero"}
+	panel.skill_commit = func(_action: String, _slot: String, _skill: String) -> String:
+		return ""
+	panel.open_for({"id": "floor1_watchkeeper", "name": "Watchkeeper"}, null, null, "character:hero")
+	await wait_process_frames(2)
+	var scroll := panel.get_node("VBox/Scroll") as ScrollContainer
+	assert_true(panel.skill_unlock.disabled)
+	assert_true(panel.guarding_unlock.disabled)
+	assert_eq(panel.guarding_unlock.autowrap_mode, TextServer.AUTOWRAP_WORD_SMART)
+	assert_lte(panel.guarding_unlock.size.x, scroll.size.x)
+	assert_gte(panel.guarding_unlock.size.y, panel.guarding_unlock.get_combined_minimum_size().y)
+	assert_true(panel.skill_label.text.contains("Q: piercing_point"))
+	assert_eq(panel.theme, MerchantPanel.INTERFACE_THEME)
+
+
 func test_old_save_defaults_and_round_trip() -> void:
 	var view := _view()
 	var raw := view.character_state.to_dict()

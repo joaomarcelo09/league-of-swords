@@ -255,6 +255,33 @@ func test_panel_take_button_refreshes_list() -> void:
 	await wait_process_frames(1)  # let the queue_free'd rows go
 
 
+func test_panel_empty_stock_and_many_rows_remain_scrollable() -> void:
+	var inv := Inventory.new(_item_db)
+	var panel := MerchantPanel.new()
+	add_child_autofree(panel)
+	panel.open_for(_zone.npcs[0], inv, _item_db, "character:7")
+	assert_eq(panel.row_count(), 0)
+	assert_eq((panel.rows_vbox.get_node("EmptyLabel") as Label).text, MerchantPanel.EMPTY_TEXT)
+	var last_uid := 0
+	for i in range(30):
+		last_uid = inv.create("iron_sword", MerchantPanel.merchant_owner(NPC_ID))
+	panel.refresh()
+	await wait_process_frames(2)
+	var scroll := panel.get_node("VBox/Scroll") as ScrollContainer
+	assert_eq(panel.row_count(), 30)
+	assert_null(panel.rows_vbox.get_node_or_null("EmptyLabel"))
+	assert_eq(scroll.horizontal_scroll_mode, ScrollContainer.SCROLL_MODE_DISABLED)
+	assert_true(scroll.follow_focus)
+	assert_gt(scroll.get_v_scroll_bar().max_value, scroll.get_v_scroll_bar().page)
+	var row := panel.rows_vbox.get_node("Row_%d" % last_uid) as HBoxContainer
+	var label := row.get_node("NameLabel") as Label
+	assert_eq(label.autowrap_mode, TextServer.AUTOWRAP_WORD_SMART)
+	var button := row.get_node("TakeButton") as Button
+	button.pressed.emit()
+	assert_eq(inv.owner_of(last_uid), "character:7")
+	assert_eq(panel.row_count(), 29)
+
+
 func test_panel_esc_closes() -> void:
 	var panel := MerchantPanel.new()
 	add_child_autofree(panel)
