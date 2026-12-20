@@ -1203,3 +1203,33 @@ func _visible_pose_layers(design: Candidate) -> Array:
 		if layer.visible:
 			layers.append([layer.name, layer.texture, layer.region_rect, layer.position])
 	return layers
+
+
+func test_player_health_bar_clears_every_pose_for_default_and_wayfarer() -> void:
+	var appearances := CharacterAppearance.load_json(CharacterAppearance.DEFAULT_APPEARANCES_PATH)
+	for outfit: String in ["player_default", "player_wayfarer"]:
+		var design: Candidate = autofree(Candidate.new())
+		assert_true(design.setup_candidate(appearances[outfit]["candidate_128"]))
+		if design.data.is_empty():
+			continue
+		var bar := EntityLayer.PlayerHPBar.new()
+		autofree(bar)
+		bar.y_offset = float(design.layout["hp_bar_y_offset"])
+		var bar_rect := Rect2(-bar.width / 2.0 - 1.0, bar.y_offset - 1.0, bar.width + 2.0, bar.height + 2.0)
+		var checked := 0
+		for action: String in design.FRAME_COUNTS:
+			for direction: String in design.DIRECTIONS:
+				for frame: int in range(design.FRAME_COUNTS[action]):
+					design._draw_pose(action, direction, frame)
+					var art := _composite(design, false)
+					var overlaps := 0
+					for y: int in range(128):
+						for x: int in range(128):
+							if art.get_pixel(x, y).a <= 0.0:
+								continue
+							var pixel := Rect2((Vector2(x, y) - design.ground_anchor) * design.scale, design.scale)
+							if bar_rect.intersects(pixel):
+								overlaps += 1
+					assert_eq(overlaps, 0, "%s %s %s %d" % [outfit, action, direction, frame])
+					checked += 1
+		assert_eq(checked, 100)

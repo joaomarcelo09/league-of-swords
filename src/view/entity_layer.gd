@@ -18,12 +18,7 @@ class PlayerHPBar extends Node2D:
 		queue_redraw()
 
 	func _draw() -> void:
-		var bar_left := -width / 2.0
-		draw_rect(Rect2(bar_left - 1.0, y_offset - 1.0, width + 2.0, height + 2.0), border_color)
-		draw_rect(Rect2(bar_left, y_offset, width, height), bg_color)
-		var fill_w := width * ratio
-		if fill_w > 0.0:
-			draw_rect(Rect2(bar_left, y_offset, fill_w, height), fill_color)
+		EntityView.draw_health_bar(self, width, height, y_offset, ratio, bg_color, fill_color, border_color)
 
 
 var session: GameSession = null
@@ -252,6 +247,8 @@ func sync(suppress_visual_events: bool = false) -> void:
 		if is_instance_valid(view):
 			view.queue_free()
 
+	_clear_floating_text_bars()
+
 
 ## Enemy views must be siblings of PlayerMarker and the NPC views so the shared
 ## y-sorted parent draws the bigger feet Y in front; the layer only holds effect roots.
@@ -359,24 +356,71 @@ func _spawn_floating_text(event: Dictionary, is_healing: bool) -> void:
 		is_player = target_entity.kind == "player"
 
 	var amount: float = float(event.get("amount", 0.0))
-	var lane := _next_text_lane(world_pos)
 	var ft := FloatingText.new()
 	floating_texts_root.add_child(ft)
-	ft.setup(amount, world_pos, is_player, registry, is_healing, lane, target_id)
+	ft.setup(amount, world_pos, is_player, registry, is_healing, 0, target_id)
+	_place_floating_text(ft, get_floating_texts())
 
 
-func _next_text_lane(world_pos: Vector2) -> int:
-	var texts := get_floating_texts()
-	for lane in range(texts.size() * 2 + 1):
-		var candidate_bounds := FloatingText.text_bounds_at(world_pos, lane)
-		var occupied := false
-		for text: FloatingText in texts:
-			if text.label_bounds().grow(2.0).intersects(candidate_bounds):
-				occupied = true
-				break
-		if not occupied:
-			return lane
-	return texts.size() * 2
+func _health_bar_bounds() -> Array[Rect2]:
+	var bounds: Array[Rect2] = []
+	var to_texts := floating_texts_root.global_transform.affine_inverse()
+	if is_instance_valid(player_hp_bar) and player_hp_bar.visible:
+		var bar := player_hp_bar
+		var rect := Rect2(-bar.width / 2.0 - 1.0, bar.y_offset - 1.0, bar.width + 2.0, bar.height + 2.0)
+		bounds.append((to_texts * bar.global_transform) * rect)
+	for view: EntityView in views.values():
+		if not is_instance_valid(view) or not view.visible or not view.is_hp_bar_visible():
+			continue
+		var rect := Rect2(-view.hp_bar_width / 2.0 - 1.0, view.hp_bar_y_offset - 1.0, view.hp_bar_width + 2.0, view.hp_bar_height + 2.0)
+		bounds.append((to_texts * view.global_transform) * rect)
+	return bounds
+
+
+func _place_floating_text(text: FloatingText, texts: Array[FloatingText]) -> void:
+	var obstacles := _health_bar_bounds()
+	for other: FloatingText in texts:
+		if other != text:
+			obstacles.append(other.travel_bounds().grow(2.0))
+	var viewport_bounds := Rect2()
+	if is_inside_tree():
+		var to_texts := floating_texts_root.global_transform.affine_inverse()
+		viewport_bounds = (to_texts * get_viewport().get_canvas_transform().affine_inverse()) * get_viewport().get_visible_rect()
+	var original := text.travel_bounds()
+	var best_offset := Vector2.ZERO
+	var best_score := INF
+	var best_lane := 0
+	var lane := 0
+	for radius in range(17):
+		for y in range(-radius, radius + 1):
+			for x in range(-radius, radius + 1):
+				if maxi(absi(x), absi(y)) != radius:
+					continue
+				var offset := Vector2(x * 90.0, y * 60.0)
+				var candidate := Rect2(original.position + offset, original.size)
+				var score := 0.0
+				for bounds: Rect2 in obstacles:
+					var overlap := candidate.intersection(bounds)
+					score += overlap.get_area()
+				if viewport_bounds.has_area():
+					score += candidate.get_area() - candidate.intersection(viewport_bounds).get_area()
+				if score < best_score:
+					best_score = score
+					best_offset = offset
+					best_lane = lane
+				if score <= 0.0:
+					text.move_by_offset(best_offset, best_lane)
+					return
+				lane += 1
+	text.move_by_offset(best_offset, best_lane)
+	push_warning("FloatingText: insufficient viewport space for clear placement")
+
+
+func _clear_floating_text_bars() -> void:
+	var placed: Array[FloatingText] = []
+	for text: FloatingText in get_floating_texts():
+		_place_floating_text(text, placed)
+		placed.append(text)
 
 
 func _clear_floating_texts_for(target_id: int) -> void:

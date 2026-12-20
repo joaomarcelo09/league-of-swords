@@ -30,6 +30,8 @@ var ratio: float = 1.0
 var boss_entity_id: int = 0
 var name_label: Label = null
 var hp_label: Label = null
+var phase_label: Label = null
+var name_height: float = NAME_HEIGHT
 
 
 func _init() -> void:
@@ -37,8 +39,11 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name_label = _make_label("BossName", NAME_FONT_SIZE, NAME_COLOR)
 	hp_label = _make_label("BossHP", HP_FONT_SIZE, Color(1.0, 1.0, 1.0, 1.0))
+	phase_label = _make_label("BossPhase", HP_FONT_SIZE, NAME_COLOR)
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(name_label)
 	add_child(hp_label)
+	add_child(phase_label)
 	_relayout()
 	visible = false
 
@@ -60,12 +65,17 @@ func _make_label(p_name: String, font_size: int, color: Color) -> Label:
 
 
 func _relayout() -> void:
-	custom_minimum_size = Vector2(bar_width, NAME_HEIGHT + bar_height)
+	var font := name_label.get_theme_font("font")
+	var text_height := font.get_multiline_string_size(name_label.text, HORIZONTAL_ALIGNMENT_CENTER, maxf(1.0, bar_width - 8.0), NAME_FONT_SIZE, -1, TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_GRAPHEME_BOUND).y
+	name_height = maxf(NAME_HEIGHT, ceilf(text_height) + 4.0)
+	custom_minimum_size = Vector2(bar_width, name_height + bar_height + NAME_HEIGHT)
 	size = custom_minimum_size
 	name_label.position = Vector2.ZERO
-	name_label.size = Vector2(bar_width, NAME_HEIGHT)
-	hp_label.position = Vector2(0.0, NAME_HEIGHT)
+	name_label.size = Vector2(bar_width, name_height)
+	hp_label.position = Vector2(0.0, name_height)
 	hp_label.size = Vector2(bar_width, bar_height)
+	phase_label.position = Vector2(0.0, name_height + bar_height)
+	phase_label.size = Vector2(bar_width, NAME_HEIGHT)
 	queue_redraw()
 
 
@@ -102,6 +112,7 @@ func update_from_world(world: WorldSim, registry: DataRegistry) -> void:
 		boss = find_aggroed_boss(world.entities)
 	if boss == null:
 		boss_entity_id = 0
+		phase_label.text = ""
 		visible = false
 		return
 	boss_entity_id = boss.id
@@ -111,13 +122,21 @@ func update_from_world(world: WorldSim, registry: DataRegistry) -> void:
 	elif boss.enemy_type_id == "thornback_warden":
 		active_fill_color = GORVAK_FILL_COLOR
 	var max_hp := boss.stats.max_hp if boss.stats != null and boss.stats.max_hp > 0.0 else maxf(boss.hp, 1.0)
+	var entry: Dictionary = registry.get_entry(ENEMIES_TABLE, boss.enemy_type_id) if registry != null else {}
+	phase_label.text = ""
+	if entry.get("phase2") is Dictionary:
+		phase_label.text = "PHASE II" if EnemyAI.is_phase2(boss, entry) else "PHASE I"
+		if boss.state == "scream":
+			phase_label.text = "PHASE II • TRANSITION"
 	set_boss(boss_display_name(boss, registry), boss.hp, max_hp)
 	visible = true
 
 
 func set_boss(display_name: String, hp: float, max_hp: float) -> void:
 	ratio = HUD.hp_fraction(hp, max_hp)
-	name_label.text = display_name
+	if name_label.text != display_name:
+		name_label.text = display_name
+		_relayout()
 	hp_label.text = HUD.format_hp_text(hp, max_hp)
 	queue_redraw()
 
@@ -154,10 +173,14 @@ static func boss_display_name(boss: Entity, registry: DataRegistry) -> String:
 
 
 func _draw() -> void:
-	var r := Rect2(0.0, NAME_HEIGHT, bar_width, bar_height)
+	var r := Rect2(0.0, name_height, bar_width, bar_height)
+	draw_rect(Rect2(0.0, 0.0, bar_width, name_height), Color(0.04, 0.04, 0.06, 0.8))
+	draw_rect(Rect2(0.0, 0.0, bar_width, name_height), border_color, false, 1.0)
 	draw_rect(r, bg_color)
 	var inner_width := maxf(0.0, bar_width - BAR_INSET * 2.0)
 	var fill_w := inner_width * ratio
 	if fill_w > 0.0:
-		draw_rect(Rect2(BAR_INSET, NAME_HEIGHT + BAR_INSET, fill_w, maxf(0.0, bar_height - BAR_INSET * 2.0)), active_fill_color)
+		draw_rect(Rect2(BAR_INSET, name_height + BAR_INSET, fill_w, maxf(0.0, bar_height - BAR_INSET * 2.0)), active_fill_color)
 	draw_rect(r, border_color, false, 2.0)
+	if fill_w > 0.0:
+		draw_rect(Rect2(BAR_INSET, name_height + BAR_INSET, fill_w, 1.0), active_fill_color.lightened(0.3))

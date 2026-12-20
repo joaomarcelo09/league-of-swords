@@ -64,7 +64,7 @@ func setup_candidate(manifests: Variant = null, outfit: String = "") -> bool:
 	data = loaded
 	ground_anchor = ANCHOR
 	scale = Vector2.ONE * WORLD_SCALE
-	layout = {"hp_bar_y_offset": -64.0}
+	layout = {"hp_bar_y_offset": -82.0}
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if pose_layers.is_empty():
 		for layer: String in BASE_LAYERS + ["accent"]:

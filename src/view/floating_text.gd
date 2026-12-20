@@ -106,6 +106,19 @@ func label_bounds() -> Rect2:
 	return Rect2(position + label.position, label.size)
 
 
+func travel_bounds() -> Rect2:
+	var size := label.size.max(label.get_combined_minimum_size())
+	var bounds := Rect2(position + label.position, size).grow(3.0)
+	var remaining_rise := rise_px * (1.0 - clampf(elapsed / duration_s, 0.0, 1.0)) if duration_s > 0.0 else 0.0
+	return bounds.merge(Rect2(bounds.position - Vector2(0.0, remaining_rise), bounds.size))
+
+
+func move_by_offset(offset: Vector2, lane: int) -> void:
+	stack_index += lane
+	start_pos += offset
+	position += offset
+
+
 static func _stack_offset(index: int) -> Vector2:
 	return Vector2(0.0, -30.0 * float(index))
 
