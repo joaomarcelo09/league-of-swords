@@ -1034,8 +1034,10 @@ func spawn_loot_drop(event: Dictionary) -> Array[LootDropView]:
 		var def_id := inventory.def_id_of(uid)
 
 		var item_name := "Item"
+		var item_type := ""
 		if item_db != null and item_db.has_item(def_id):
 			var item_def := item_db.get_item(def_id)
+			item_type = str(item_def.get("type", ""))
 			var display_name: Variant = item_def.get("name")
 			if display_name is String and not display_name.strip_edges().is_empty():
 				item_name = display_name.strip_edges()
@@ -1046,7 +1048,7 @@ func spawn_loot_drop(event: Dictionary) -> Array[LootDropView]:
 
 		var marker := LootDropView.new()
 		marker.name = "LootMarker_%d" % uid
-		marker.setup(uid, tile, def_id, item_name, world_pos, registry)
+		marker.setup(uid, tile, def_id, item_name, world_pos, registry, item_type)
 
 		if entities_root != null:
 			entities_root.add_child(marker)
@@ -1068,6 +1070,7 @@ func _update_loot_labels(tile: Vector2i) -> void:
 	if markers.is_empty():
 		return
 	for marker: LootDropView in markers:
+		marker.clear_stack_labels()
 		marker.label.visible = false
 	var first := markers[0]
 	var text := first.item_name
@@ -1075,6 +1078,8 @@ func _update_loot_labels(tile: Vector2i) -> void:
 		text += " +%d" % (markers.size() - 1)
 	first.set_label_text(text)
 	first.label.visible = true
+	for i in range(1, markers.size()):
+		first.add_stack_label(markers[i].item_name, markers[i].category_color())
 
 
 func pickup_loot_item(uid: int, notify: bool = true) -> bool:
@@ -1089,6 +1094,7 @@ func pickup_loot_item(uid: int, notify: bool = true) -> bool:
 			loot_markers.erase(uid)
 			if marker != null and is_instance_valid(marker):
 				marker.label.visible = false
+				marker.clear_stack_labels()
 				_update_loot_labels(marker.tile)
 				marker.queue_free()
 		refresh_inventory()
