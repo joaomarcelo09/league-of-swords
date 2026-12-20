@@ -169,16 +169,29 @@ class VfxEffect extends Node2D:
 			_draw_pixel(point, 3.0, c)
 
 	func _draw_ember_art(c: Color) -> void:
+		var segments := _ember_accent_segments()
+		if segments.is_empty():
+			return
+		_draw_pixel_segment(segments[0][0], segments[0][1], 4.0, 2.0, c)
+		for i in range(1, segments.size()):
+			_draw_pixel_segment(segments[i][0], segments[i][1], 3.0, 2.5, c)
+
+	func _ember_accent_segments() -> Array[PackedVector2Array]:
 		var dir: Vector2 = params.get("dir", Vector2.ZERO)
 		var length := float(params.get("length", 0.0))
 		var width := float(params.get("width", 0.0))
 		if dir.is_zero_approx() or length <= 0.0 or width <= 0.0:
-			return
+			return []
+		var reach := _line_reach(length)
+		if reach <= 0.0:
+			return []
 		var across := Vector2(-dir.y, dir.x)
-		_draw_pixel_segment(dir * length * 0.08, dir * length * 0.92, 4.0, 2.0, c)
+		var segments: Array[PackedVector2Array] = []
+		segments.append(PackedVector2Array([dir * reach * 0.08, dir * reach * 0.92]))
 		for share: float in [0.24, 0.5, 0.76]:
-			var center := dir * length * share
-			_draw_pixel_segment(center - across * width * 0.22, center + across * width * 0.22, 3.0, 2.5, c)
+			var center := dir * reach * share
+			segments.append(PackedVector2Array([center - across * width * 0.22, center + across * width * 0.22]))
+		return segments
 
 	func _draw_gale_art(c: Color) -> void:
 		var radius := float(params.get("radius", 0.0))
@@ -301,9 +314,7 @@ class VfxEffect extends Node2D:
 				footprint.append(footprint[0])
 				draw_polyline(footprint, c, 1.0, true)
 			return
-		var extend_share := _style("line_extend_share")
-		var grow := 1.0 if extend_share <= 0.0 else clampf(progress() / extend_share, 0.0, 1.0)
-		var length := float(params.get("length", 0.0)) * grow
+		var length := _line_reach(float(params.get("length", 0.0)))
 		var half_w := float(params.get("width", 0.0)) * _style("line_width_ratio") * 0.5
 		if length <= 0.0 or half_w <= 0.0:
 			return
@@ -312,6 +323,11 @@ class VfxEffect extends Node2D:
 		var poly := PackedVector2Array([perp, tip, -perp])
 		draw_colored_polygon(poly, Color(c.r, c.g, c.b, c.a * _style("fill_alpha_ratio")))
 		draw_line(Vector2.ZERO, tip, c, maxf(1.0, half_w * 0.4))
+
+	func _line_reach(full_length: float) -> float:
+		var extend_share := _style("line_extend_share")
+		var grow := 1.0 if extend_share <= 0.0 else clampf(progress() / extend_share, 0.0, 1.0)
+		return full_length * grow
 
 	func line_footprint() -> PackedVector2Array:
 		var dir: Vector2 = params.get("dir", Vector2.ZERO)

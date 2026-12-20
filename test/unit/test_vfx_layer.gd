@@ -120,6 +120,37 @@ func test_style_values_come_from_balance() -> void:
 	assert_eq(int(VfxLayer.style_value(null, "z_index")), int(VfxLayer.DEFAULTS["z_index"]))
 
 
+func test_ember_lance_accents_follow_line_extension() -> void:
+	var fx := VfxLayer.VfxEffect.new()
+	fx.duration_s = 1.0
+	fx.params = {"dir": Vector2.RIGHT, "length": 100.0, "width": 10.0}
+	var extend_share := float(VfxLayer.style_value(_registry, "line_extend_share"))
+	var progress_samples: Array[float] = [
+		0.0, extend_share * 0.25, extend_share * 0.5, extend_share * 0.999,
+		extend_share, extend_share * 1.001, 1.0,
+	]
+	var shares: Array[float] = [0.24, 0.5, 0.76]
+	for sample: float in progress_samples:
+		fx.elapsed = sample
+		var expected_reach := 100.0 * minf(sample / extend_share, 1.0)
+		var segments: Array[PackedVector2Array] = fx._ember_accent_segments()
+		if expected_reach <= 0.0:
+			assert_true(segments.is_empty())
+			continue
+		assert_eq(segments.size(), 4)
+		assert_almost_eq(segments[0][0].x, expected_reach * 0.08, 0.001)
+		assert_almost_eq(segments[0][1].x, expected_reach * 0.92, 0.001)
+		for i in range(shares.size()):
+			var segment := segments[i + 1]
+			assert_almost_eq(segment[0].x, expected_reach * shares[i], 0.001)
+			assert_almost_eq(segment[1].x, expected_reach * shares[i], 0.001)
+			assert_almost_eq(segment[0].y, -2.2, 0.001)
+			assert_almost_eq(segment[1].y, 2.2, 0.001)
+		for segment: PackedVector2Array in segments:
+			assert_lte(segment[0].x, expected_reach)
+			assert_lte(segment[1].x, expected_reach)
+
+
 func test_unknown_vfx_spawns_no_node() -> void:
 	var layer := _layer()
 	assert_null(layer.spawn_effect("vfx_missing", Vector2.ZERO, {}))
