@@ -150,6 +150,18 @@ func test_missing_config_switches_effect_off() -> void:
 	assert_false(q.is_fail_label_visible())
 
 
+func test_disabling_active_feedback_clears_flash_and_reason() -> void:
+	_hud.handle_event(_cast_failed("Q", "cooldown"))
+	var q := _slot("Q")
+	assert_not_null(q.fail_label.get_theme_stylebox("normal"))
+	q.configure_fail({})
+	assert_false(q.fail_active)
+	assert_eq(q.fail_flash, 0.0)
+	assert_false(q.is_fail_label_visible())
+	assert_eq(q.fail_label.text, "")
+	assert_false(q.is_processing())
+
+
 func test_simulation_rejections_reach_matching_slot() -> void:
 	for key: String in ["Q", "W", "R", "E"]:
 		var aim := _player.pos if key != "E" else Vector2.ZERO

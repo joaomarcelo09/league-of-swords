@@ -1064,6 +1064,41 @@ func test_locked_travel_event_shows_a_short_message() -> void:
 	assert_false(label.visible, "the message disappears after its duration")
 
 
+func test_overlapping_messages_wrap_replace_and_expire_independently() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry)
+	var items: Array[String] = []
+	for i in range(30):
+		items.append("long_item_name_%d" % i)
+	hud.show_items_acquired(items)
+	hud.show_travel_locked({"boss": "warden"})
+	var travel := hud.travel_message_label
+	var acquired := hud.acquisition_label
+	assert_eq(travel.text, "Locked: defeat warden first")
+	assert_true(acquired.text.contains("long_item_name_29 x1"))
+	assert_gt(acquired.size.y, 30.0)
+	assert_lte(travel.position.y + travel.size.y, acquired.position.y)
+	assert_eq(travel.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_eq(acquired.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_not_null(travel.get_theme_stylebox("normal"))
+	hud._advance_acquisition_message(1.0)
+	hud.show_travel_message("Could not collect the herb. Please try again.")
+	assert_eq(travel.text, "Could not collect the herb. Please try again.")
+	hud._advance_acquisition_message(HUD.DEFAULT_TRAVEL_MESSAGE_DURATION_S - 1.0)
+	assert_false(acquired.visible)
+	assert_true(travel.visible)
+	hud._advance_travel_message(HUD.DEFAULT_TRAVEL_MESSAGE_DURATION_S)
+	assert_false(travel.visible)
+	hud.show_items_acquired(["new_item"])
+	assert_eq(acquired.text, "Acquired: new_item x1")
+	assert_true(acquired.visible)
+	hud._advance_acquisition_message(HUD.DEFAULT_TRAVEL_MESSAGE_DURATION_S)
+	assert_false(acquired.visible)
+
+
 func test_actual_actions_display_cooldown_until_ready() -> void:
 	for key: String in ["Q", "W", "R", "E"]:
 		var session := GameSession.new(_zone, _registry, _inventory, _item_db)

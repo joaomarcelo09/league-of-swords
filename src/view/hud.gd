@@ -176,6 +176,8 @@ class SkillSlotComponent extends Control:
 		fail_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		fail_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		fail_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fail_label.theme = INTERFACE_THEME
+		fail_label.theme_type_variation = &"HUDFailLabel"
 		fail_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.95))
 		fail_label.add_theme_constant_override("outline_size", 4)
 		fail_label.visible = false
@@ -219,6 +221,10 @@ class SkillSlotComponent extends Control:
 			fail_label.add_theme_font_size_override("font_size", font_size)
 			fail_label.position = Vector2(-slot_size * 0.5, -offset_y)
 			fail_label.size = Vector2(slot_size * 2.0, offset_y)
+		if fail_flash_duration <= 0.0 and fail_label_duration <= 0.0:
+			fail_active = false
+			_refresh_fail()
+			set_process(false)
 
 	## Starts (or restarts) the fail flash and shows `reason_text` ("" = flash only).
 	func show_fail(reason_text: String) -> void:
@@ -252,7 +258,8 @@ class SkillSlotComponent extends Control:
 			if not fail_label.visible:
 				fail_label.text = ""
 			var c := fail_label_color
-			fail_label.add_theme_color_override("font_color", Color(c.r, c.g, c.b, c.a * label_alpha))
+			fail_label.add_theme_color_override("font_color", c)
+			fail_label.modulate.a = label_alpha
 		queue_redraw()
 
 	func _process(delta: float) -> void:
@@ -336,6 +343,7 @@ class SkillSlotComponent extends Control:
 		if fail_flash > 0.0:
 			var fc := fail_flash_color
 			draw_rect(r, Color(fc.r, fc.g, fc.b, fc.a * fail_flash))
+			style.border_color = Color(fc.r, fc.g, fc.b, fail_flash)
 		style.draw_center = false
 		draw_style_box(style, r)
 
@@ -689,19 +697,7 @@ func _build_merchant_panel() -> void:
 
 ## Short centered message above the bottom HUD (locked gates/doors).
 func _build_travel_message() -> void:
-	travel_message_label = Label.new()
-	travel_message_label.name = "TravelMessage"
-	travel_message_label.visible = false
-	travel_message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	travel_message_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	travel_message_label.add_theme_font_size_override("font_size", DEFAULT_TRAVEL_MESSAGE_FONT_SIZE)
-	travel_message_label.add_theme_color_override("font_color", DEFAULT_TRAVEL_MESSAGE_COLOR)
-	travel_message_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
-	travel_message_label.add_theme_constant_override("outline_size", 4)
-	var vp := _viewport_size()
-	travel_message_label.position = Vector2(0.0, vp.y * 0.5 - 120.0)
-	travel_message_label.size = Vector2(vp.x, 30.0)
-	root_control.add_child(travel_message_label)
+	travel_message_label = _make_message_label("TravelMessage")
 
 
 ## Shows `text` centered for a few seconds, replacing any previous message.
@@ -711,22 +707,45 @@ func show_travel_message(text: String) -> void:
 	travel_message_label.text = text
 	travel_message_label.visible = true
 	travel_message_time_left = DEFAULT_TRAVEL_MESSAGE_DURATION_S
+	_layout_messages()
 
 
 func _build_acquisition_message() -> void:
-	acquisition_label = Label.new()
-	acquisition_label.name = "AcquisitionMessage"
-	acquisition_label.visible = false
-	acquisition_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	acquisition_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	acquisition_label.add_theme_font_size_override("font_size", DEFAULT_TRAVEL_MESSAGE_FONT_SIZE)
-	acquisition_label.add_theme_color_override("font_color", DEFAULT_TRAVEL_MESSAGE_COLOR)
-	acquisition_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
-	acquisition_label.add_theme_constant_override("outline_size", 4)
+	acquisition_label = _make_message_label("AcquisitionMessage")
+
+
+func _make_message_label(label_name: String) -> Label:
+	var label := Label.new()
+	label.name = label_name
+	label.visible = false
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.theme_type_variation = &"HUDMessage"
+	label.add_theme_font_size_override("font_size", DEFAULT_TRAVEL_MESSAGE_FONT_SIZE)
+	label.add_theme_color_override("font_color", DEFAULT_TRAVEL_MESSAGE_COLOR)
+	label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
+	label.add_theme_constant_override("outline_size", 2)
+	root_control.add_child(label)
+	return label
+
+
+func _layout_messages() -> void:
 	var vp := _viewport_size()
-	acquisition_label.position = Vector2(0.0, vp.y * 0.5 - 85.0)
-	acquisition_label.size = Vector2(vp.x, 30.0)
-	root_control.add_child(acquisition_label)
+	var width := minf(720.0, vp.x - 32.0)
+	var bottom := vp.y * 0.5 - 55.0
+	for label: Label in [acquisition_label, travel_message_label]:
+		if label == null or not label.visible:
+			continue
+		var style := label.get_theme_stylebox("normal")
+		var margins := style.get_minimum_size()
+		var font := label.get_theme_font("font")
+		var text_size := font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, width - margins.x, DEFAULT_TRAVEL_MESSAGE_FONT_SIZE)
+		var height := maxf(30.0, text_size.y + margins.y)
+		label.size = Vector2(width, height)
+		label.position = Vector2((vp.x - width) * 0.5, bottom - height)
+		bottom = label.position.y - 5.0
 
 
 func show_items_acquired(def_ids: Array[String]) -> void:
@@ -744,6 +763,7 @@ func show_items_acquired(def_ids: Array[String]) -> void:
 	acquisition_label.text = "Acquired: " + ", ".join(entries)
 	acquisition_label.visible = true
 	acquisition_time_left = DEFAULT_TRAVEL_MESSAGE_DURATION_S
+	_layout_messages()
 
 
 func get_travel_message_label() -> Label:
@@ -842,6 +862,7 @@ func _advance_travel_message(delta: float) -> void:
 	travel_message_time_left -= maxf(delta, 0.0)
 	if travel_message_time_left <= 0.0 and travel_message_label != null:
 		travel_message_label.visible = false
+		_layout_messages()
 
 
 func _advance_acquisition_message(delta: float) -> void:
@@ -850,6 +871,7 @@ func _advance_acquisition_message(delta: float) -> void:
 	acquisition_time_left -= maxf(delta, 0.0)
 	if acquisition_time_left <= 0.0 and acquisition_label != null:
 		acquisition_label.visible = false
+		_layout_messages()
 
 
 func update_view() -> void:
