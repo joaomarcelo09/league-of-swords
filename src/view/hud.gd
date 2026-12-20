@@ -219,8 +219,10 @@ class SkillSlotComponent extends Control:
 		var offset_y: float = float(config.get("label_offset_y", DEFAULT_CAST_FAIL_LABEL_OFFSET_Y))
 		if fail_label != null:
 			fail_label.add_theme_font_size_override("font_size", font_size)
-			fail_label.position = Vector2(-slot_size * 0.5, -offset_y)
-			fail_label.size = Vector2(slot_size * 2.0, offset_y)
+			var height := maxf(offset_y, fail_label.get_theme_font("font").get_height(font_size) + fail_label.get_theme_stylebox("normal").get_minimum_size().y + 8.0)
+			var row := 1 if slot_key in ["W", "E"] else 0
+			fail_label.position = Vector2(-slot_size * 0.5, -height * float(row + 1))
+			fail_label.size = Vector2(slot_size * 2.0, height)
 		if fail_flash_duration <= 0.0 and fail_label_duration <= 0.0:
 			fail_active = false
 			_refresh_fail()
@@ -693,6 +695,7 @@ func _build_merchant_panel() -> void:
 	merchant_panel.item_taken.connect(func(_uid: int) -> void: refresh_inventory())
 	merchant_panel.items_acquired.connect(show_items_acquired)
 	root_control.add_child(merchant_panel)
+	merchant_panel.visibility_changed.connect(_layout_messages)
 
 
 ## Short centered message above the bottom HUD (locked gates/doors).
@@ -734,18 +737,49 @@ func _make_message_label(label_name: String) -> Label:
 func _layout_messages() -> void:
 	var vp := _viewport_size()
 	var width := minf(720.0, vp.x - 32.0)
+	var left := (vp.x - width) * 0.5
 	var bottom := vp.y * 0.5 - 55.0
+	if merchant_panel != null and merchant_panel.is_shown():
+		width = maxf(1.0, merchant_panel.position.x - 32.0)
+		left = 16.0
+		bottom = vp.y - 16.0
+	var labels: Array[Label] = []
 	for label: Label in [acquisition_label, travel_message_label]:
 		if label == null or not label.visible:
 			continue
-		var style := label.get_theme_stylebox("normal")
-		var margins := style.get_minimum_size()
-		var font := label.get_theme_font("font")
-		var text_size := font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, width - margins.x, DEFAULT_TRAVEL_MESSAGE_FONT_SIZE)
-		var height := maxf(30.0, text_size.y + margins.y)
-		label.size = Vector2(width, height)
-		label.position = Vector2((vp.x - width) * 0.5, bottom - height)
+		labels.append(label)
+	var font_size := DEFAULT_TRAVEL_MESSAGE_FONT_SIZE
+	var heights: Array[float] = []
+	while true:
+		heights.clear()
+		var total_height := maxf(0.0, float(labels.size() - 1) * 5.0)
+		for label: Label in labels:
+			var height := _message_height(label, width, font_size)
+			heights.append(height)
+			total_height += height
+		if total_height <= bottom - 16.0:
+			break
+		if merchant_panel == null or not merchant_panel.is_shown():
+			bottom = vp.y - 150.0
+			if total_height <= bottom - 16.0:
+				break
+		if font_size <= 1:
+			break
+		font_size -= 1
+	for i in range(labels.size()):
+		var label := labels[i]
+		label.add_theme_font_size_override("font_size", font_size)
+		label.size = Vector2(width, heights[i])
+		label.position = Vector2(left, bottom - heights[i])
 		bottom = label.position.y - 5.0
+
+
+func _message_height(label: Label, width: float, font_size: int) -> float:
+	var style := label.get_theme_stylebox("normal")
+	var margins := style.get_minimum_size()
+	var font := label.get_theme_font("font")
+	var text_size := font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, maxf(1.0, width - margins.x), font_size)
+	return maxf(30.0, text_size.y + margins.y + float(label.get_theme_constant("outline_size") * 2))
 
 
 func show_items_acquired(def_ids: Array[String]) -> void:

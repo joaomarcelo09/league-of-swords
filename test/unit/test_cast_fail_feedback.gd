@@ -216,3 +216,23 @@ func test_cooldown_and_failure_labels_remain_distinct() -> void:
 	q.advance_fail(maxf(_flash_duration(), _label_duration()))
 	assert_false(q.is_fail_label_visible())
 	assert_true(q.cd_label.visible)
+
+
+func test_adjacent_failure_reasons_remain_distinct_until_expiry() -> void:
+	add_child(_hud)
+	await get_tree().process_frame
+	var keys := ["Q", "W", "R", "E"]
+	for key: String in keys:
+		_hud.handle_event(_cast_failed(key, "cooldown" if key in ["Q", "R"] else "invalid_aim"))
+	for step in range(3):
+		for i in range(keys.size()):
+			var slot := _slot(keys[i])
+			assert_true(slot.is_fail_label_visible())
+			assert_eq(slot.fail_label.text, "cooldown" if i % 2 == 0 else "no target")
+			for j in range(i + 1, keys.size()):
+				assert_false(slot.fail_label.get_global_rect().intersects(_slot(keys[j]).fail_label.get_global_rect()))
+		for key: String in keys:
+			_slot(key).advance_fail(_label_duration() * 0.3)
+	for key: String in keys:
+		_slot(key).advance_fail(_label_duration() * 0.1 + 0.001)
+		assert_false(_slot(key).is_fail_label_visible())

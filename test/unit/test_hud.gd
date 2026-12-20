@@ -1067,8 +1067,11 @@ func test_locked_travel_event_shows_a_short_message() -> void:
 func test_overlapping_messages_wrap_replace_and_expire_independently() -> void:
 	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
 	var player := session.spawn_player()
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1280, 720)
+	add_child_autofree(viewport)
 	var hud := HUD.new()
-	autofree(hud)
+	viewport.add_child(hud)
 	hud.setup(session, session.world, player, _inventory, _item_db, _registry)
 	var items: Array[String] = []
 	for i in range(30):
@@ -1081,6 +1084,13 @@ func test_overlapping_messages_wrap_replace_and_expire_independently() -> void:
 	assert_true(acquired.text.contains("long_item_name_29 x1"))
 	assert_gt(acquired.size.y, 30.0)
 	assert_lte(travel.position.y + travel.size.y, acquired.position.y)
+	for label: Label in [travel, acquired]:
+		assert_gte(label.position.x, 0.0)
+		assert_gte(label.position.y, 0.0)
+		assert_lte(label.position.x + label.size.x, viewport.get_visible_rect().size.x)
+		assert_lte(label.position.y + label.size.y, viewport.get_visible_rect().size.y)
+		assert_gte(label.get_theme_font_size("font_size"), 16)
+		assert_gte(label.size.y, hud._message_height(label, label.size.x, label.get_theme_font_size("font_size")))
 	assert_eq(travel.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 	assert_eq(acquired.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 	assert_not_null(travel.get_theme_stylebox("normal"))
@@ -1095,6 +1105,47 @@ func test_overlapping_messages_wrap_replace_and_expire_independently() -> void:
 	hud.show_items_acquired(["new_item"])
 	assert_eq(acquired.text, "Acquired: new_item x1")
 	assert_true(acquired.visible)
+	hud._advance_acquisition_message(HUD.DEFAULT_TRAVEL_MESSAGE_DURATION_S)
+	assert_false(acquired.visible)
+
+
+func test_merchant_reward_messages_avoid_controls_and_relayout() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1280, 720)
+	add_child_autofree(viewport)
+	var hud := HUD.new()
+	viewport.add_child(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry)
+	var merchant := hud.get_merchant_panel()
+	hud.show_items_acquired(["existing_item"])
+	merchant.open_for({"id": "test", "kind": "merchant"}, _inventory, _item_db, "character:%d" % player.id)
+	assert_false(hud.acquisition_label.get_rect().intersects(merchant.get_rect()))
+	var items: Array[String] = []
+	for i in range(30):
+		items.append("long_item_name_%d" % i)
+	merchant.items_acquired.emit(items)
+	hud.show_travel_locked({"boss": "warden"})
+	var acquired := hud.acquisition_label
+	var travel := hud.travel_message_label
+	for label: Label in [acquired, travel]:
+		assert_false(label.get_rect().intersects(merchant.get_rect()))
+		assert_gte(label.position.x, 0.0)
+		assert_gte(label.position.y, 0.0)
+		assert_lte(label.position.x + label.size.x, viewport.get_visible_rect().size.x)
+		assert_lte(label.position.y + label.size.y, viewport.get_visible_rect().size.y)
+		assert_gte(label.get_theme_font_size("font_size"), 12)
+		assert_gte(label.size.y, hud._message_height(label, label.size.x, label.get_theme_font_size("font_size")))
+	assert_true(acquired.text.contains("long_item_name_29 x1"))
+	assert_lte(travel.position.y + travel.size.y, acquired.position.y)
+	var replacement: Array[String] = ["replacement"]
+	merchant.items_acquired.emit(replacement)
+	assert_eq(acquired.text, "Acquired: replacement x1")
+	assert_eq(hud.acquisition_time_left, HUD.DEFAULT_TRAVEL_MESSAGE_DURATION_S)
+	merchant.close()
+	assert_true(acquired.visible)
+	assert_gt(acquired.position.x, merchant.position.x - acquired.size.x)
 	hud._advance_acquisition_message(HUD.DEFAULT_TRAVEL_MESSAGE_DURATION_S)
 	assert_false(acquired.visible)
 
