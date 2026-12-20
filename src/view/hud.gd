@@ -190,8 +190,7 @@ class SkillSlotComponent extends Control:
 		if key_label != null:
 			key_label.size = Vector2(slot_size - 8.0, 16.0)
 		if cd_label != null:
-			cd_label.position = Vector2(0.0, (slot_size - 20.0) / 2.0)
-			cd_label.size = Vector2(slot_size, 20.0)
+			_layout_cooldown()
 		queue_redraw()
 
 	func set_cooldown(fraction: float, p_remaining_s: float) -> void:
@@ -200,8 +199,12 @@ class SkillSlotComponent extends Control:
 		var text := HUD.cooldown_remaining_text(remaining_s)
 		if cd_label != null:
 			cd_label.text = text
-			HUD.fit_label_text(cd_label, INTERFACE_THEME.get_font_size("font_size", "HUDCooldownLabel"), slot_size - 4.0)
+			var available_width := slot_size - 4.0
+			if icon_texture == null and not fallback_letter.is_empty():
+				available_width = slot_size - float(cd_label.get_theme_constant("outline_size") * 2)
+			HUD.fit_label_text(cd_label, INTERFACE_THEME.get_font_size("font_size", "HUDCooldownLabel"), available_width)
 			cd_label.visible = not text.is_empty()
+			_layout_cooldown()
 		queue_redraw()
 
 	## Applies a HUD.cast_fail_config() dictionary; {} switches the feedback off.
@@ -261,7 +264,39 @@ class SkillSlotComponent extends Control:
 		icon_texture = texture
 		icon_color = color
 		fallback_letter = letter
+		_layout_cooldown()
 		queue_redraw()
+
+	func _layout_cooldown() -> void:
+		if cd_label == null:
+			return
+		if icon_texture == null and not fallback_letter.is_empty() and cd_label.visible:
+			var font := cd_label.get_theme_font("font")
+			var font_size := cd_label.get_theme_font_size("font_size")
+			var outline := cd_label.get_theme_constant("outline_size")
+			var height := font.get_height(font_size) + float(outline * 2)
+			cd_label.position = Vector2(0.0, slot_size - height)
+			cd_label.size = Vector2(slot_size, height)
+		else:
+			cd_label.position = Vector2(0.0, (slot_size - 20.0) / 2.0)
+			cd_label.size = Vector2(slot_size, 20.0)
+
+	func fallback_draw_font_size() -> int:
+		var font_size := fallback_font_size
+		var font := ThemeDB.fallback_font
+		if font != null and cd_label != null and cd_label.visible:
+			while font_size > 1 and font.get_height(font_size) + 4.0 > cd_label.position.y:
+				font_size -= 1
+		return font_size
+
+	func fallback_baseline() -> Vector2:
+		var font := ThemeDB.fallback_font
+		var font_size := fallback_draw_font_size()
+		var text_size := font.get_string_size(fallback_letter, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size)
+		var height := slot_size
+		if cd_label != null and cd_label.visible:
+			height = cd_label.position.y
+		return Vector2((slot_size - text_size.x) * 0.5, (height - text_size.y) * 0.5 + font.get_ascent(font_size))
 
 	func has_icon_texture() -> bool:
 		return icon_texture != null
@@ -290,10 +325,10 @@ class SkillSlotComponent extends Control:
 		elif not fallback_letter.is_empty():
 			var font := ThemeDB.fallback_font
 			if font != null:
-				var text_size := font.get_string_size(fallback_letter, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fallback_font_size)
-				var baseline := Vector2((slot_size - text_size.x) * 0.5, (slot_size - text_size.y) * 0.5 + font.get_ascent(fallback_font_size))
-				draw_string_outline(font, baseline, fallback_letter, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fallback_font_size, 2, Color(0.03, 0.04, 0.06, 1.0))
-				draw_string(font, baseline, fallback_letter, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fallback_font_size, icon_color.lerp(Color.WHITE, 0.35))
+				var font_size := fallback_draw_font_size()
+				var baseline := fallback_baseline()
+				draw_string_outline(font, baseline, fallback_letter, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, 2, Color(0.03, 0.04, 0.06, 1.0))
+				draw_string(font, baseline, fallback_letter, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, icon_color.lerp(Color.WHITE, 0.35))
 		if cd_fraction > 0.0:
 			var sweep_h := slot_size * cd_fraction
 			var sweep_r := Rect2(0.0, 0.0, slot_size, sweep_h)

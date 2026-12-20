@@ -153,6 +153,25 @@ func test_hud_missing_resource_and_unknown_skill_use_fallbacks() -> void:
 	slot.show_fail("no skill")
 	assert_eq(slot.fallback_letter, "T")
 	assert_true(slot.fail_active)
+	assert_gt(slot.fail_flash, 0.0)
+	assert_true(slot.is_fail_label_visible())
+	assert_eq(slot.cd_fraction, 0.5)
+	assert_true(slot.cd_label.visible)
+	assert_eq(slot.cd_label.text, "1.0")
+	var fallback_font := ThemeDB.fallback_font
+	var fallback_size := slot.fallback_draw_font_size()
+	var baseline := slot.fallback_baseline()
+	var fallback_top := baseline.y - fallback_font.get_ascent(fallback_size) - 2.0
+	var fallback_bottom := baseline.y + fallback_font.get_descent(fallback_size) + 2.0
+	var cd_font := slot.cd_label.get_theme_font("font")
+	var cd_size := slot.cd_label.get_theme_font_size("font_size")
+	var cd_outline := float(slot.cd_label.get_theme_constant("outline_size"))
+	var cd_height := cd_font.get_height(cd_size)
+	var cd_top := slot.cd_label.position.y + (slot.cd_label.size.y - cd_height) * 0.5 - cd_outline
+	var cd_bottom := cd_top + cd_height + cd_outline * 2.0
+	assert_gte(fallback_top, 0.0)
+	assert_lte(fallback_bottom, cd_top)
+	assert_lte(cd_bottom, slot.slot_size)
 	hud.registry._tables["skills"].clear()
 	hud.refresh_skill_icons()
 	assert_false(slot.has_icon_texture())
