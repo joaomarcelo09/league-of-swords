@@ -511,3 +511,43 @@ func test_default_launch_and_explicit_previous_renderer_selection() -> void:
 		return
 	assert_eq(view.player_sprite_source, "player_design_128")
 	assert_eq(flagged.data, default_sprite.data)
+
+
+func test_chunk_interaction_cues_keep_identity_and_placement_after_reload() -> void:
+	var view: MainView = autofree(MainView.new())
+	view.registry = _registry
+	view.zone_view = ZoneView.new()
+	view.add_child(view.zone_view)
+	view.chunks_root = Node2D.new()
+	view.add_child(view.chunks_root)
+	view.chunked_world = ChunkedWorld.load_file(MainView.WORLD_PATH, MainView.ZONES_DIR)
+	var sites := {
+		"floor1_x1_y1": {MainView.LedgerCue: Vector2i(12, 28), MainView.SupplyCacheCue: Vector2i(12, 26)},
+		"floor1_x2_y1": {MainView.ToolCue: Vector2i(8, 26)},
+		"floor1_x7_y2": {MainView.RuinCacheCue: Vector2i(20, 16), MainView.HerbCue: Vector2i(12, 18), MainView.MarkerCue: Vector2i(19, 18)},
+	}
+	for chunk_id: String in sites:
+		var other := "floor1_x1_y1" if chunk_id == "floor1_x7_y2" else "floor1_x7_y2"
+		for cycle in range(2):
+			view.chunked_world.update(view.chunked_world.map.chunk_to_world(chunk_id, Vector2i(12, 18)))
+			view._sync_chunk_views()
+			view._sync_chunk_views()
+			assert_true(view.chunk_views.has(chunk_id))
+			if view.chunk_views.has(chunk_id):
+				var chunk_view: ZoneView = view.chunk_views[chunk_id]
+				var expected: Dictionary = sites[chunk_id]
+				for script: Variant in expected:
+					var matches: Array[Node] = []
+					for child: Node in chunk_view.get_children():
+						if child.get_script() == script:
+							matches.append(child)
+					assert_eq(matches.size(), 1, "one cue of each kind in %s" % chunk_id)
+					if matches.size() == 1:
+						var cue := matches[0] as Node2D
+						var center := ZoneView.tile_to_world_coords(expected[script], view.zone_view.tile_px)
+						assert_eq(cue.position, center)
+						assert_eq(cue.global_position, chunk_view.global_position + center)
+						assert_true(cue.visible)
+			view.chunked_world.update(view.chunked_world.map.chunk_to_world(other, Vector2i(12, 18)))
+			view._sync_chunk_views()
+			assert_false(view.chunk_views.has(chunk_id), "cue chunk unloads before recreation")
