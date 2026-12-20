@@ -382,15 +382,38 @@ func _place_floating_text(text: FloatingText, texts: Array[FloatingText]) -> voi
 	for other: FloatingText in texts:
 		if other != text:
 			obstacles.append(other.travel_bounds().grow(2.0))
-	while true:
-		var occupied := false
-		for bounds: Rect2 in obstacles:
-			if text.travel_bounds().intersects(bounds):
-				occupied = true
-				break
-		if not occupied:
-			return
-		text.move_up_lane()
+	var viewport_bounds := Rect2()
+	if is_inside_tree():
+		var to_texts := floating_texts_root.global_transform.affine_inverse()
+		viewport_bounds = (to_texts * get_viewport().get_canvas_transform().affine_inverse()) * get_viewport().get_visible_rect()
+	var original := text.travel_bounds()
+	var best_offset := Vector2.ZERO
+	var best_score := INF
+	var best_lane := 0
+	var lane := 0
+	for radius in range(17):
+		for y in range(-radius, radius + 1):
+			for x in range(-radius, radius + 1):
+				if maxi(absi(x), absi(y)) != radius:
+					continue
+				var offset := Vector2(x * 90.0, y * 60.0)
+				var candidate := Rect2(original.position + offset, original.size)
+				var score := 0.0
+				for bounds: Rect2 in obstacles:
+					var overlap := candidate.intersection(bounds)
+					score += overlap.get_area()
+				if viewport_bounds.has_area():
+					score += candidate.get_area() - candidate.intersection(viewport_bounds).get_area()
+				if score < best_score:
+					best_score = score
+					best_offset = offset
+					best_lane = lane
+				if score <= 0.0:
+					text.move_by_offset(best_offset, best_lane)
+					return
+				lane += 1
+	text.move_by_offset(best_offset, best_lane)
+	push_warning("FloatingText: insufficient viewport space for clear placement")
 
 
 func _clear_floating_text_bars() -> void:

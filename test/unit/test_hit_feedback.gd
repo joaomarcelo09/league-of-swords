@@ -212,6 +212,47 @@ func test_stacked_values_clear_player_and_nearby_enemy_bars_throughout_rise() ->
 					text.advance(text.duration_s * 0.3)
 
 
+func test_stacked_values_stay_in_viewport_with_simultaneous_and_staggered_hits() -> void:
+	for staggered in [false, true]:
+		var world := _world()
+		var player := world.spawn("player", Vector2i(2, 2), 4.0, 100.0)
+		var enemy := world.spawn_enemy("ash_stalker", Vector2i(3, 2))
+		var zone_view := autofree(ZoneView.new())
+		zone_view.tile_px = 32
+		var viewport := SubViewport.new()
+		viewport.size = Vector2i(1280, 720)
+		add_child_autofree(viewport)
+		var player_pos := zone_view.entity_to_world(player.pos)
+		viewport.canvas_transform = Transform2D(0.0, Vector2(640, 360) - player_pos)
+		var marker := Node2D.new()
+		viewport.add_child(marker)
+		marker.position = player_pos
+		var layer := EntityLayer.new()
+		viewport.add_child(layer)
+		layer.setup_world(world, zone_view, _registry, marker)
+		for i in range(9):
+			if staggered:
+				for text: FloatingText in layer.get_floating_texts():
+					text.advance(0.02)
+			world.apply_damage(enemy.id, player, 1.0)
+			layer.sync()
+		var texts := layer.get_floating_texts()
+		assert_eq(texts.size(), 9)
+		var visible := viewport.canvas_transform.affine_inverse() * Rect2(Vector2.ZERO, Vector2(viewport.size))
+		for step in range(5):
+			var bars := layer._health_bar_bounds()
+			for first_index in range(texts.size()):
+				var first := texts[first_index]
+				var bounds := first.travel_bounds()
+				assert_true(visible.encloses(bounds), "Outlined text and remaining rise must stay visible")
+				for bar: Rect2 in bars:
+					assert_false(bounds.intersects(bar), "Text travel must clear nearby bars")
+				for second_index in range(first_index + 1, texts.size()):
+					assert_false(bounds.intersects(texts[second_index].travel_bounds()), "Text travel must remain separated")
+			for text: FloatingText in texts:
+				text.advance(0.1)
+
+
 func test_marker_fallback_receives_the_shared_swing_arc() -> void:
 	var world := _world()
 	var player := world.spawn("player", Vector2i(2, 2), 4.0, 100.0)

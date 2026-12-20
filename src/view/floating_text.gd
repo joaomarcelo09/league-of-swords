@@ -113,10 +113,10 @@ func travel_bounds() -> Rect2:
 	return bounds.merge(Rect2(bounds.position - Vector2(0.0, remaining_rise), bounds.size))
 
 
-func move_up_lane() -> void:
-	stack_index += 1
-	start_pos += _stack_offset(1)
-	position += _stack_offset(1)
+func move_by_offset(offset: Vector2, lane: int) -> void:
+	stack_index += lane
+	start_pos += offset
+	position += offset
 
 
 static func _stack_offset(index: int) -> Vector2:
