@@ -97,3 +97,37 @@ func test_death_screen_close() -> void:
 	screen.close()
 	assert_false(screen.is_open())
 	assert_false(screen.visible)
+
+
+func test_long_summary_and_error_remain_in_scrollable_panel() -> void:
+	var screen := DeathScreen.new()
+	add_child_autofree(screen)
+	var long_text := "A long record of a fallen adventurer ".repeat(50)
+	screen.show_death({"name": long_text, "zone": long_text, "cause": long_text})
+	screen.show_error(long_text)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	assert_eq(screen.name_label.text, long_text)
+	assert_eq(screen.cause_label.text, long_text)
+	assert_eq(screen.error_label.text, long_text)
+	assert_true(screen.info_scroll.get_v_scroll_bar().max_value > screen.info_scroll.get_v_scroll_bar().page)
+	assert_true(screen.error_scroll.get_v_scroll_bar().max_value > screen.error_scroll.get_v_scroll_bar().page)
+	assert_lte(screen.panel.size.x, 1280.0)
+	assert_lte(screen.panel.size.y, 720.0)
+	assert_true(screen.error_scroll.visible)
+
+
+func test_repeated_presentation_resets_input_and_error() -> void:
+	var screen := DeathScreen.new()
+	add_child_autofree(screen)
+	screen.show_death({"name": "First"})
+	screen.name_input.text = "Unfinished"
+	screen.show_error("Could not create character")
+	screen.close()
+	screen.show_death({"name": "Second"})
+	assert_eq(screen.name_label.text, "Second")
+	assert_eq(screen.name_input.text, "")
+	assert_false(screen.error_label.visible)
+	assert_false(screen.error_scroll.visible)
+	assert_true(screen.is_open())

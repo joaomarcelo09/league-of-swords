@@ -67,3 +67,19 @@ func test_hud_shows_panel_on_floor_cleared_event_only() -> void:
 	assert_false(panel.visible, "dismissed stays dismissed")
 	hud.handle_event(EVENT)
 	assert_true(panel.visible, "next floor_cleared shows it again")
+
+
+func test_repeated_presentation_updates_completion_text() -> void:
+	var panel := FloorClearedPanel.new()
+	add_child_autofree(panel)
+	panel.place_center(Vector2(1280, 720))
+	panel.show_for_event(EVENT, "floor1")
+	panel.dismiss()
+	panel.show_for_event(EVENT, "floor12")
+	await get_tree().process_frame
+	assert_true(panel.is_shown())
+	assert_eq(panel.get_message(), "Floor 12 cleared, more floors coming")
+	assert_lte(panel.position.x + panel.size.x, 1280.0)
+	assert_lte(panel.position.y + panel.size.y, 720.0)
+	panel.continue_button.pressed.emit()
+	assert_false(panel.is_shown())

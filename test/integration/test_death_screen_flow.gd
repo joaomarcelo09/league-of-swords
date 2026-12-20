@@ -143,6 +143,13 @@ func test_death_screen_flow_full() -> void:
 	assert_true(view.death_screen.is_open(), "Death screen should remain open after empty name submission")
 	assert_true(view.death_screen.error_label.visible, "Error label should be shown for empty name")
 
+	view.death_screen.name_input.text = "A".repeat(CharacterNaming.MAX_NAME_LENGTH + 1)
+	view.death_screen.start_button.pressed.emit()
+	assert_true(view.death_screen.is_open())
+	assert_true(view.death_screen.error_label.visible)
+	assert_true(view.death_screen.error_label.text.contains("exceed"))
+	assert_eq(view.character_state.id, char_a_id)
+
 	# 5. Submit valid new character name
 	var new_name := "Brand"
 	view.death_screen.name_input.text = new_name
@@ -501,3 +508,41 @@ func test_guardian_travel_death_successor_and_reload_keep_current_layered_appear
 	assert_eq(reloaded.current_anim, "idle")
 	assert_eq(reloaded.weapon_id, PlayerDesignCandidate.DEFAULT_WEAPON)
 	assert_eq(reloaded.armor_id, "")
+
+
+class FailingSuccessorStore extends SaveStore:
+	var fail_character: bool = true
+
+	func save_character(slot: String, character_state: CharacterState) -> Dictionary:
+		if fail_character:
+			return {"ok": false, "error": "simulated successor save failure", "value": null}
+		return super.save_character(slot, character_state)
+
+
+func test_successor_creation_failure_remains_visible_and_can_retry() -> void:
+	var view := MainView.new()
+	view.save_root = TEST_ROOT
+	view.save_slot = TEST_SLOT
+	autofree(view)
+	view._ready()
+	view.world.apply_damage(99, view.player, 9999.0)
+	view._process(0.016)
+	_finish_death_feedback(view)
+	assert_true(view.death_screen.is_open())
+	var dead_id := view.character_state.id
+	var store := FailingSuccessorStore.new(TEST_ROOT, view.save_store.item_db)
+	view.save_store = store
+
+	view.death_screen.name_input.text = "Successor"
+	view.death_screen.start_button.pressed.emit()
+	assert_true(view.death_screen.is_open())
+	assert_eq(view.death_screen.error_label.text, "simulated successor save failure")
+	assert_true(view.death_screen.error_label.visible)
+	assert_eq(view.character_state.id, dead_id)
+	assert_eq(view.player_input.process_mode, Node.PROCESS_MODE_DISABLED)
+
+	store.fail_character = false
+	view.death_screen.start_button.pressed.emit()
+	assert_false(view.death_screen.is_open())
+	assert_eq(view.character_state.name, "Successor")
+	assert_ne(view.character_state.id, dead_id)
