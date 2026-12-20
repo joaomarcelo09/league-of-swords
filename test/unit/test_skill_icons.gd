@@ -112,3 +112,67 @@ func test_hud_slots_get_icon_or_fallback() -> void:
 		comp.set_cooldown(0.0, 0.0)
 		assert_eq(comp.icon_texture, texture, "ready preserves %s icon" % slot_key)
 		assert_eq(comp.fallback_letter, letter)
+
+
+func test_all_registered_icon_art_has_transparent_margins() -> void:
+	var skill_ids: Array[String] = ["crescent_sweep", "ember_lance", "mending_gale", "shadow_step", "piercing_point", "guarding_cut", "measured_thrust", "close_arc", "turning_blade"]
+	assert_eq(_registry.ids("skills").size(), skill_ids.size())
+	var images: Array[PackedByteArray] = []
+	for skill_id: String in skill_ids:
+		var icon_id := "icon_" + skill_id
+		var path := "res://assets/ui/icons/" + icon_id + ".png"
+		assert_eq(SkillIcons.icon_id_for_skill(_registry, skill_id), icon_id)
+		assert_eq(SkillIcons.icon_path(_registry, icon_id), path)
+		var texture := SkillIcons.load_texture(path)
+		assert_not_null(texture, "%s must load" % path)
+		if texture == null:
+			continue
+		var image := texture.get_image()
+		assert_eq(image.get_size(), Vector2i(32, 32), path)
+		var bounds := image.get_used_rect()
+		assert_gte(bounds.position.x, 1, path)
+		assert_gte(bounds.position.y, 1, path)
+		assert_lte(bounds.end.x, 31, path)
+		assert_lte(bounds.end.y, 31, path)
+		assert_gte(bounds.size.x, 16, path)
+		assert_gte(bounds.size.y, 16, path)
+		assert_false(images.has(image.get_data()), "%s must have distinct art" % path)
+		images.append(image.get_data())
+
+
+func test_hud_missing_resource_and_unknown_skill_use_fallbacks() -> void:
+	var hud := HUD.new()
+	add_child_autofree(hud)
+	hud.registry = _registry_with_icon({"path": "res://assets/ui/icons/missing.png"})
+	hud.refresh_skill_icons()
+	var slot: HUD.SkillSlotComponent = hud.get_skill_slot("Q")
+	assert_false(slot.has_icon_texture())
+	assert_eq(slot.fallback_letter, "T")
+	slot.set_cooldown(0.5, 1.0)
+	slot.configure_fail({"flash_duration_s": 0.35, "label_duration_s": 0.9})
+	slot.show_fail("no skill")
+	assert_eq(slot.fallback_letter, "T")
+	assert_true(slot.fail_active)
+	assert_gt(slot.fail_flash, 0.0)
+	assert_true(slot.is_fail_label_visible())
+	assert_eq(slot.cd_fraction, 0.5)
+	assert_true(slot.cd_label.visible)
+	assert_eq(slot.cd_label.text, "1.0")
+	var fallback_font := ThemeDB.fallback_font
+	var fallback_size := slot.fallback_draw_font_size()
+	var baseline := slot.fallback_baseline()
+	var fallback_top := baseline.y - fallback_font.get_ascent(fallback_size) - 2.0
+	var fallback_bottom := baseline.y + fallback_font.get_descent(fallback_size) + 2.0
+	var cd_font := slot.cd_label.get_theme_font("font")
+	var cd_size := slot.cd_label.get_theme_font_size("font_size")
+	var cd_outline := float(slot.cd_label.get_theme_constant("outline_size"))
+	var cd_height := cd_font.get_height(cd_size)
+	var cd_top := slot.cd_label.position.y + (slot.cd_label.size.y - cd_height) * 0.5 - cd_outline
+	var cd_bottom := cd_top + cd_height + cd_outline * 2.0
+	assert_gte(fallback_top, 0.0)
+	assert_lte(fallback_bottom, cd_top)
+	assert_lte(cd_bottom, slot.slot_size)
+	hud.registry._tables["skills"].clear()
+	hud.refresh_skill_icons()
+	assert_false(slot.has_icon_texture())
+	assert_eq(slot.fallback_letter, "Q")
