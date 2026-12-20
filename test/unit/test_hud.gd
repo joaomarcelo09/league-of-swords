@@ -1156,3 +1156,61 @@ func test_bottom_hud_anchors_and_all_cooldowns() -> void:
 		slot.set_icon(null, Color.WHITE, "")
 		assert_false(slot.has_icon_texture())
 		assert_eq(slot.fallback_letter, "")
+
+
+func test_hud_shared_frames_and_typography() -> void:
+	var session := GameSession.new(_zone, _registry, _inventory, _item_db)
+	var player := session.spawn_player()
+	var hud := HUD.new()
+	autofree(hud)
+	hud.setup(session, session.world, player, _inventory, _item_db, _registry)
+	var hp := hud.hp_bar_comp
+	var xp := hud.xp_bar_comp
+	var slot: HUD.SkillSlotComponent = hud.get_skill_slot("Q")
+	assert_eq(hp.label.theme_type_variation, &"HUDHealthLabel")
+	assert_eq(xp.label.theme_type_variation, &"HUDExperienceLabel")
+	assert_eq(slot.key_label.theme_type_variation, &"HUDKeyLabel")
+	assert_eq(slot.cd_label.theme_type_variation, &"HUDCooldownLabel")
+	assert_eq(hp.label.get_theme_color("font_color"), HUD.INTERFACE_THEME.get_color("font_color", "Label"))
+	assert_eq(slot.cd_label.get_theme_constant("outline_size"), HUD.INTERFACE_THEME.get_constant("outline_size", "HUDCooldownLabel"))
+	assert_false(hp.label.has_theme_font_size_override("font_size"))
+	assert_false(slot.cd_label.has_theme_font_size_override("font_size"))
+	var hp_frame := HUD.INTERFACE_THEME.get_stylebox("frame", "HUDHealth") as StyleBoxFlat
+	var xp_frame := HUD.INTERFACE_THEME.get_stylebox("frame", "HUDExperience") as StyleBoxFlat
+	var slot_frame := HUD.INTERFACE_THEME.get_stylebox("frame", "HUDSlot") as StyleBoxFlat
+	assert_eq(hp.frame_style().border_width_left, hp_frame.border_width_left)
+	assert_eq(xp.frame_style().border_width_left, xp_frame.border_width_left)
+	slot.set_cooldown(0.5, 1.0)
+	assert_eq(slot.current_border_color(), slot_frame.border_color)
+	var original_width := hp_frame.border_width_left
+	var original_color := slot_frame.border_color
+	hp_frame.border_width_left = original_width + 2
+	slot_frame.border_color = Color(0.7, 0.4, 0.2, 1.0)
+	assert_eq(hp.frame_style().border_width_left, original_width + 2)
+	assert_eq(slot.current_border_color(), slot_frame.border_color)
+	hp_frame.border_width_left = original_width
+	slot_frame.border_color = original_color
+
+
+func test_health_fill_uses_visible_frame_interior() -> void:
+	var bar := HUD.HPBarComponent.new()
+	autofree(bar)
+	bar.health_display = true
+	var frame := bar.frame_style()
+	var interior := Rect2(
+		frame.border_width_left,
+		frame.border_width_top,
+		bar.bar_width - frame.border_width_left - frame.border_width_right,
+		bar.bar_height - frame.border_width_top - frame.border_width_bottom
+	)
+	for health: float in [0.0, 1.0, 25.0, 100.0]:
+		bar.set_hp(health, 100.0)
+		var fill := bar.fill_rect()
+		assert_eq(fill.position, interior.position)
+		assert_almost_eq(fill.size.x, interior.size.x * health / 100.0, 0.0001)
+		assert_eq(fill.size.y, interior.size.y)
+		if health > 0.0:
+			assert_eq(fill.intersection(interior), fill)
+			assert_gt(fill.size.x, 0.0)
+		else:
+			assert_eq(fill.size.x, 0.0)

@@ -62,11 +62,8 @@ class HPBarComponent extends Control:
 		label.size = custom_minimum_size
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		label.add_theme_font_size_override("font_size", 12)
-		label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-		label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.9))
-		label.add_theme_constant_override("shadow_offset_x", 1)
-		label.add_theme_constant_override("shadow_offset_y", 1)
+		label.theme = INTERFACE_THEME
+		label.theme_type_variation = &"HUDExperienceLabel"
 		add_child(label)
 
 	func update_dimensions(p_w: float, p_h: float) -> void:
@@ -83,27 +80,38 @@ class HPBarComponent extends Control:
 		var text := HUD.format_hp_text(current_hp, max_hp)
 		if label != null:
 			label.text = text
-			HUD.fit_label_text(label, 15 if health_display else 12, bar_width - 8.0)
+			HUD.fit_label_text(label, INTERFACE_THEME.get_font_size("font_size", "HUDHealthLabel" if health_display else "HUDExperienceLabel"), bar_width - 8.0)
 		queue_redraw()
+
+	func frame_style() -> StyleBoxFlat:
+		var type := "HUDHealth" if health_display else "HUDExperience"
+		var style := INTERFACE_THEME.get_stylebox("frame", type).duplicate() as StyleBoxFlat
+		if bg_color != DEFAULT_HP_BG_COLOR:
+			style.bg_color = bg_color
+		if border_color != DEFAULT_HP_BORDER_COLOR:
+			style.border_color = border_color
+		return style
+
+	func fill_rect() -> Rect2:
+		var style := frame_style()
+		var left := float(style.border_width_left)
+		var top := float(style.border_width_top)
+		var width := maxf(0.0, bar_width - left - float(style.border_width_right))
+		var height := maxf(0.0, bar_height - top - float(style.border_width_bottom))
+		return Rect2(left, top, width * ratio, height)
 
 	func _draw() -> void:
 		var r := Rect2(0.0, 0.0, bar_width, bar_height)
-		draw_rect(r, bg_color)
-		var fill_w := bar_width * ratio
-		if fill_w > 0.0:
+		draw_style_box(frame_style(), r)
+		var fill := fill_rect()
+		if fill.size.x > 0.0 and fill.size.y > 0.0:
 			var color := LOW_HP_COLOR if is_low_health() else fill_color
-			draw_rect(Rect2(0.0, 0.0, fill_w, bar_height), color)
-		if health_display:
-			draw_rect(r.grow(-1.5), border_color, false, 3.0)
-			draw_rect(Rect2(3.0, 3.0, 5.0, 2.0), border_color)
-			draw_rect(Rect2(bar_width - 8.0, bar_height - 5.0, 5.0, 2.0), border_color)
-			if is_low_health():
-				var center_y := bar_height * 0.5
-				var points := PackedVector2Array([Vector2(bar_width - 20.0, center_y + 6.0), Vector2(bar_width - 14.0, center_y - 6.0), Vector2(bar_width - 8.0, center_y + 6.0)])
-				draw_colored_polygon(points, Color.WHITE)
-				draw_line(Vector2(bar_width - 14.0, center_y - 2.0), Vector2(bar_width - 14.0, center_y + 3.0), Color.BLACK, 2.0)
-		else:
-			draw_rect(r, border_color, false, 2.0)
+			draw_rect(fill, color)
+		if is_low_health():
+			var center_y := bar_height * 0.5
+			var points := PackedVector2Array([Vector2(bar_width - 20.0, center_y + 6.0), Vector2(bar_width - 14.0, center_y - 6.0), Vector2(bar_width - 8.0, center_y + 6.0)])
+			draw_colored_polygon(points, Color.WHITE)
+			draw_line(Vector2(bar_width - 14.0, center_y - 2.0), Vector2(bar_width - 14.0, center_y + 3.0), Color.BLACK, 2.0)
 
 	func is_low_health() -> bool:
 		return health_display and ratio <= LOW_HP_THRESHOLD
@@ -146,11 +154,8 @@ class SkillSlotComponent extends Control:
 		key_label.text = slot_key
 		key_label.position = Vector2(4.0, 2.0)
 		key_label.size = Vector2(slot_size - 8.0, 16.0)
-		key_label.add_theme_font_size_override("font_size", 12)
-		key_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.95))
-		key_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.9))
-		key_label.add_theme_constant_override("shadow_offset_x", 1)
-		key_label.add_theme_constant_override("shadow_offset_y", 1)
+		key_label.theme = INTERFACE_THEME
+		key_label.theme_type_variation = &"HUDKeyLabel"
 		add_child(key_label)
 
 		cd_label = Label.new()
@@ -160,13 +165,8 @@ class SkillSlotComponent extends Control:
 		cd_label.size = Vector2(slot_size, 20.0)
 		cd_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cd_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		cd_label.add_theme_font_size_override("font_size", 14)
-		cd_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
-		cd_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 1.0))
-		cd_label.add_theme_constant_override("outline_size", 3)
-		cd_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.95))
-		cd_label.add_theme_constant_override("shadow_offset_x", 1)
-		cd_label.add_theme_constant_override("shadow_offset_y", 1)
+		cd_label.theme = INTERFACE_THEME
+		cd_label.theme_type_variation = &"HUDCooldownLabel"
 		cd_label.visible = false
 		add_child(cd_label)
 
@@ -200,7 +200,7 @@ class SkillSlotComponent extends Control:
 		var text := HUD.cooldown_remaining_text(remaining_s)
 		if cd_label != null:
 			cd_label.text = text
-			HUD.fit_label_text(cd_label, 14, slot_size - 4.0)
+			HUD.fit_label_text(cd_label, INTERFACE_THEME.get_font_size("font_size", "HUDCooldownLabel"), slot_size - 4.0)
 			cd_label.visible = not text.is_empty()
 		queue_redraw()
 
@@ -271,13 +271,20 @@ class SkillSlotComponent extends Control:
 		return Rect2(inset, inset, slot_size - inset * 2.0, slot_size - inset * 2.0)
 
 	func current_border_color() -> Color:
+		var color := (INTERFACE_THEME.get_stylebox("frame", "HUDSlot") as StyleBoxFlat).border_color
+		if border_color != DEFAULT_SLOT_BORDER_COLOR:
+			color = border_color
 		if remaining_s > 0.0:
-			return border_color
-		return border_color.lerp(Color(0.65, 0.8, 0.72, 1.0), 0.45)
+			return color
+		return color.lerp(Color(0.65, 0.8, 0.72, 1.0), 0.45)
 
 	func _draw() -> void:
 		var r := Rect2(0.0, 0.0, slot_size, slot_size)
-		draw_rect(r, bg_color)
+		var style := INTERFACE_THEME.get_stylebox("frame", "HUDSlot").duplicate() as StyleBoxFlat
+		if bg_color != DEFAULT_SLOT_BG_COLOR:
+			style.bg_color = bg_color
+		style.border_color = current_border_color()
+		draw_style_box(style, r)
 		if icon_texture != null:
 			draw_texture_rect(icon_texture, icon_rect(), false, icon_color)
 		elif not fallback_letter.is_empty():
@@ -293,9 +300,8 @@ class SkillSlotComponent extends Control:
 		if fail_flash > 0.0:
 			var fc := fail_flash_color
 			draw_rect(r, Color(fc.r, fc.g, fc.b, fc.a * fail_flash))
-		draw_rect(r, current_border_color(), false, 2.0)
-		draw_rect(Rect2(2.0, 2.0, 5.0, 2.0), current_border_color())
-		draw_rect(Rect2(slot_size - 7.0, slot_size - 4.0, 5.0, 2.0), current_border_color())
+		style.draw_center = false
+		draw_style_box(style, r)
 
 
 # --- HUD Member Variables ---
@@ -449,9 +455,7 @@ func _build_bottom_hud() -> void:
 	hp_bar_comp = HPBarComponent.new()
 	hp_bar_comp.name = "HPBar"
 	hp_bar_comp.health_display = true
-	hp_bar_comp.label.add_theme_font_size_override("font_size", 15)
-	hp_bar_comp.label.add_theme_constant_override("outline_size", 2)
-	hp_bar_comp.label.add_theme_color_override("font_outline_color", Color.BLACK)
+	hp_bar_comp.label.theme_type_variation = &"HUDHealthLabel"
 	hp_bar_comp.update_dimensions(hp_w, hp_h)
 	if registry != null:
 		var bg_val: Variant = registry.get_balance("view.hud_hp_bar_bg_color")
@@ -889,7 +893,7 @@ func _update_xp_bar() -> void:
 	xp_bar_comp.visible = true
 	xp_bar_comp.set_hp(float(player.xp), float(threshold))
 	xp_bar_comp.label.text = "Lv %d   XP %d/%d" % [player.level, player.xp, threshold]
-	fit_label_text(xp_bar_comp.label, 12, xp_bar_comp.bar_width - 8.0)
+	fit_label_text(xp_bar_comp.label, INTERFACE_THEME.get_font_size("font_size", "HUDExperienceLabel"), xp_bar_comp.bar_width - 8.0)
 
 
 func _update_skill_slots() -> void:
@@ -1384,7 +1388,10 @@ static func fit_label_text(label: Label, preferred_size: int, available_width: f
 	if font != null:
 		while font_size > 8 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x > available_width:
 			font_size -= 1
-	label.add_theme_font_size_override("font_size", font_size)
+	if font_size < preferred_size:
+		label.add_theme_font_size_override("font_size", font_size)
+	else:
+		label.remove_theme_font_size_override("font_size")
 
 
 static func cooldown_remaining_text(remaining_s: float) -> String:
