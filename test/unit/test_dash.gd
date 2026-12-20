@@ -507,11 +507,22 @@ func test_enemy_attack_hits_dashing_player_no_invincibility() -> void:
 	var sim := WorldSim.new(_zone, custom_reg)
 	var player := sim.spawn("player", Vector2i(1, 1), 4.0, 100.0)
 	var enemy := sim.spawn("enemy", Vector2i(2, 1), 0.0, 100.0)
+	player.skills["E"] = "shadow_step"
+	var layer := VfxLayer.new()
+	add_child_autofree(layer)
+	layer.setup(sim, null, _registry)
 
 	# Player dashes right past the enemy
 	sim.submit(Commands.dash(player.id, Vector2(1.0, 0.0)))
 	sim.step(sim.tick_length)
 	assert_true(player.command is Commands.Dash)
+	var dash_events := _find_events(sim.drain_events(), "dash")
+	assert_eq(dash_events.size(), 1)
+	layer.handle_event(dash_events[0])
+	var trail := layer.get_effects()[0]
+	assert_eq(trail.art, "shadow_step")
+	assert_eq(trail.source_id, player.id)
+	assert_eq(trail.params["to"], dash_events[0]["to"] - dash_events[0]["from"])
 
 	# Enemy attacks the player mid-dash
 	sim.submit(Commands.attack_target(enemy.id, player.id))

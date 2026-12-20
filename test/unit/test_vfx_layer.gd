@@ -29,14 +29,29 @@ func test_vfx_id_lookup_from_skill_id() -> void:
 
 
 func test_vfx_def_reads_data() -> void:
+	var expected_durations := {
+		"vfx_crescent_sweep": 0.25,
+		"vfx_ember_lance": 0.2,
+		"vfx_mending_gale": 0.5,
+		"vfx_shadow_step": 0.15,
+		"vfx_piercing_point": 0.2,
+		"vfx_guarding_cut": 0.2,
+		"vfx_measured_thrust": 0.22,
+		"vfx_close_arc": 0.2,
+		"vfx_turning_blade": 0.25,
+	}
 	for v_id: String in _registry.ids("vfx"):
 		var raw := _registry.get_entry("vfx", v_id)
 		var def := VfxLayer.vfx_def(_registry, v_id)
 		assert_false(def.is_empty(), "vfx '%s' should be drawable" % v_id)
 		assert_eq(def["kind"], str(raw["kind"]))
+		assert_eq(def["art"], str(raw["art"]))
 		assert_almost_eq(float(def["duration_s"]), float(raw["duration_s"]), 0.0001)
 		var c: Array = raw["color"]
 		assert_almost_eq((def["color"] as Color).a, float(c[3]), 0.0001)
+		var accent: Array = raw["accent_color"]
+		assert_almost_eq((def["accent_color"] as Color).a, float(accent[3]), 0.0001)
+		assert_almost_eq(float(def["duration_s"]), float(expected_durations[v_id]), 0.0001)
 
 
 func test_unknown_or_bad_vfx_gives_nothing() -> void:
@@ -46,9 +61,11 @@ func test_unknown_or_bad_vfx_gives_nothing() -> void:
 	reg._tables["vfx"] = {
 		"bad_kind": {"kind": "sparkles", "color": [1, 1, 1, 1], "duration_s": 0.2},
 		"no_dur": {"kind": "line", "color": [1, 1, 1, 1], "duration_s": 0.0},
+		"no_art": {"kind": "line", "color": [1, 1, 1, 1], "duration_s": 0.2},
 	}
 	assert_true(VfxLayer.vfx_def(reg, "bad_kind").is_empty())
 	assert_true(VfxLayer.vfx_def(reg, "no_dur").is_empty())
+	assert_eq(VfxLayer.vfx_def(reg, "no_art")["art"], "")
 
 
 func test_shape_params_come_from_skill_data() -> void:
@@ -56,15 +73,35 @@ func test_shape_params_come_from_skill_data() -> void:
 	var line := VfxLayer.shape_params(_registry, "ember_lance", VfxLayer.KIND_LINE)
 	assert_almost_eq(float(line["length"]), float(lance["range"]), 0.0001)
 	assert_almost_eq(float(line["width"]), float(lance["width"]), 0.0001)
+	assert_almost_eq(float(line["length"]), 5.0, 0.0001)
+	assert_almost_eq(float(line["width"]), 1.0, 0.0001)
 
 	var sweep := _registry.get_entry("skills", "crescent_sweep")
 	var cone := VfxLayer.shape_params(_registry, "crescent_sweep", VfxLayer.KIND_CONE)
 	assert_almost_eq(float(cone["range"]), float(sweep["range"]), 0.0001)
 	assert_almost_eq(float(cone["angle_deg"]), float(sweep["angle_deg"]), 0.0001)
+	assert_almost_eq(float(cone["range"]), 3.0, 0.0001)
+	assert_almost_eq(float(cone["angle_deg"]), 90.0, 0.0001)
 
 	var gale := _registry.get_entry("skills", "mending_gale")
 	var circle := VfxLayer.shape_params(_registry, "mending_gale", VfxLayer.KIND_CIRCLE)
 	assert_almost_eq(float(circle["radius"]), float(gale["radius"]), 0.0001)
+	assert_almost_eq(float(circle["radius"]), 2.5, 0.0001)
+	var piercing := VfxLayer.shape_params(_registry, "piercing_point", VfxLayer.KIND_LINE)
+	assert_almost_eq(float(piercing["length"]), 3.5, 0.0001)
+	assert_almost_eq(float(piercing["width"]), 0.6, 0.0001)
+	var guard := VfxLayer.shape_params(_registry, "guarding_cut", VfxLayer.KIND_CONE)
+	assert_almost_eq(float(guard["range"]), 2.0, 0.0001)
+	assert_almost_eq(float(guard["angle_deg"]), 70.0, 0.0001)
+	var measured := VfxLayer.shape_params(_registry, "measured_thrust", VfxLayer.KIND_LINE)
+	assert_almost_eq(float(measured["length"]), 4.5, 0.0001)
+	assert_almost_eq(float(measured["width"]), 0.5, 0.0001)
+	var close := VfxLayer.shape_params(_registry, "close_arc", VfxLayer.KIND_CONE)
+	assert_almost_eq(float(close["range"]), 1.7, 0.0001)
+	assert_almost_eq(float(close["angle_deg"]), 140.0, 0.0001)
+	var turning := VfxLayer.shape_params(_registry, "turning_blade", VfxLayer.KIND_CIRCLE)
+	assert_almost_eq(float(turning["radius"]), 1.5, 0.0001)
+	assert_almost_eq(float(turning["range"]), 0.0, 0.0001)
 
 	assert_true(VfxLayer.shape_params(_registry, "shadow_step", VfxLayer.KIND_LINE).is_empty())
 	assert_true(VfxLayer.shape_params(_registry, "no_such_skill", VfxLayer.KIND_CONE).is_empty())
@@ -81,6 +118,37 @@ func test_fade_alpha_by_elapsed() -> void:
 func test_style_values_come_from_balance() -> void:
 	assert_eq(int(VfxLayer.style_value(_registry, "trail_ghost_count")), int(_registry.get_balance("view.vfx.trail_ghost_count")))
 	assert_eq(int(VfxLayer.style_value(null, "z_index")), int(VfxLayer.DEFAULTS["z_index"]))
+
+
+func test_ember_lance_accents_follow_line_extension() -> void:
+	var fx := VfxLayer.VfxEffect.new()
+	fx.duration_s = 1.0
+	fx.params = {"dir": Vector2.RIGHT, "length": 100.0, "width": 10.0}
+	var extend_share := float(VfxLayer.style_value(_registry, "line_extend_share"))
+	var progress_samples: Array[float] = [
+		0.0, extend_share * 0.25, extend_share * 0.5, extend_share * 0.999,
+		extend_share, extend_share * 1.001, 1.0,
+	]
+	var shares: Array[float] = [0.24, 0.5, 0.76]
+	for sample: float in progress_samples:
+		fx.elapsed = sample
+		var expected_reach := 100.0 * minf(sample / extend_share, 1.0)
+		var segments: Array[PackedVector2Array] = fx._ember_accent_segments()
+		if expected_reach <= 0.0:
+			assert_true(segments.is_empty())
+			continue
+		assert_eq(segments.size(), 4)
+		assert_almost_eq(segments[0][0].x, expected_reach * 0.08, 0.001)
+		assert_almost_eq(segments[0][1].x, expected_reach * 0.92, 0.001)
+		for i in range(shares.size()):
+			var segment := segments[i + 1]
+			assert_almost_eq(segment[0].x, expected_reach * shares[i], 0.001)
+			assert_almost_eq(segment[1].x, expected_reach * shares[i], 0.001)
+			assert_almost_eq(segment[0].y, -2.2, 0.001)
+			assert_almost_eq(segment[1].y, 2.2, 0.001)
+		for segment: PackedVector2Array in segments:
+			assert_lte(segment[0].x, expected_reach)
+			assert_lte(segment[1].x, expected_reach)
 
 
 func test_unknown_vfx_spawns_no_node() -> void:
@@ -119,6 +187,19 @@ func test_skill_cast_events_spawn_matching_effects() -> void:
 	assert_eq(kinds, [VfxLayer.KIND_LINE, VfxLayer.KIND_CONE, VfxLayer.KIND_CIRCLE] as Array[String])
 	var lance: VfxLayer.VfxEffect = layer.get_effects()[0]
 	assert_almost_eq((lance.params["dir"] as Vector2).x, 1.0, 0.001, "lance aims at the nearest foe")
+	var skill_ids: Array[String] = ["piercing_point", "guarding_cut", "measured_thrust", "close_arc", "turning_blade"]
+	for i in range(skill_ids.size()):
+		var skill_id := skill_ids[i]
+		layer.handle_event({"type": "skill_cast", "source": player.id, "skill": skill_id, "aim": Vector2.RIGHT, "tick": 4 + i})
+	player.skills["E"] = "shadow_step"
+	layer.handle_event({"type": "dash", "entity": player.id, "from": player.pos, "to": player.pos + Vector2.RIGHT * 3.0})
+	var art: Array[String] = []
+	for fx: VfxLayer.VfxEffect in layer.get_effects():
+		art.append(fx.art)
+	assert_eq(art, [
+		"ember_lance", "crescent_sweep", "mending_gale", "piercing_point", "guarding_cut",
+		"measured_thrust", "close_arc", "turning_blade", "shadow_step",
+	] as Array[String])
 
 
 func test_damage_in_cast_tick_aims_the_effect() -> void:
@@ -235,8 +316,10 @@ func test_phase_transition_impact_spawns_an_expanding_ring() -> void:
 	var effects := layer.get_effects()
 	assert_eq(effects.size(), 1, "the impact draws one ring")
 	assert_eq(effects[0].kind, VfxLayer.KIND_CIRCLE)
+	assert_eq(effects[0].art, "transition_impact")
 	assert_eq(effects[0].position, enemy.pos)
 	assert_almost_eq(float(effects[0].params["radius"]), 4.0, 0.001, "ring radius follows the event (tiles -> px)")
+	assert_true(bool(effects[0].params["fixed_radius"]))
 	assert_almost_eq(effects[0].duration_s, float(VfxLayer.transition_impact_params(_registry)["duration_s"]), 0.001)
 	assert_almost_eq(float(effects[0].params["ring_start_scale"]), 1.0, 0.001)
 	assert_false(effects[0].advance(effects[0].duration_s * 0.5))
@@ -272,12 +355,18 @@ func test_dash_event_spawns_trail() -> void:
 	assert_eq(effects.size(), 1)
 	assert_eq(effects[0].kind, VfxLayer.KIND_TRAIL)
 	assert_eq(effects[0].params["to"], Vector2(3, 0))
+	assert_eq(effects[0].art, "shadow_step")
+	assert_eq(effects[0].source_id, player.id)
+	assert_eq(effects[0].texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
 	layer.handle_event({"type": "dash", "entity": player.id, "from": "bad", "to": null})
 	assert_eq(layer.get_effects().size(), 1, "malformed dash draws nothing")
 
 
 func test_skill_effect_palette_and_lifetime_are_subtle() -> void:
-	var ids: Array[String] = ["vfx_crescent_sweep", "vfx_ember_lance", "vfx_mending_gale", "vfx_shadow_step"]
+	var ids: Array[String] = [
+		"vfx_crescent_sweep", "vfx_ember_lance", "vfx_mending_gale", "vfx_shadow_step",
+		"vfx_piercing_point", "vfx_guarding_cut", "vfx_measured_thrust", "vfx_close_arc", "vfx_turning_blade",
+	]
 	var layer := _layer()
 	for id: String in ids:
 		var fx := layer.spawn_effect(id, Vector2.ZERO, {})
@@ -301,6 +390,14 @@ func test_skill_effect_palette_and_lifetime_are_subtle() -> void:
 	assert_gt(heal.g, heal.b)
 	assert_gt(dash.b, dash.r)
 	assert_gt(dash.r, dash.g)
+	assert_eq(VfxLayer.vfx_def(_registry, ids[4])["art"], "piercing_point")
+	assert_eq(VfxLayer.vfx_def(_registry, ids[5])["art"], "guarding_cut")
+	assert_eq(VfxLayer.vfx_def(_registry, ids[6])["art"], "measured_thrust")
+	assert_eq(VfxLayer.vfx_def(_registry, ids[7])["art"], "close_arc")
+	assert_eq(VfxLayer.vfx_def(_registry, ids[8])["art"], "turning_blade")
+	var heal_color: Color = VfxLayer.vfx_def(_registry, ids[2])["color"]
+	var guard_color: Color = VfxLayer.vfx_def(_registry, ids[5])["color"]
+	assert_ne(heal_color, guard_color, "friendly healing stays distinct from the guard strike")
 	assert_lt(float(VfxLayer.style_value(_registry, "fill_alpha_ratio")), 0.5)
 
 
@@ -373,3 +470,61 @@ func test_close_arc_effect_matches_cast_cone() -> void:
 	assert_eq(fx.params["dir"], Vector2.UP)
 	assert_almost_eq(float(fx.params["range"]), float(skill["range"]), 0.001)
 	assert_eq(float(fx.params["angle_deg"]), float(skill["angle_deg"]))
+	assert_eq(fx.art, "close_arc")
+
+
+func test_all_effect_geometry_centers_and_directions_match_skill_data() -> void:
+	var world := _world()
+	var player := world.spawn("player", Vector2i(2, 2), 4.0, 100.0)
+	var zone_view := ZoneView.new()
+	autofree(zone_view)
+	zone_view.setup(_registry)
+	var layer := VfxLayer.new()
+	add_child_autofree(layer)
+	layer.setup(world, zone_view, _registry)
+	var skill_ids: Array[String] = ["piercing_point", "guarding_cut", "measured_thrust", "close_arc", "turning_blade"]
+	var directions: Array[Vector2] = [Vector2.UP, Vector2.LEFT, Vector2.RIGHT, Vector2.DOWN, Vector2.RIGHT]
+	for i in range(skill_ids.size()):
+		layer.handle_event({
+			"type": "skill_cast",
+			"source": player.id,
+			"skill": skill_ids[i],
+			"aim": directions[i],
+			"tick": i + 1,
+		})
+	var effects := layer.get_effects()
+	assert_eq(effects.size(), skill_ids.size())
+	var scale_px := float(zone_view.tile_px)
+	var piercing := _registry.get_entry("skills", "piercing_point")
+	assert_eq(effects[0].position, zone_view.entity_to_world(player.pos))
+	assert_eq(effects[0].params["dir"], Vector2.UP)
+	assert_almost_eq(float(effects[0].params["length"]), float(piercing["range"]) * scale_px, 0.001)
+	assert_almost_eq(float(effects[0].params["width"]), float(piercing["width"]) * scale_px, 0.001)
+	assert_true(bool(effects[0].params["rectangular"]))
+	var guarding := _registry.get_entry("skills", "guarding_cut")
+	assert_eq(effects[1].params["dir"], Vector2.LEFT)
+	assert_almost_eq(float(effects[1].params["range"]), float(guarding["range"]) * scale_px, 0.001)
+	assert_almost_eq(float(effects[1].params["angle_deg"]), float(guarding["angle_deg"]), 0.001)
+	var measured := _registry.get_entry("skills", "measured_thrust")
+	assert_eq(effects[2].params["dir"], Vector2.RIGHT)
+	assert_almost_eq(float(effects[2].params["length"]), float(measured["range"]) * scale_px, 0.001)
+	assert_almost_eq(float(effects[2].params["width"]), float(measured["width"]) * scale_px, 0.001)
+	assert_true(bool(effects[2].params["rectangular"]))
+	var close := _registry.get_entry("skills", "close_arc")
+	assert_eq(effects[3].params["dir"], Vector2.DOWN)
+	assert_almost_eq(float(effects[3].params["range"]), float(close["range"]) * scale_px, 0.001)
+	assert_almost_eq(float(effects[3].params["angle_deg"]), float(close["angle_deg"]), 0.001)
+	var turning := _registry.get_entry("skills", "turning_blade")
+	assert_eq(effects[4].position, zone_view.entity_to_world(player.pos))
+	assert_almost_eq(float(effects[4].params["radius"]), float(turning["radius"]) * scale_px, 0.001)
+	assert_true(bool(effects[4].params["fixed_radius"]))
+	for fx: VfxLayer.VfxEffect in effects:
+		assert_eq(fx.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST)
+
+
+func test_missing_transition_impact_data_spawns_nothing() -> void:
+	var layer := VfxLayer.new()
+	add_child_autofree(layer)
+	layer.setup(null, null, DataRegistry.new())
+	layer.handle_event({"type": "phase_transition_impact", "origin": Vector2.ZERO, "radius": 4.0})
+	assert_eq(layer.get_effects().size(), 0)

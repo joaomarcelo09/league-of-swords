@@ -161,6 +161,16 @@ func test_impact_hits_players_inside_and_spares_players_outside() -> void:
 	assert_eq(impact.get("origin"), boss.locked_origin)
 	assert_eq(int(impact.get("tick", -1)), sim.tick_count)
 	assert_almost_eq(float(impact.get("radius", 0.0)), 4.0, 0.001)
+	var layer := VfxLayer.new()
+	add_child_autofree(layer)
+	layer.setup(sim, null, _registry)
+	layer.handle_event(impact)
+	var effects := layer.get_effects()
+	assert_eq(effects.size(), 1)
+	assert_eq(effects[0].art, "transition_impact")
+	assert_eq(effects[0].position, boss.locked_origin)
+	assert_almost_eq(float(effects[0].params["radius"]), float(impact["radius"]), 0.001)
+	assert_true(bool(effects[0].params["fixed_radius"]))
 
 
 func test_a_player_who_walks_out_during_the_charge_is_not_hit() -> void:

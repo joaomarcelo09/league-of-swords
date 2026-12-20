@@ -112,3 +112,25 @@ func test_selection_rejects_casting_and_cooldown() -> void:
 	view.player.skill_ready_ticks["Q"] = float(view.world.tick_count) + 10.0
 	assert_ne(view._commit_skill("select", "Q", "close_arc"), "")
 	assert_eq(view.character_state.skill_loadout, CharacterState.DEFAULT_SKILLS)
+
+
+func test_vfx_preserves_close_arc_direction_reach_and_target_center() -> void:
+	var view := _view()
+	var layer := VfxLayer.new()
+	add_child_autofree(layer)
+	layer.setup(view.world, null, view.registry)
+	layer.handle_event({
+		"type": "skill_cast",
+		"source": view.player.id,
+		"skill": "close_arc",
+		"aim": Vector2.UP,
+		"tick": 1,
+	})
+	var effects := layer.get_effects()
+	assert_eq(effects.size(), 1)
+	assert_eq(effects[0].art, "close_arc")
+	assert_eq(effects[0].position, view.player.pos)
+	assert_eq(effects[0].params["dir"], Vector2.UP)
+	assert_almost_eq(float(effects[0].params["range"]), 1.7, 0.001)
+	assert_almost_eq(float(effects[0].params["angle_deg"]), 140.0, 0.001)
+	assert_almost_eq(effects[0].duration_s, 0.2, 0.001)
